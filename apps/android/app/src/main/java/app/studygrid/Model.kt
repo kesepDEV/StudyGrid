@@ -5,7 +5,7 @@ import java.time.ZoneId
 
 data class Subject(val id:String,val name:String,val color:String)
 data class Cell(val day:String,val slot:Int,val subject:String?,val updatedAt:Long)
-data class Running(val start:Long,val subject:String)
+data class Running(val start:Long,val subject:String,val planId:String?=null)
 data class GridState(val subjects:List<Subject> = listOf(Subject("math","수학","#6366f1"),Subject("english","영어","#0d9488"),Subject("korean","국어","#db7c30")),val cells:Map<String,Cell> = emptyMap())
 fun key(day:String,slot:Int)="$day:$slot"
 fun GridState.paint(day:String,slot:Int,subject:String?,now:Long=System.currentTimeMillis()):GridState {

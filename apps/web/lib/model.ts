@@ -1,7 +1,7 @@
 export type Subject = {id:string;name:string;color:string};
 export type Cell = {day:string;slot:number;subject:string|null;updatedAt:number};
 export type Store = {subjects:Subject[];cells:Record<string,Cell>};
-export type Running = {start:number;subject:string};
+export type Running = {start:number;subject:string;planId?:string};
 export const defaults:Subject[] = [{id:'math',name:'수학',color:'#6366f1'},{id:'english',name:'영어',color:'#0d9488'},{id:'korean',name:'국어',color:'#db7c30'}];
 export const emptyStore=():Store=>({subjects:defaults.map(s=>({...s})),cells:{}});
 export const dayKey=(date=new Date())=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;

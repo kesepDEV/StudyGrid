@@ -31,12 +31,12 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 
 class MainActivity:ComponentActivity(){
- override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent {MaterialTheme(colorScheme=lightColorScheme(primary=Color(0xFF6366F1),background=Color(0xFFEDF2FB),surface=Color(0xFFF7F9FF))){StudyGrid()}}}
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent {MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xFFC6A7FF),onPrimary=Color(0xFF24113C),background=Color.Black,surface=Color(0xFF191320),secondaryContainer=Color(0xFF392851),onSecondaryContainer=Color(0xFFF3E7FF))){StudyGrid()}}}
 }
-private fun color(hex:String)=runCatching {Color(android.graphics.Color.parseColor(hex))}.getOrDefault(Color.Gray)
+internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseColor(hex))}.getOrDefault(Color.Gray)
 
-@Composable private fun Glass(content:@Composable ColumnScope.()->Unit){
- Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha=.64f)).border(1.dp,Color.White.copy(alpha=.94f),RoundedCornerShape(24.dp)).padding(20.dp),content=content)
+@Composable internal fun Glass(content:@Composable ColumnScope.()->Unit){
+ Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(Color(0xFF251A32),Color(0xFF141018)))).border(1.dp,Color(0xFF49365F),RoundedCornerShape(24.dp)).padding(20.dp),content=content)
 }
 @Composable fun StudyGrid(vm:GridViewModel=viewModel()) {
  var tab by remember {mutableIntStateOf(0)}
@@ -52,20 +52,24 @@ private fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCol
  Scaffold(
   containerColor=Color.Transparent,
   bottomBar={
-   NavigationBar(containerColor=Color.White.copy(alpha=.9f)){
-    listOf("▦ 시간 그리드","◷ 통계","◎ 계정").forEachIndexed {i,label->
-     NavigationBarItem(selected=tab==i,onClick={tab=i},icon={Text(label.take(1),fontSize=23.sp)},label={Text(label.drop(2))})
+   NavigationBar(containerColor=Color(0xFF191320)){
+    listOf("◉ 오늘","▤ 계획","▦ 기록","◷ 분석","⚙ 설정").forEachIndexed {i,label->
+     NavigationBarItem(selected=tab==i,onClick={if(i==0)day=LocalDate.now();tab=i},icon={Text(label.take(1),fontSize=23.sp)},label={Text(label.drop(2))})
     }
    }
   }
  ){insets->
-  Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFFE1E5FC),Color(0xFFEDF2FB),Color(0xFFDDF1F0)))).padding(insets).verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(18.dp)){
+  Column(Modifier.fillMaxSize().background(Color.Black).padding(insets).verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(18.dp)){
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("▦ StudyGrid",fontSize=25.sp,fontWeight=FontWeight.Bold);TextButton(onClick=vm::sync,enabled=vm.user!=null&&!vm.busy){Text(if(vm.busy)"동기화 중" else "동기화")}}
-   Text(if(tab==0)"오늘의 몰입을 그려봐요." else if(tab==1)"쌓이는 시간, 보이는 성장." else "어디서든 이어지는 공부.",fontSize=25.sp,fontWeight=FontWeight.SemiBold)
+   Text(listOf("오늘","계획","시간 기록","학습 분석","설정")[tab],fontSize=25.sp,fontWeight=FontWeight.SemiBold)
    Text(vm.message,fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
-   if(tab!=2)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){TextButton(onClick={day=day.minusDays(1)}){Text("이전")};Text(day.toString(),fontWeight=FontWeight.SemiBold);TextButton(onClick={day=day.plusDays(1)}){Text("다음")};TextButton(onClick={day=LocalDate.now()}){Text("오늘")}}
+   if(tab in 1..3)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){TextButton(onClick={day=day.minusDays(1)}){Text("이전")};Text(day.toString(),fontWeight=FontWeight.SemiBold);TextButton(onClick={day=day.plusDays(1)}){Text("다음")};TextButton(onClick={day=LocalDate.now()}){Text("오늘")}}
    when(tab){
-    0->{
+    0,1->{
+     Plans(vm, if(tab==0)LocalDate.now() else day, tab==0){plan->selected=plan.subject;vm.startPlan(plan);tab=2}
+     if(tab==0){Goals(vm,LocalDate.now());TextButton(onClick={tab=1}){Text("계획 관리")}}
+    }
+    2->{
      Glass {
       Text("FOCUS TIMER",fontSize=12.sp,color=MaterialTheme.colorScheme.primary)
       Spacer(Modifier.height(8.dp));Text(vm.running?.let {timer->grid.subjects.find{it.id==timer.subject}?.name+" 집중 중"}?:"지금, 하나에 집중해요",fontWeight=FontWeight.SemiBold)
@@ -87,14 +91,14 @@ private fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCol
        Row(Modifier.fillMaxWidth().padding(vertical=2.dp),horizontalArrangement=Arrangement.spacedBy(3.dp),verticalAlignment=Alignment.CenterVertically){
         Text("%02d".format(hour),fontSize=11.sp,modifier=Modifier.width(24.dp))
         repeat(12){minute->val slot=hour*12+minute;val subject=grid.subjects.find {it.id==grid.cells[key(day.toString(),slot)]?.subject}
-         Box(Modifier.weight(1f).height(26.dp).clip(RoundedCornerShape(4.dp)).background(subject?.let{color(it.color)}?:Color(0xFFDDE3EE)).semantics {contentDescription="${hour}시 ${minute*5}분 ${subject?.name?:"미기록"}"}.clickable {vm.paint(day.toString(),slot,selected)})
+         Box(Modifier.weight(1f).height(26.dp).clip(RoundedCornerShape(4.dp)).background(subject?.let{color(it.color)}?:Color(0xFF2A2233)).semantics {contentDescription="${hour}시 ${minute*5}분 ${subject?.name?:"미기록"}"}.clickable {vm.paint(day.toString(),slot,selected)})
         }
        }
       }
       Spacer(Modifier.height(14.dp));Text("오늘의 집중  ${duration(daily.values.sum())}",fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.primary)
      }
     }
-    1->Glass {
+    3->{ Goals(vm,day); Glass {
      Text("학습 리포트",fontSize=20.sp,fontWeight=FontWeight.SemiBold)
      Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf(1,7,30).forEach {p->FilterChip(selected=period==p,onClick={period=p},label={Text(if(p==1)"하루" else "${p}일")})}}
      val stats=grid.totals(day.minusDays(period.toLong()-1).toString(),day.toString());val total=stats.values.sum()
@@ -102,7 +106,8 @@ private fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCol
      Text(duration(total),fontSize=36.sp,modifier=Modifier.padding(vertical=24.dp))
      grid.subjects.forEach {s->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(s.name);Text(duration(stats[s.id]?:0))};LinearProgressIndicator(progress={if(total>0)(stats[s.id]?:0).toFloat()/total else 0f},color=color(s.color),modifier=Modifier.fillMaxWidth().padding(top=8.dp,bottom=20.dp))}
     }
-    2->Glass {
+    }
+    4->{ AmbientPreferences(vm); Glass {
      Text("계정 및 동기화",fontSize=20.sp,fontWeight=FontWeight.SemiBold)
      if(vm.user==null){
       Text(if(vm.configured)"이메일로 로그인해 기기 간 기록을 이어가세요." else "현재 로컬 모드입니다. local.properties에 Supabase 설정을 추가하면 로그인할 수 있습니다.",fontSize=14.sp,modifier=Modifier.padding(vertical=16.dp))
@@ -112,6 +117,7 @@ private fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCol
      }else{Text("계정이 연결되어 있습니다.",modifier=Modifier.padding(vertical=20.dp));Button(onClick=vm::sync,enabled=!vm.busy){Text("지금 동기화")};TextButton(onClick=vm::logout,enabled=!vm.busy){Text("로그아웃")}}
      Spacer(Modifier.height(16.dp));Text("로그인 중 앱이 열려 있으면 30초마다 동기화합니다. 게스트 기록과 계정 기록은 분리해 저장합니다.",fontSize=12.sp)
     }
+   }
    }
    Text("작은 집중, 선명한 하루.",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.align(Alignment.CenterHorizontally))
   }

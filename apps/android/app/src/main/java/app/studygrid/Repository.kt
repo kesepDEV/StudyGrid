@@ -20,8 +20,8 @@ class Repository(context:Context) {
  val configured get()=BuildConfig.SUPABASE_URL.isNotBlank()&&BuildConfig.SUPABASE_KEY.isNotBlank()
  fun load():GridState=runCatching { decode(JSONObject(prefs.getString("data-${user?:"guest"}","{}")!!)) }.getOrDefault(GridState())
  fun save(state:GridState){prefs.edit().putString("data-${user?:"guest"}",encode(state).toString()).apply()}
- fun timer():Running?=runCatching { JSONObject(prefs.getString("timer-${user?:"guest"}",null)!!).let { Running(it.getLong("start"),it.getString("subject")) } }.getOrNull()
- fun saveTimer(timer:Running?){val name="timer-${user?:"guest"}";prefs.edit().apply { if(timer==null)remove(name) else putString(name,JSONObject().put("start",timer.start).put("subject",timer.subject).toString()) }.apply()}
+ fun timer():Running?=runCatching { JSONObject(prefs.getString("timer-${user?:"guest"}",null)!!).let { Running(it.getLong("start"),it.getString("subject"),it.optString("planId").ifBlank { null }) } }.getOrNull()
+ fun saveTimer(timer:Running?){val name="timer-${user?:"guest"}";prefs.edit().apply { if(timer==null)remove(name) else putString(name,JSONObject().put("start",timer.start).put("subject",timer.subject).put("planId",timer.planId).toString()) }.apply()}
  fun logout(){user=null;access=null;refresh=null;prefs.edit().remove("user").remove("access").remove("refresh").apply()}
  private fun session(json:JSONObject){access=json.getString("access_token");refresh=json.getString("refresh_token");user=json.getJSONObject("user").getString("id");prefs.edit().putString("user",user).putString("access",access).putString("refresh",refresh).apply()}
  private fun request(path:String,method:String="GET",body:String?=null,auth:Boolean=true,prefer:String?=null):String {
