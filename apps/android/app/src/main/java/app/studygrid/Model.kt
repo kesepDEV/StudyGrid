@@ -14,7 +14,7 @@ fun GridState.paint(day:String,slot:Int,subject:String?,now:Long=System.currentT
 }
 fun GridState.merge(remote:GridState):GridState {
  val merged=cells.toMutableMap()
- remote.cells.forEach { (key,value)->if((merged[key]?.updatedAt?:0)<value.updatedAt)merged[key]=value }
+ remote.cells.forEach { (key,value)->if((merged[key]?.updatedAt?:0)<=value.updatedAt)merged[key]=value }
  return copy(subjects=(remote.subjects+subjects).associateBy { it.id }.values.toList(),cells=merged)
 }
 fun GridState.stop(timer:Running,end:Long=System.currentTimeMillis(),zone:ZoneId=ZoneId.systemDefault()):GridState {

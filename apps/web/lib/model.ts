@@ -13,7 +13,7 @@ export function paint(store:Store,day:string,slots:number[],subject:string|null,
 }
 export function merge(local:Store,remote:Store):Store {
  const cells={...local.cells};
- for(const [key,value] of Object.entries(remote.cells)) if(!cells[key]||value.updatedAt>cells[key].updatedAt) cells[key]=value;
+ for(const [key,value] of Object.entries(remote.cells)) if(!cells[key]||value.updatedAt>=cells[key].updatedAt) cells[key]=value;
  return {subjects:[...new Map([...remote.subjects,...local.subjects].map(s=>[s.id,s])).values()],cells};
 }
 // Record completed five-minute intervals only. A partial interval is shown but never rounded up.

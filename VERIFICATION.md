@@ -4,10 +4,10 @@
 
 | 검사 | 결과 |
 | --- | --- |
-| `npm test` | 5/5 통과 (모델 4개 + PostgreSQL 통합 1개) |
+| `npm test` | 6/6 통과 (모델 5개 + PostgreSQL 통합 1개) |
 | `npm run typecheck` | 통과 |
 | `npm run build` | Next.js 정적 배포 빌드 통과 |
-| `gradlew testDebugUnitTest` | JUnit 4/4 통과 |
+| `gradlew testDebugUnitTest` | JUnit 5/5 통과 |
 | `gradlew assembleDebug` | APK 생성 성공 |
 | `gradlew lintDebug` | 오류 없이 통과; 의존성 업데이트 및 KTX 사용 권고 경고 있음 |
 | 브라우저 기록 | 09:00 수학, 09:05 영어 입력 → 총 10분·과목별 5분 확인 |
