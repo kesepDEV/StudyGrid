@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {cellKey,emptyStore,paint,merge,stopTimer,totals} from '../lib/model';
+test('24 hours contain exactly 288 distinct five minute cells',()=>{const s=paint(emptyStore(),'2026-11-21',Array.from({length:288},(_,i)=>i),'math',1);assert.equal(Object.keys(s.cells).length,288);assert.equal(totals(s,'2026-11-21').math,1440);assert.throws(()=>paint(s,'2026-11-21',[288],'math'));});
+test('erase remains a tombstone and newer edits win',()=>{const a=paint(emptyStore(),'2026-11-21',[0],'math',100);const b=paint(emptyStore(),'2026-11-21',[0],null,200);assert.equal(merge(a,b).cells[cellKey('2026-11-21',0)].subject,null);assert.equal(merge(b,a).cells[cellKey('2026-11-21',0)].subject,null);assert.deepEqual(totals(b,'2026-11-21'),{});});
+test('timer records completed blocks across midnight without rounding up',()=>{const start=new Date(2026,10,21,23,55).getTime();const s=stopTimer(emptyStore(),{start,subject:'math'},start+11*60000);assert.equal(totals(s,'2026-11-21').math,5);assert.equal(totals(s,'2026-11-22').math,5);assert.deepEqual(stopTimer(emptyStore(),{start,subject:'math'},start+299999).cells,{});});
+test('statistics filter exact inclusive dates and overwrites do not double count',()=>{let s=paint(emptyStore(),'2026-11-20',[0,1],'math',1);s=paint(s,'2026-11-21',[0],'english',2);s=paint(s,'2026-11-21',[0],'korean',3);assert.deepEqual(totals(s,'2026-11-20','2026-11-21'),{math:10,korean:5});assert.deepEqual(totals(s,'2026-11-21'),{korean:5});});

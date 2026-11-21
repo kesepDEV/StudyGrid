@@ -1,0 +1,4 @@
+# Copy to local.properties; use forward slashes for sdk.dir.
+# sdk.dir=C:/Users/YOUR_NAME/AppData/Local/Android/Sdk
+supabase.url=
+supabase.key=
