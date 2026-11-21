@@ -5,7 +5,7 @@ android {
  namespace="app.studygrid"
  compileSdk=35
  defaultConfig {
-  applicationId="app.studygrid";minSdk=26;targetSdk=35;versionCode=1;versionName="0.1.0"
+  applicationId="app.studygrid";minSdk=26;targetSdk=35;versionCode=2;versionName="0.1.5"
   buildConfigField("String","SUPABASE_URL","\"${local.getProperty("supabase.url","")}\"")
   buildConfigField("String","SUPABASE_KEY","\"${local.getProperty("supabase.key","")}\"")
  }
