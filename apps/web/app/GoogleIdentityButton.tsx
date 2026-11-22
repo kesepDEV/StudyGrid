@@ -74,7 +74,7 @@ export function GoogleIdentityButton({clientId}:{clientId:string}){
  return <>
   <Script src="https://accounts.google.com/gsi/client" onReady={()=>setLoaded(true)}
    onError={()=>setError('Google 로그인 버튼을 불러오지 못했어요.')}/>
-  <div ref={container} hidden={busy||Boolean(error)}/>
+  <div ref={container} data-no-lens hidden={busy||Boolean(error)}/>
   {busy&&<p role="status">Google 계정 확인 중…</p>}
   {hint&&<p role="status">계정 선택 창이 열리지 않았다면 이 사이트의 팝업을 허용하거나 아래의 다른 방법을 사용해 주세요.</p>}
   {error&&<p role="alert">{error}</p>}

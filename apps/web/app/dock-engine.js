@@ -58,7 +58,7 @@ function kick(){ if(!raf){ lastT = performance.now(); raf = requestAnimationFram
  function copyTree(src){
   // The lens is visual only. Copying a GIS iframe starts a second SDK
   // instance with the same iframe identifier and steals its messages.
-  if(src.nodeType===1 && ['IFRAME','SCRIPT','OBJECT','EMBED'].includes(src.tagName)){
+  if(src.nodeType===1 && (src.hasAttribute('data-no-lens') || ['IFRAME','SCRIPT','OBJECT','EMBED'].includes(src.tagName))){
    const placeholder=document.createComment('embedded content excluded from lens');
    mirrors.set(src,placeholder);
    return placeholder;
