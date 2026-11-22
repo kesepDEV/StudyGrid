@@ -1,6 +1,7 @@
 package app.studygrid
 
 import android.app.Application
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -10,10 +11,52 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
 
+enum class FocusPhase { Idle, Running, Paused, Finishing, Completed, RecoveryRequired }
 class GridViewModel(app:Application):AndroidViewModel(app) {
  private val repo=Repository(app)
  var grid by mutableStateOf(repo.load());private set
- var running by mutableStateOf(repo.timer());private set
+ private val db=SessionDatabase(app)
+ private val owner get()=repo.user?:"guest"
+ var phase by mutableStateOf(FocusPhase.Idle);private set
+ private val boot get()=android.provider.Settings.Global.getInt(getApplication<Application>().contentResolver,"boot_count",-1)
+ private fun restore():Running?{
+  repo.timer()?.let{db.put(owner,it.copy(id="legacy-"+it.start),false);repo.saveTimer(null)}
+  val original=db.rows(owner,false).firstOrNull()
+  val restored=original?.let {
+   val ctx=getApplication<Application>()
+   val stoppedAt=if(!it.paused && android.os.Build.VERSION.SDK_INT>=30)runCatching {
+    ctx.getSystemService(android.app.ActivityManager::class.java)
+     .getHistoricalProcessExitReasons(ctx.packageName,0,8)
+     .firstOrNull { exit -> exit.processName==ctx.packageName && exit.reason==android.app.ApplicationExitInfo.REASON_USER_REQUESTED }?.timestamp
+   }.getOrNull() else null
+   it.recover(System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),boot,stoppedAt)
+  }
+  if(restored!=null && restored!=original)db.put(owner,restored,false)
+  phase=when{restored==null->FocusPhase.Idle;restored.anchor==RECOVERY_ANCHOR->FocusPhase.RecoveryRequired;restored.paused->FocusPhase.Paused;else->FocusPhase.Running}
+  return restored
+ }
+ private fun sessions()=db.rows(owner,true).map{Session(it.id,it.subject,it.planId,it.parts)}
+ private var history by mutableStateOf(sessions())
+ val display by derivedStateOf {grid.project(history)}
+ fun planSeconds(p:Plan)=p.actualSeconds+history.filter{it.plan==p.id}.sumOf{it.ms}/1000
+ fun elapsed(r:Running)=r.parts.sumOf{it.ms}+r.openMs(System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),boot)
+ var failure by mutableStateOf("");private set
+ private var pending:Pair<Running,Boolean>?=null
+ private fun persist(r:Running,closed:Boolean){pending=r to closed
+  if(closed)phase=FocusPhase.Finishing
+  try{db.put(owner,r,closed);if(closed)history=sessions();running=if(closed)null else r;phase=when{closed->FocusPhase.Completed;r.paused->FocusPhase.Paused;else->FocusPhase.Running};failure="";pending=null;refreshNotification()}
+  catch(e:Exception){phase=FocusPhase.RecoveryRequired;failure="타이머 저장 실패 · 다시 시도해 주세요"}
+ }
+ fun retry(){pending?.let{persist(it.first,it.second)}}
+ fun pauseResume(){running?.let{persist(it.flip(System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),boot),false)}}
+ private fun begin(subject:String,plan:String?){persist(Running(System.currentTimeMillis(),subject,plan,anchor=android.os.SystemClock.elapsedRealtime(),epoch=boot),false)}
+ var serviceIssue by mutableStateOf("");private set
+ fun refreshNotification(){
+  val ctx=getApplication<Application>();val command=android.content.Intent(ctx,FocusService::class.java)
+  try{if(running==null || running?.anchor==RECOVERY_ANCHOR)ctx.stopService(command) else ctx.startForegroundService(command);serviceIssue=""}
+  catch(e:RuntimeException){serviceIssue="진행 중 알림을 시작하지 못했어요. 앱에서 다시 시도해 주세요."}
+ }
+ var running by mutableStateOf(restore());private set
  var user by mutableStateOf(repo.user);private set
  var message by mutableStateOf("기기에 저장");private set
  var busy by mutableStateOf(false);private set
@@ -55,16 +98,28 @@ class GridViewModel(app:Application):AndroidViewModel(app) {
  fun ambientItem(id:String, value:Boolean) { visible=visible+(id to value); savePlanner() }
  fun startPlan(plan:Plan) {
   if(running!=null || plan.done)return
-  running=Running(System.currentTimeMillis(),plan.subject,plan.id)
-  repo.saveTimer(running)
+  begin(plan.subject,plan.id)
  }
  val configured get()=repo.configured
- init { loadPlanner(); viewModelScope.launch {while(true){delay(30000);if(user!=null)sync()}} }
+ init {loadPlanner()}
  private fun update(value:GridState){grid=value;repo.save(value)}
  fun paint(day:String,slot:Int,subject:String?){update(grid.paint(day,slot,subject))}
- fun addSubject(name:String){if(name.isBlank())return;update(grid.copy(subjects=grid.subjects+Subject(UUID.randomUUID().toString(),name.trim().take(40),listOf("#b45387","#0284c7","#7c3aed")[grid.subjects.size%3])))}
- fun toggle(subject:String?){val timer=running;if(timer!=null){val end=System.currentTimeMillis(); plans.find { it.id==timer.planId }?.let { updatePlan(it.copy(actualSeconds=it.actualSeconds+((end-timer.start).coerceAtLeast(0)/1000))) };update(grid.stop(timer,end));running=null;repo.saveTimer(null)}else if(subject!=null){running=Running(System.currentTimeMillis(),subject);repo.saveTimer(running)}else message="과목을 선택해 주세요."}
- fun login(email:String,password:String,signup:Boolean){if(busy)return;busy=true;viewModelScope.launch {try{val logged=repo.login(email,password,signup);if(logged){user=repo.user;grid=repo.load();running=repo.timer();loadPlanner();message="로그인 완료"}else message="인증 메일을 확인해 주세요."}catch(e:Exception){message=e.message?:"로그인 실패"}finally{busy=false}}}
- fun logout(){if(busy)return;repo.logout();user=null;grid=repo.load();running=repo.timer();loadPlanner();message="기기에 저장"}
+ val dailyTarget:Int get()=grid.subjects.filterNot{it.archived}.sumOf{goals[it.id]?:0}
+ fun storeSubject(previous:Subject?,name:String,tint:String){
+  if(name.isBlank())return
+  val entry=Subject(previous?.id?:UUID.randomUUID().toString(),name.trim().take(40),tint,previous?.archived?:false)
+  update(grid.copy(subjects=if(previous==null)grid.subjects+entry else grid.subjects.map{if(it.id==entry.id)entry else it}))
+
+ }
+ fun swap(first:Subject,second:Subject){
+  update(grid.copy(subjects=grid.subjects.map{when(it.id){first.id->second;second.id->first;else->it}}))
+ }
+ fun toggle(subject:String?){val r=running
+  if(r!=null){val session=r.finish(System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),boot);persist(r.copy(parts=session.spans,paused=true),true)}
+  else if(subject!=null)begin(subject,null) else message="과목을 선택해 주세요."
+ }
+ override fun onCleared(){db.close();super.onCleared()}
+ fun login(email:String,password:String,signup:Boolean){if(busy || running!=null){message="집중을 종료한 뒤 계정을 변경해 주세요";return};busy=true;viewModelScope.launch {try{val logged=repo.login(email,password,signup);if(logged){user=repo.user;grid=repo.load();history=sessions();running=restore();pending=null;failure="";loadPlanner();message="로그인 완료"}else message="인증 메일을 확인해 주세요."}catch(e:Exception){message=e.message?:"로그인 실패"}finally{busy=false}}}
+ fun logout(){if(busy || running!=null){message="집중을 종료한 뒤 계정을 변경해 주세요";return};repo.logout();user=null;grid=repo.load();history=sessions();running=restore();pending=null;failure="";loadPlanner();message="기기에 저장"}
  fun sync(){if(user==null||busy)return;busy=true;viewModelScope.launch {try{val remote=repo.sync(grid);update(grid.merge(remote));message="동기화 완료"}catch(e:Exception){message="동기화 대기: ${e.message}"}finally{busy=false}}}
 }

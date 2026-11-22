@@ -5,7 +5,15 @@ android {
  namespace="app.studygrid"
  compileSdk=35
  defaultConfig {
-  applicationId="app.studygrid";minSdk=26;targetSdk=35;versionCode=2;versionName="0.1.5"
+  listOf("GOOGLE_WEB_CLIENT_ID" to "google.webClientId", "GOOGLE_SUPABASE_KEY" to "supabase.publishableKey").forEach { (name, property) ->
+   val value=local.getProperty(property, "")
+   val pattern=if(name=="GOOGLE_SUPABASE_KEY") Regex("sb_publishable_[A-Za-z0-9_-]+") else Regex("[A-Za-z0-9_-]+\\.apps\\.googleusercontent\\.com")
+   require(value.isEmpty() || pattern.matches(value)) { "Invalid public setting: $property" }
+   buildConfigField("String",name,"\"$value\"")
+  }
+  testInstrumentationRunner="app.studygrid.ReliabilityProbe"
+  applicationId="app.studygrid";minSdk=26;targetSdk=35;versionCode=8;versionName="2.1"
+  buildConfigField("String","SPOTIFY_CLIENT_ID","\"${local.getProperty("spotify.clientId","")}\"")
   buildConfigField("String","SUPABASE_URL","\"${local.getProperty("supabase.url","")}\"")
   buildConfigField("String","SUPABASE_KEY","\"${local.getProperty("supabase.key","")}\"")
  }
@@ -14,6 +22,12 @@ android {
  kotlinOptions { jvmTarget="17" }
 }
 dependencies {
+ implementation("androidx.credentials:credentials:1.3.0")
+ implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+ implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+ implementation(files("libs/spotify-app-remote-release-0.8.0.aar"))
+ implementation("com.google.code.gson:gson:2.11.0")
+ implementation("com.google.android.gms:play-services-auth:21.3.0")
  implementation(platform("androidx.compose:compose-bom:2025.04.01"))
  implementation("androidx.activity:activity-compose:1.10.1")
  implementation("androidx.compose.material3:material3")

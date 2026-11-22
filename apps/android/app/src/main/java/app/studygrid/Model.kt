@@ -3,9 +3,9 @@ package app.studygrid
 import java.time.Instant
 import java.time.ZoneId
 
-data class Subject(val id:String,val name:String,val color:String)
-data class Cell(val day:String,val slot:Int,val subject:String?,val updatedAt:Long)
-data class Running(val start:Long,val subject:String,val planId:String?=null)
+data class Subject(val id:String,val name:String,val color:String,val archived:Boolean=false)
+data class Cell(val day:String,val slot:Int,val subject:String?,val updatedAt:Long,val shares:Map<String,Long> = subject?.let{mapOf(it to 300000L)}?:emptyMap())
+data class Running(val start:Long,val subject:String,val planId:String?=null,val id:String=java.util.UUID.randomUUID().toString(),val anchor:Long=-1,val epoch:Int=-1,val paused:Boolean=false,val parts:List<Span> = emptyList())
 data class GridState(val subjects:List<Subject> = listOf(Subject("math","수학","#6366f1"),Subject("english","영어","#0d9488"),Subject("korean","국어","#db7c30")),val cells:Map<String,Cell> = emptyMap())
 fun key(day:String,slot:Int)="$day:$slot"
 fun GridState.paint(day:String,slot:Int,subject:String?,now:Long=System.currentTimeMillis()):GridState {
@@ -15,7 +15,7 @@ fun GridState.paint(day:String,slot:Int,subject:String?,now:Long=System.currentT
 fun GridState.merge(remote:GridState):GridState {
  val merged=cells.toMutableMap()
  remote.cells.forEach { (key,value)->if((merged[key]?.updatedAt?:0)<=value.updatedAt)merged[key]=value }
- return copy(subjects=(remote.subjects+subjects).associateBy { it.id }.values.toList(),cells=merged)
+ return copy(subjects=subjects+remote.subjects.filter {remoteSubject->subjects.none {it.id==remoteSubject.id}},cells=merged)
 }
 fun GridState.stop(timer:Running,end:Long=System.currentTimeMillis(),zone:ZoneId=ZoneId.systemDefault()):GridState {
  var result=this

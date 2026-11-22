@@ -2,3 +2,7 @@
 # sdk.dir=C:/Users/YOUR_NAME/AppData/Local/Android/Sdk
 supabase.url=
 supabase.key=
+# Optional public Spotify developer app ID. Can also be set in the app.
+spotify.clientId=
+google.webClientId=
+supabase.publishableKey=

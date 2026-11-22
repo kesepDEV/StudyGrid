@@ -52,13 +52,13 @@ class Repository(context:Context) {
   decode(JSONObject().put("subjects",JSONArray(request("/rest/v1/subjects?select=id,name,color"))).put("cells",all))
  }
  private fun encode(s:GridState):JSONObject {
-  val subjects=JSONArray();s.subjects.forEach {subjects.put(JSONObject().put("id",it.id).put("name",it.name).put("color",it.color))}
+  val subjects=JSONArray();s.subjects.forEach {subjects.put(JSONObject().put("archived",it.archived).put("id",it.id).put("name",it.name).put("color",it.color))}
   val cells=JSONArray();s.cells.values.forEach {cells.put(JSONObject().put("day",it.day).put("slot",it.slot).put("subject",it.subject?:JSONObject.NULL).put("updated_at",it.updatedAt))}
   return JSONObject().put("subjects",subjects).put("cells",cells)
  }
  private fun decode(j:JSONObject):GridState {
   if(!j.has("subjects"))return GridState()
   val subjects=j.getJSONArray("subjects");val cells=j.getJSONArray("cells")
-  return GridState((0 until subjects.length()).map {subjects.getJSONObject(it).let {s->Subject(s.getString("id"),s.getString("name"),s.getString("color"))}},(0 until cells.length()).map {cells.getJSONObject(it).let {c->Cell(c.getString("day"),c.getInt("slot"),if(c.isNull("subject"))null else c.getString("subject"),c.getLong("updated_at"))}}.associateBy {key(it.day,it.slot)})
+  return GridState((0 until subjects.length()).map {subjects.getJSONObject(it).let {s->Subject(s.getString("id"),s.getString("name"),s.getString("color"),s.optBoolean("archived",false))}},(0 until cells.length()).map {cells.getJSONObject(it).let {c->Cell(c.getString("day"),c.getInt("slot"),if(c.isNull("subject"))null else c.getString("subject"),c.getLong("updated_at"))}}.associateBy {key(it.day,it.slot)})
  }
 }
