@@ -2,6 +2,9 @@
 import {useEffect,useState} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {googleAuth} from '../lib/google-auth';
+import {GoogleIdentityButton} from './GoogleIdentityButton';
+
+const googleClientId=process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
 export function GoogleAccount(){
  const [user,setUser]=useState<User|null>(null);
@@ -29,6 +32,8 @@ export function GoogleAccount(){
  {user&&<div>{typeof picture==='string'&&picture.startsWith('https://')&&
  <img src={picture} width={40} height={40} alt="" referrerPolicy="no-referrer" style={{borderRadius:'50%'}}/>}
  <p>{user.user_metadata.full_name||user.email}</p><p>{user.email}</p></div>}
- <button className="primary" disabled={busy||!googleAuth} onClick={()=>void action()}>{busy?'계정 확인 중…':user?'로그아웃':'Google로 로그인'}</button>
+ {googleClientId&&googleAuth&&!user&&!busy
+  ? <GoogleIdentityButton clientId={googleClientId}/>
+  : <button className="primary" disabled={busy||!googleAuth} onClick={()=>void action()}>{busy?'계정 확인 중…':user?'로그아웃':'Google로 로그인'}</button>}
  {error&&<p role="alert">{error}</p>}{!googleAuth&&<p>Google 로그인 설정이 필요해요.</p>}</>;
 }

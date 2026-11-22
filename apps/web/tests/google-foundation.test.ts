@@ -2,7 +2,16 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
-import {finishGoogleLogin} from '../lib/google-auth';
+import {createHash} from 'node:crypto';
+import {createGoogleNonce,finishGoogleLogin} from '../lib/google-auth';
+
+test('GIS receives a SHA-256 nonce while Supabase receives the raw challenge',async()=>{
+ const first=await createGoogleNonce();
+ const second=await createGoogleNonce();
+ assert.match(first.raw,/^[0-9a-f]{64}$/);
+ assert.notEqual(first.raw,second.raw);
+ assert.equal(first.hashed,createHash('sha256').update(first.raw).digest('hex'));
+});
 
 test('OAuth callback handles cancellation and absent code',async()=>{
  await assert.rejects(finishGoogleLogin(new URL('https://example.com/auth/callback?error=access_denied')),/취소/);
