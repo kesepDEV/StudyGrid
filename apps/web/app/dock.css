@@ -1,0 +1,67 @@
+.dock{position:absolute;z-index:30;left:21px;right:21px;height:64px;border-radius:32px;
+  bottom:calc(max(var(--safe-b),34px) - 9px);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.dock-shadow{position:absolute;inset:0;border-radius:inherit;
+  box-shadow:0 14px 34px rgba(0,0,0,.55),0 3px 10px rgba(0,0,0,.45),0 0 40px rgba(124,92,255,.10)}
+/* 1) 배경 블러 + 채도 + 유리 틴트 */
+.dock-glass{position:absolute;inset:0;border-radius:inherit;
+  -webkit-backdrop-filter:blur(var(--blur)) saturate(1.9) brightness(1.1);
+          backdrop-filter:blur(var(--blur)) saturate(1.9) brightness(1.1);
+  background:linear-gradient(180deg,rgba(255,255,255,calc(var(--tint) + .05)),rgba(255,255,255,calc(var(--tint) - .03)) 45%,rgba(255,255,255,calc(var(--tint) + .01)));
+  box-shadow:
+    inset 1.5px 1.5px 2px -1px rgba(255,255,255,.7),
+    inset -1.5px -1.5px 2px -1px rgba(255,255,255,.45),
+    inset 0 12px 20px -14px rgba(255,255,255,.22),
+    inset 0 -12px 20px -14px rgba(255,255,255,.22),
+    inset 0 0 0 .5px rgba(255,255,255,.10)}
+/* 2) 유리 가장자리 스페큘러 하이라이트 (테두리 링) */
+.edge{position:absolute;inset:0;border-radius:inherit;padding:1.2px;pointer-events:none;
+  background:linear-gradient(135deg,rgba(255,255,255,.95) 0%,rgba(255,255,255,.10) 24%,rgba(255,255,255,0) 50%,rgba(255,255,255,.14) 76%,rgba(255,255,255,.75) 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask-composite:exclude}
+/* 3) 가로 광택 */
+.gloss{position:absolute;left:14px;right:14px;top:2px;height:46%;border-radius:30px 30px 60% 60%/30px 30px 14px 14px;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,0));opacity:.8;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
+
+/* Chromium: SVG displacement 로 가장자리 실제 굴절 */
+.refract .dock-glass{-webkit-backdrop-filter:blur(var(--blur)) url(#lg-refract) saturate(1.9) brightness(1.1);
+                             backdrop-filter:blur(var(--blur)) url(#lg-refract) saturate(1.9) brightness(1.1)}
+
+.tabs{position:absolute;inset:4px;display:grid;grid-template-columns:repeat(5,1fr)}
+.tab{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  font-size:10.5px;font-weight:650;letter-spacing:-.1px;color:rgb(190,190,202);outline:none;touch-action:none;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+.tab svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
+.tab svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+.tab svg .f{fill:currentColor;fill-opacity:calc(var(--a,0)*.95)}
+.tab svg .s{fill:currentColor}
+.tab:focus-visible::after{content:"";position:absolute;inset:2px;border-radius:26px;box-shadow:0 0 0 2px rgba(167,139,250,.9)}
+
+/* 활성 탭 렌즈 */
+.lens{position:absolute;left:0;top:0;z-index:2;border-radius:999px;overflow:hidden;pointer-events:none;background:#000;
+  contain:layout paint style;will-change:transform,width,height;
+  box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.lens-clone{position:absolute;left:0;top:0;transform-origin:0 0;filter:saturate(1.2) brightness(1.1) contrast(1.03)}
+.lens-clone .scroller{will-change:transform}
+.lens-clone *{pointer-events:none!important}
+.lens-tint{position:absolute;inset:0;border-radius:inherit;
+  background:
+    radial-gradient(120% 90% at 30% 0%,rgba(255,255,255,.26),rgba(255,255,255,0) 55%),
+    linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.03) 50%,rgba(255,255,255,.12)),
+    rgba(167,139,250,.10)}
+.lens-rim{position:absolute;inset:0;border-radius:inherit;
+  box-shadow:
+    inset 2px 2px 2.5px -1px rgba(255,255,255,.85),
+    inset -2px -2px 2.5px -1px rgba(255,255,255,.6),
+    inset 3px 0 6px -2px rgba(255,120,190,.35),     /* 색 분산(chromatic) 느낌 */
+    inset -3px 0 6px -2px rgba(110,200,255,.35),
+    inset 0 0 14px rgba(255,255,255,.10),
+    inset 0 0 0 .6px rgba(255,255,255,.35)}
+.lens .edge{padding:1.4px;background:linear-gradient(135deg,#fff 0%,rgba(255,255,255,.2) 30%,rgba(255,255,255,.05) 55%,rgba(255,255,255,.3) 80%,#fff 100%)}
+
+
+.dock{position:fixed;left:50%;right:auto;transform:translateX(-50%);width:min(456px,calc(100% - 36px));bottom:calc(env(safe-area-inset-bottom) + 12px);--blur:14px;--tint:.07}
+.dock .tab,.dock .tab:hover:not(:disabled){border:0;background:transparent;box-shadow:none;min-width:0;padding:0;font-family:inherit;color:#bebeca}
+.dock .tab span{font-size:22px;line-height:24px}.dock .tab:active{transform:none}
+.dock .lens-clone{background:black;pointer-events:none}.dock .workspace{margin:0;max-width:none}
+.dock.refract .dock-glass{backdrop-filter:blur(var(--blur)) url(#lg-refract) saturate(1.9) brightness(1.1)}
+main{padding-bottom:calc(104px + env(safe-area-inset-bottom))}

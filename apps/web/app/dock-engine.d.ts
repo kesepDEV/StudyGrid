@@ -1,0 +1,1 @@
+export function attachDock(nav:HTMLElement,initial:number,onSelect:(index:number)=>void):{configure:(options:typeof import('./DockSettings').defaultOpt)=>void;setTab:(index:number)=>void;destroy:()=>void};
