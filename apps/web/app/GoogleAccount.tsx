@@ -33,7 +33,7 @@ export function GoogleAccount(){
  <img src={picture} width={40} height={40} alt="" referrerPolicy="no-referrer" style={{borderRadius:'50%'}}/>}
  <p>{user.user_metadata.full_name||user.email}</p><p>{user.email}</p></div>}
  {googleClientId&&googleAuth&&!user&&!busy
-  ? <GoogleIdentityButton clientId={googleClientId}/>
+  ? <><GoogleIdentityButton clientId={googleClientId}/><button onClick={()=>void action()}>다른 방법으로 Google 로그인</button></>
   : <button className="primary" disabled={busy||!googleAuth} onClick={()=>void action()}>{busy?'계정 확인 중…':user?'로그아웃':'Google로 로그인'}</button>}
  {error&&<p role="alert">{error}</p>}{!googleAuth&&<p>Google 로그인 설정이 필요해요.</p>}</>;
 }

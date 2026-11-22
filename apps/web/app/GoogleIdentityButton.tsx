@@ -4,8 +4,8 @@ import {useEffect,useRef,useState} from 'react';
 import {createGoogleNonce,googleAuth} from '../lib/google-auth';
 
 type GoogleIdentity = {
- initialize(config:{client_id:string;nonce:string;ux_mode:'popup';callback:(result:{credential?:string})=>void}):void;
- renderButton(container:HTMLElement,options:{theme:'filled_black';size:'large';locale:string}):void;
+ initialize(config:{client_id:string;nonce:string;ux_mode:'popup';use_fedcm_for_button:true;callback:(result:{credential?:string})=>void}):void;
+ renderButton(container:HTMLElement,options:{theme:'filled_black';size:'large';locale:string;click_listener:()=>void}):void;
 };
 
 export function GoogleIdentityButton({clientId}:{clientId:string}){
@@ -14,17 +14,20 @@ export function GoogleIdentityButton({clientId}:{clientId:string}){
  const [attempt,retry]=useState(0);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
+ const [hint,setHint]=useState(false);
  useEffect(()=>{
   const auth=googleAuth, element=container.current;
   if(!loaded||!auth||!element)return;
   let active=true, consumed=false;
+  let hintTimer:ReturnType<typeof setTimeout>|undefined;
   const identity=(window as Window & {google?:{accounts:{id:GoogleIdentity}}}).google?.accounts.id;
   void createGoogleNonce().then(({raw,hashed})=>{
    if(!active)return;
    if(!identity)throw new Error('GIS unavailable');
-   identity.initialize({client_id:clientId,nonce:hashed,ux_mode:'popup',callback:({credential})=>{
+   identity.initialize({client_id:clientId,nonce:hashed,ux_mode:'popup',use_fedcm_for_button:true,callback:({credential})=>{
     if(!active||consumed)return;
     consumed=true;
+    clearTimeout(hintTimer);setHint(false);
     setBusy(true);setError('');
     void (async()=>{
      try{
@@ -36,15 +39,19 @@ export function GoogleIdentityButton({clientId}:{clientId:string}){
      }finally{if(active)setBusy(false);}
     })();
    }});
-   identity.renderButton(element,{theme:'filled_black',size:'large',locale:'ko'});
+   identity.renderButton(element,{theme:'filled_black',size:'large',locale:'ko',click_listener:()=>{
+    clearTimeout(hintTimer);setHint(false);
+    hintTimer=setTimeout(()=>{if(active&&!consumed)setHint(true);},4000);
+   }});
   }).catch(()=>{if(active)setError('Google 로그인 버튼을 불러오지 못했어요.');});
-  return ()=>{active=false;element.replaceChildren();};
+  return ()=>{active=false;clearTimeout(hintTimer);element.replaceChildren();};
  },[loaded,clientId,attempt]);
  return <>
   <Script src="https://accounts.google.com/gsi/client" onReady={()=>setLoaded(true)}
    onError={()=>setError('Google 로그인 버튼을 불러오지 못했어요.')}/>
   <div ref={container} hidden={busy}/>
   {busy&&<p role="status">Google 계정 확인 중…</p>}
+  {hint&&<p role="status">계정 선택 창이 열리지 않았다면 이 사이트의 팝업을 허용하거나 아래의 다른 방법을 사용해 주세요. <button onClick={()=>{setHint(false);retry(n=>n+1);}}>새로 시도</button></p>}
   {error&&<p role="alert">{error}</p>}
  </>;
 }

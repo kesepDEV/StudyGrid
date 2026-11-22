@@ -25,6 +25,9 @@ export default function Home(){
  const drag=useRef(false), account=useRef<string|null>(null);
  const storageKey=(id:string|null)=>`studygrid-v1-${id||'guest'}`;
  useEffect(()=>{
+  const initialTime=new Date();
+  setNow(initialTime.getTime());
+  setDay(dayKey(initialTime));
   try{const saved=localStorage.getItem(storageKey(null));if(saved)setStore(JSON.parse(saved));const timer=localStorage.getItem('studygrid-timer-guest');if(timer)setRunning(JSON.parse(timer));}catch{setError('저장된 데이터를 읽지 못했습니다.');}setReady(true);
   if('serviceWorker'in navigator&&process.env.NODE_ENV==='production')navigator.serviceWorker.register('/sw.js').catch(()=>setError('오프라인 캐시를 설치하지 못했습니다.'));
   const id=setInterval(()=>setNow(Date.now()),1000);const up=()=>{drag.current=false};window.addEventListener('pointerup',up);
@@ -51,7 +54,7 @@ export default function Home(){
  if(ambientOpen)return <Ambient settings={ambient} task={active?.title||(running?'자유 집중':'진행 중인 과제 없음')} elapsed={elapsed} goal={goal?rate+'%':'목표 미설정'} exit={()=>setAmbientOpen(false)}/>;
  return <main><LiquidDock options={dockOptions.options} tab={tab} choose={key=>{if(key==='today')setDay(dayKey());setTab(key)}}/>
  <section className="workspace"><header className="mast"><p className="brandline"><span className="brandmark" aria-hidden="true"><i/><i/><i/><i/></span>StudyGrid</p><button className="status" onClick={()=>setTab('account')}>☁ {status}</button></header>
- <div className="intro"><h1 className={tab==='today'?'greeting':''}>{tab==='today'?greeting:({plan:'계획',grid:'시간 기록',stats:'학습 분석',account:'설정'} as Record<string,string>)[tab]}</h1>{tab==='today'&&<p>{new Date(now).toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'})} · {running?'집중 타이머 진행 중':!todayPlans.length?'첫 계획을 추가해 보세요':next?'남은 계획 '+todayPlans.filter(p=>!p.done).length+'개':'모든 계획 완료'}</p>}</div>
+ <div className="intro"><h1 className={tab==='today'?'greeting':''}>{tab==='today'?(ready?greeting:'오늘'):({plan:'계획',grid:'시간 기록',stats:'학습 분석',account:'설정'} as Record<string,string>)[tab]}</h1>{tab==='today'&&ready&&<p>{new Date(now).toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'})} · {running?'집중 타이머 진행 중':!todayPlans.length?'첫 계획을 추가해 보세요':next?'남은 계획 '+todayPlans.filter(p=>!p.done).length+'개':'모든 계획 완료'}</p>}</div>
  {error&&<div role="alert" className="alert">{error}<button aria-label="알림 닫기" onClick={()=>setError('')}>×</button></div>}
  {tab!=='today'&&tab!=='account'&&<div className="datebar"><div><button aria-label="이전 날" onClick={()=>{date.setDate(date.getDate()-1);setDay(dayKey(date))}}>‹</button><input aria-label="기록 날짜" type="date" value={day} onChange={e=>e.target.value&&setDay(e.target.value)}/><button aria-label="다음 날" onClick={()=>{date.setDate(date.getDate()+1);setDay(dayKey(date))}}>›</button></div><button onClick={()=>setDay(dayKey())}>오늘</button></div>}
  {tab==='today'&&<section className="hero"><div><small>오늘 공부한 시간</small><div className="metric">{duration(studied)}</div><small>{goal?'목표 '+goal+'분':'일일 목표 미설정'}</small><p>{active?'집중 중 · '+active.title:next?'다음 계획 · '+next.title:'다음 계획이 없어요'}</p><button className="primary" onClick={()=>{if(!running){if(next)startPlan(next);else {setSelected(store.subjects[0].id);setRunning({start:Date.now(),subject:store.subjects[0].id})}}setTab('grid')}}>{running?'타이머 열기':'집중 시작'}</button></div><div className="ring" style={{background:'conic-gradient(var(--accent) '+Math.min(rate,100)+'%,#38343e 0)'}}><b>{rate}%</b></div></section>}
