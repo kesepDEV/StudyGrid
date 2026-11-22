@@ -56,6 +56,13 @@ function kick(){ if(!raf){ lastT = performance.now(); raf = requestAnimationFram
   if(src instanceof HTMLSelectElement||src instanceof HTMLTextAreaElement)copy.value=src.value;
  }
  function copyTree(src){
+  // The lens is visual only. Copying a GIS iframe starts a second SDK
+  // instance with the same iframe identifier and steals its messages.
+  if(src.nodeType===1 && ['IFRAME','SCRIPT','OBJECT','EMBED'].includes(src.tagName)){
+   const placeholder=document.createComment('embedded content excluded from lens');
+   mirrors.set(src,placeholder);
+   return placeholder;
+  }
   const copy=src.cloneNode(false);mirrors.set(src,copy);
   if(copy.nodeType===1){for(const attr of ['id','name','for','autofocus','form'])copy.removeAttribute(attr);if(copy.tagName==='DIALOG')copy.removeAttribute('open')}
   for(const child of src.childNodes)copy.append(copyTree(child));copyField(src,copy);return copy;
@@ -63,7 +70,7 @@ function kick(){ if(!raf){ lastT = performance.now(); raf = requestAnimationFram
  lensClone.replaceChildren(copyTree(source));
  const observer=new MutationObserver(records=>{
   for(const m of records){
-   const node=mirrors.get(m.target);if(!node)continue;
+   const node=mirrors.get(m.target);if(!node||node.nodeType===8)continue;
    if(m.type==='characterData'){node.data=m.target.data;continue}
    if(m.type==='attributes'){const key=m.attributeName;if(!['id','name','for','form','autofocus','open'].includes(key)){
     const value=m.target.getAttribute(key);if(value===null)node.removeAttribute(key);else node.setAttribute(key,value)
