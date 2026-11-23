@@ -26,14 +26,17 @@ internal fun Running.recover(wall: Long, tick: Long, boot: Int, stoppedAt: Long?
 internal fun GridState.project(history:List<Session>,zone:ZoneId=ZoneId.systemDefault()):GridState{
  val result=cells.toMutableMap()
  val contributions=mutableMapOf<String,MutableMap<String,Long>>()
- for(session in history)for(span in session.spans){
+ val covered=mutableMapOf<String,Long>()
+ val spans=history.flatMap{s->s.spans.map{s to it}}.sortedWith(compareBy({it.second.start},{it.first.id}))
+ for((session,span) in spans){
   var t=span.start;val end=t+span.ms
   while(t<end){
    val local=Instant.ofEpochMilli(t).atZone(zone);val day=local.toLocalDate().toString();val slot=local.hour*12+local.minute/5
    val stop=minOf(end,t+300000-(local.minute%5*60000+local.second*1000+local.nano/1000000))
    val k=key(day,slot);val manual=cells[k]
    if(manual==null||manual.updatedAt<span.start+span.ms){
-    val shares=contributions.getOrPut(k){mutableMapOf()};shares[session.subject]=(shares[session.subject]?:0)+(stop-t)
+    val remaining=stop-maxOf(t,covered[k]?:t);if(remaining<=0){t=stop;continue};covered[k]=stop
+    val shares=contributions.getOrPut(k){mutableMapOf()};shares[session.subject]=(shares[session.subject]?:0)+remaining
     val counted=shares.toMutableMap()
     manual?.subject?.let{counted[it]=(counted[it]?:0)+(300000-shares.values.sum()).coerceAtLeast(0)}
     result[k]=Cell(day,slot,counted.maxBy{it.value}.key,maxOf(end,manual?.updatedAt?:0),counted)

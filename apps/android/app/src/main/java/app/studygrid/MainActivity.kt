@@ -57,6 +57,10 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
  var period by remember {mutableIntStateOf(1)}
  var now by remember {mutableLongStateOf(System.currentTimeMillis())}
  val activity=context as androidx.activity.ComponentActivity
+ val google=remember(activity){GoogleSession(activity)}
+ val sync=remember(activity,vm){DeviceSync(activity,vm,google)}
+ DisposableEffect(sync){onDispose{sync.close()}}
+ LaunchedEffect(sync){sync.loop()}
  val visible=foreground(activity)
  LaunchedEffect(visible){if(visible)while(true){now=System.currentTimeMillis();delay(1000)}}
  val permission=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()){vm.refreshNotification()}
@@ -160,7 +164,8 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
      if(settingsPage=="Ambient Mode")StudioSheet("Ambient Mode",{settingsPage=""}){Button(onClick={settingsPage="";ambient=true}){Text("Ambient 열기")};AmbientPreferences(vm)}
      if(settingsPage=="계정")StudioSheet("계정",{settingsPage=""}){
 
-     GoogleAccount(activity)
+     GoogleAccount(activity,google)
+     Text(sync.status);TextButton(onClick={sync.retry()}){Text("동기화 다시 시도")}
     }
    }
    }

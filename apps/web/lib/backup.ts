@@ -24,11 +24,14 @@ export function commit(owner:string|null,data:Data){
 export function project(store:Store):Store{
  if(!store.sessions?.length)return store;
  const cells={...store.cells},contributions=new Map<string,Record<string,number>>();
- for(const s of store.sessions)for(const [start,ms] of s.spans){
+ const covered=new Map<string,number>();
+ const spans=store.sessions.flatMap(s=>s.spans.map(([start,ms])=>({s,start,ms}))).sort((a,b)=>a.start-b.start||(a.s.id<b.s.id?-1:a.s.id>b.s.id?1:0));
+ for(const {s,start,ms} of spans){
   for(let t=start;t<start+ms;){const date=new Date(t),day=dayKey(date),slot=date.getHours()*12+Math.floor(date.getMinutes()/5),key=cellKey(day,slot),end=Math.min(start+ms,t+300000-(date.getMinutes()%5*60000+date.getSeconds()*1000+date.getMilliseconds()));
    const manual=store.cells[key];
    if(!manual||manual.updatedAt<start+ms){
-    const shares=contributions.get(key)||{};shares[s.subject]=(shares[s.subject]||0)+end-t;contributions.set(key,shares);
+    const remaining=end-Math.max(t,covered.get(key)??t);if(remaining<=0){t=end;continue}covered.set(key,end);
+    const shares=contributions.get(key)||{};shares[s.subject]=(shares[s.subject]||0)+remaining;contributions.set(key,shares);
     const portions={...shares};
     if(manual?.subject)portions[manual.subject]=(portions[manual.subject]||0)+Math.max(0,300000-Object.values(shares).reduce((a,b)=>a+b,0));
     const dominant=Object.keys(portions).reduce((a,b)=>portions[a]>=portions[b]?a:b);

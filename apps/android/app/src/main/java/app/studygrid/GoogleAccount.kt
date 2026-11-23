@@ -17,7 +17,7 @@ import java.util.UUID
 
 private class AccountRequestFailure(val status: Int): Exception()
 
-private class GoogleSession(activity: Activity) {
+internal class GoogleSession(activity: Activity) {
     private val prefs = activity.getSharedPreferences("studygrid-google-auth", 0)
     private val client = OkHttpClient()
     private val key = BuildConfig.GOOGLE_SUPABASE_KEY
@@ -42,6 +42,7 @@ private class GoogleSession(activity: Activity) {
         user = account
     }
 
+    fun saved()=prefs.getString("session",null)?.let(::JSONObject)
     suspend fun restore() {
         val existing = prefs.getString("session", null)?.let(::JSONObject) ?: return
         user = existing.getJSONObject("user")
@@ -80,19 +81,13 @@ private class GoogleSession(activity: Activity) {
     }
 }
 
-@Composable internal fun GoogleAccount(activity: Activity) {
-    val session = remember(activity) { GoogleSession(activity) }
+@Composable internal fun GoogleAccount(activity: Activity, session:GoogleSession) {
+
     val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(session.configured) }
+    var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
-    LaunchedEffect(session) {
-        try { if (session.configured) session.restore() }
-        catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { message = "계정 세션을 갱신하지 못했어요." }
-        finally { busy = false }
-    }
     val account = session.user
-    Text("학습 기록은 이 기기에 저장돼요.")
+    Text("Google 계정으로 기기 간 학습 기록을 동기화해요.")
     account?.let {
         val email = it.optString("email")
         Text(it.optJSONObject("user_metadata")?.optString("full_name").orEmpty().ifBlank { email })

@@ -2,7 +2,7 @@
 import {DockSettings,useDockOptions} from './DockSettings';
 import {useCalendar,CalendarPanel,AgendaSummary,StudyAgenda,plannedSlots} from './Calendar';
 import {BackupPanel} from './BackupPanel';
-import {readLocal,writeLocal,snapshot,project} from '../lib/backup';
+import {readLocal,writeLocal,snapshot,project,commit} from '../lib/backup';
 import {SpotifyPlayer} from './SpotifyPlayer';
 import {DayActivity, RecordList, Sidebar} from './Workspace';
 import {LiquidDock} from './LiquidDock';
@@ -11,7 +11,8 @@ import {cellKey,dayKey,defaults,duration,emptyStore,paint,Running,stopTimer,Stor
 import {Planner,GoalSummary,emptyPlanner,Plan,PlannerData,ambientDefaults,ambientItems,AmbientSettings} from './planner';
 import {JumpToHour} from './controls';
 import {Ambient} from './ambient';
-import {cloud} from '../lib/cloud';
+import {googleAuth} from '../lib/google-auth';
+import {exchangeChanges} from '../lib/sync';
 import {GoogleAccount} from './GoogleAccount';
 
 export default function Home(){
@@ -38,12 +39,40 @@ export default function Home(){
   try{const saved=readLocal(storageKey(null),null);if(saved)setStore(JSON.parse(saved));const timer=localStorage.getItem('studygrid-timer-guest');if(timer)setRunning(JSON.parse(timer));}catch{setError('저장된 데이터를 읽지 못했습니다.');}setReady(true);
   if('serviceWorker'in navigator&&process.env.NODE_ENV==='production')navigator.serviceWorker.register('/sw.js').catch(()=>setError('오프라인 캐시를 설치하지 못했습니다.'));
   const id=setInterval(()=>setNow(Date.now()),1000);const up=()=>{drag.current=false};window.addEventListener('pointerup',up);
-  const sub=cloud?.auth.onAuthStateChange((_event,session)=>{const next=session?.user.id||null;if(next===account.current)return;account.current=next;setUser(next);try{setRunning(JSON.parse(localStorage.getItem(`studygrid-timer-${next||'guest'}`)||'null'));setStore(JSON.parse(readLocal(storageKey(next),next)||'null')||emptyStore());}catch{setRunning(null);setStore(emptyStore());}setStatus('기기에 저장');});
+  const sub=googleAuth?.onAuthStateChange((_event,session)=>{const next=session?.user.id||null;if(next===account.current)return;if(next&&!localStorage.getItem('studygrid-guest-owner')){
+   for(const k of [storageKey(null),'studygrid-plan-v1-guest','studygrid-plan-v1-guest-ambient']){
+    const v=readLocal(k,null),target=k.replace('guest',next);
+    if(v&&!readLocal(target,next))writeLocal(target,JSON.parse(v),next);
+   }
+   localStorage.setItem('studygrid-guest-owner',next);
+  }account.current=next;setUser(next);try{setRunning(JSON.parse(localStorage.getItem(`studygrid-timer-${next||'guest'}`)||'null'));setStore(JSON.parse(readLocal(storageKey(next),next)||'null')||emptyStore());}catch{setRunning(null);setStore(emptyStore());}setStatus('기기에 저장');});
   return()=>{clearInterval(id);window.removeEventListener('pointerup',up);sub?.data.subscription.unsubscribe();};
  },[]);
  useEffect(()=>{if(!ready)return;try{writeLocal(storageKey(user),rawStore,user);}catch{setError('저장 공간이 부족합니다. 기록을 내보내 주세요.');}},[rawStore,ready,user]);
  useEffect(()=>{if(!ready)return;const k=`studygrid-timer-${user||'guest'}`;if(running)localStorage.setItem(k,JSON.stringify(running));else localStorage.removeItem(k);},[running,ready,user]);
- const date=new Date(`${day}T12:00:00`),from=new Date(date);from.setDate(from.getDate()-period+1);
+ const syncView=useRef(()=>snapshot(rawStore,planner,ambient).data);
+ syncView.current=()=>snapshot(rawStore,planner,ambient).data;
+ const retry=useRef(()=>{});
+ useEffect(()=>{
+  if(!user||!ready)return;
+  let live=true,busy=false;
+  const active=()=>live&&account.current===user;
+  async function run(){
+   if(!active()||busy||document.hidden)return;
+   if(!navigator.onLine){setStatus('오프라인');return}
+   busy=true;setStatus('동기화 중');
+   try{await exchangeChanges(user!,()=>syncView.current(),d=>{
+    const next={subjects:d.subjects,cells:Object.fromEntries(d.manualRecords.map(c=>[cellKey(c.day,c.slot),c])),sessions:d.sessions};
+    const plan={plans:d.plans,goals:d.goals,calendarLinks:d.calendarLinks};
+    commit(user,d);
+    setStore(next);setPlanner(plan);setAmbient(d.settings);
+   },active);if(active())setStatus('마지막 동기화 '+new Date().toLocaleTimeString())}
+   catch(e){if(active())setStatus('동기화 오류 · '+String(e))}finally{busy=false}
+  }
+  retry.current=run;const initial=setTimeout(run,300),timer=setInterval(run,10000);
+  window.addEventListener('online',run);document.addEventListener('visibilitychange',run);
+  return()=>{live=false;clearTimeout(initial);clearInterval(timer);window.removeEventListener('online',run);document.removeEventListener('visibilitychange',run);retry.current=()=>{}};
+ },[ready,user,plannerKey]); const date=new Date(`${day}T12:00:00`),from=new Date(date);from.setDate(from.getDate()-period+1);
  const summary=totals(store,dayKey(from),day),total=Object.values(summary).reduce((a,b)=>a+b,0),daily=Object.values(totals(store,day)).reduce((a,b)=>a+b,0);
  const elapsed=running?Math.max(0,Math.floor((now-running.start)/1000)):0;
  function mark(slot:number){setStore(s=>paint(s,day,[slot],selected));}
@@ -77,6 +106,6 @@ export default function Home(){
  <div className="right-column"><section className="glass timer-panel"><p className="eyebrow">FOCUS TIMER</p><h2>{running?`${store.subjects.find(s=>s.id===running.subject)?.name} 집중 중`:'지금, 하나에 집중해요'}</h2><div className={`timer-ring ${running?'running':''}`}><span>{String(Math.floor(elapsed/3600)).padStart(2,'0')}:{String(Math.floor(elapsed/60)%60).padStart(2,'0')}:{String(elapsed%60).padStart(2,'0')}</span><small>{running?'집중하고 있어요':'준비되었나요?'}</small></div><button className="primary wide" onClick={toggleTimer}>{running?'■ 종료하고 기록':'▶ 집중 시작'}</button><p className="tiny">종료한 집중 시간은 밀리초 단위로 보관합니다</p></section>
  <section className="glass subjects-panel"><h2>어떤 공부를 할까요?</h2><div className="subject-list">{store.subjects.map(s=><button key={s.id} className={selected===s.id?'subject chosen':'subject'} onClick={()=>setSelected(s.id)}><i style={{background:s.color}}/>{s.name}<span>{duration(totals(store,day)[s.id]||0)}</span></button>)}<button className={selected===null?'subject chosen':'subject'} onClick={()=>setSelected(null)}>⌫ 지우개</button></div><form className="add-subject" onSubmit={e=>{e.preventDefault();if(!subjectName.trim())return;const id=crypto.randomUUID();setStore(s=>({...s,subjects:[...s.subjects,{id,name:subjectName.trim().slice(0,40),color:['#b45387','#0284c7','#7c3aed','#b45309'][s.subjects.length%4]}]}));setSelected(id);setSubjectName('');}}><input aria-label="새 과목 이름" placeholder="새 과목 이름" value={subjectName} maxLength={40} onChange={e=>setSubjectName(e.target.value)}/><button aria-label="과목 추가">＋</button></form></section></div></div>}
  {tab==='grid'&&<RecordList store={rawStore} day={day}/>} {tab==='stats'&&<section className="glass stats"><div className="panel-heading"><h2>학습 리포트</h2><select aria-label="통계 기간" value={period} onChange={e=>setPeriod(Number(e.target.value))}><option value={1}>하루</option><option value={7}>최근 7일</option><option value={30}>최근 30일</option></select></div><p className="muted">{dayKey(from)} ~ {day}</p>{!total&&<p className="empty">이 기간에는 학습 기록이 없어요.</p>}{total>0&&<div className="trend" aria-label="날짜별 학습 시간">{trend.map((v,i)=><i key={i} title={v+"분"} style={{height:Math.max(2,70*v/Math.max(1,...trend))}}/>)}</div>}<p>계획 완료 {ranged.filter(p=>p.done).length}/{ranged.length} · 문제집 진도 {ranged.reduce((a,p)=>a+p.progress,0)}/{ranged.reduce((a,p)=>a+p.target,0)}</p><div className="big-number">{duration(total)}</div><p>총 학습 시간 · {Object.keys(summary).length}개 과목</p>{store.subjects.map(s=><div className="stat-row" key={s.id}><div><span>{s.name}</span><strong>{duration(summary[s.id]||0)}</strong></div><div className="track"><div style={{width:`${total?(summary[s.id]||0)/total*100:0}%`,background:s.color}}/></div></div>)}</section>}
- <section style={{display:tab==='account'?undefined:'none'}} className="glass account"><GoogleAccount/><hr/><h3>과목 관리</h3><p>{store.subjects.map(s=>s.name).join(" · ")}</p><button onClick={()=>setTab("grid")}>과목 선택 및 추가</button><hr/>{tab==="account"&&<SpotifyPlayer/>}<small>StudyGrid 2.4</small><hr/><BackupPanel key={user||"guest"} current={()=>snapshot(rawStore,planner,ambient)} owner={user} running={!!running}/></section>
+ <section style={{display:tab==='account'?undefined:'none'}} className="glass account"><GoogleAccount/>{user&&<p role="status">{status} <button onClick={()=>retry.current()}>다시 시도</button></p>}<hr/><h3>과목 관리</h3><p>{store.subjects.map(s=>s.name).join(" · ")}</p><button onClick={()=>setTab("grid")}>과목 선택 및 추가</button><hr/>{tab==="account"&&<SpotifyPlayer/>}<small>StudyGrid 2.5</small><hr/><BackupPanel key={user||"guest"} current={()=>snapshot(rawStore,planner,ambient)} owner={user} running={!!running}/></section>
  {tab==='account'&&<DockSettings {...dockOptions}/>}<footer className="page-footer">StudyGrid <span>작은 집중, 선명한 하루.</span></footer></section></main>
 }

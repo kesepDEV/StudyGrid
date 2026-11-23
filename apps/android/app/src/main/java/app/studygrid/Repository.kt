@@ -22,6 +22,7 @@ class Repository(private val context:Context) {
  fun save(state:GridState){if(SessionDatabase(context).use{it.updateDocument(user?:"guest","grid",encode(state).toString())})return;prefs.edit().putString("data-${user?:"guest"}",encode(state).toString()).apply()}
  fun timer():Running?=runCatching { JSONObject(prefs.getString("timer-${user?:"guest"}",null)!!).let { Running(it.getLong("start"),it.getString("subject"),it.optString("planId").ifBlank { null }) } }.getOrNull()
  fun saveTimer(timer:Running?){val name="timer-${user?:"guest"}";prefs.edit().apply { if(timer==null)remove(name) else putString(name,JSONObject().put("start",timer.start).put("subject",timer.subject).put("planId",timer.planId).toString()) }.apply()}
+ fun selectOwner(id:String?){user=id;prefs.edit().putString("user",id).apply()}
  fun logout(){user=null;access=null;refresh=null;prefs.edit().remove("user").remove("access").remove("refresh").apply()}
  private fun session(json:JSONObject){access=json.getString("access_token");refresh=json.getString("refresh_token");user=json.getJSONObject("user").getString("id");prefs.edit().putString("user",user).putString("access",access).putString("refresh",refresh).apply()}
  private fun request(path:String,method:String="GET",body:String?=null,auth:Boolean=true,prefer:String?=null):String {

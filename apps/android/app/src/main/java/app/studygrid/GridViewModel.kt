@@ -94,6 +94,14 @@ class GridViewModel(app:Application):AndroidViewModel(app) {
    .put("goals",org.json.JSONObject(goals)).put("brightness",brightness).put("visible",org.json.JSONObject(visible)).put("calendarLinks",calendarLinks)
  }
  private fun savePlanner(){PlannerStorage(getApplication(),user).save(plannerJson())}
+ internal fun selectGoogle(id:String?){
+  if(user==id)return
+  check(running==null&&!busy&&pending==null)
+  val prefs=getApplication<android.app.Application>().getSharedPreferences("sync-owners",0)
+  val seed=if(user==null&&id!=null&&!prefs.contains("guestOwner"))backup().getJSONObject("data") else null
+  repo.selectOwner(id);user=id;grid=repo.load();history=sessions();loadPlanner();running=restore()
+  if(seed!=null&&running==null&&history.isEmpty()&&grid.cells.isEmpty()&&plans.isEmpty()){restoreBackup(seed);prefs.edit().putString("guestOwner",id).commit()}
+ }
  internal fun backup():org.json.JSONObject{
   val p=plannerJson()
   val subjects=org.json.JSONArray(grid.subjects.map{org.json.JSONObject().put("id",it.id).put("name",it.name).put("color",it.color).put("archived",it.archived)})
