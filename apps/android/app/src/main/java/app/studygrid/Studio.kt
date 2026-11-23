@@ -22,11 +22,8 @@ import java.time.YearMonth
 internal val muted=Color(0xFFA5A3B3)
 internal val accent=Color(0xFFB8A5FF)
 internal enum class Finish {Light,Regular,Dense}
-internal fun Modifier.glassSkin(finish:Finish):Modifier {
- val shape=RoundedCornerShape(if(finish==Finish.Light)12.dp else 16.dp)
- val tone=when(finish){Finish.Regular->Color(0xFF17171F);Finish.Light->Color(0xFF22222C);Finish.Dense->Color(0xFF201F29)}
- return clip(shape).background(tone).border(1.dp,Color(0xFF30303A),shape)}
-@Composable internal fun SectionTitle(text:String)=Text(text,style=MaterialTheme.typography.titleLarge)
+internal fun Modifier.glassSkin(finish:Finish):Modifier=liquidGlass(RoundedCornerShape(when(finish){Finish.Light->14.dp;Finish.Regular->24.dp;Finish.Dense->28.dp}))
+@Composable internal fun SectionTitle(text:String)=Text(text,fontSize=17.sp,fontWeight=FontWeight.SemiBold,color=ink)
 @Composable internal fun TopBar(status:String,click:()->Unit){
  Row(Modifier.fillMaxWidth().heightIn(min=42.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
   Row(verticalAlignment=Alignment.CenterVertically){Text("▦ ",color=accent,fontSize=19.sp);Text("StudyGrid",fontWeight=FontWeight.SemiBold,fontSize=16.sp)}
@@ -34,13 +31,13 @@ internal fun Modifier.glassSkin(finish:Finish):Modifier {
  }
 }
 @Composable internal fun MenuRow(title:String,detail:String="",click:()->Unit){
- Row(Modifier.fillMaxWidth().clickable(onClick=click).heightIn(min=48.dp).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
-  Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);Text(detail+"  ›",color=muted)
+ Row(Modifier.fillMaxWidth().clickable(onClick=click).heightIn(min=52.dp).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+  Text(title,Modifier.weight(1f),fontSize=16.sp,color=ink);if(detail.isNotEmpty())Text(detail,color=muted,fontSize=15.sp);LineGlyph("chevron",faint,16.dp)
  }
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun StudioSheet(title:String,close:()->Unit,body:@Composable ColumnScope.()->Unit){
- ModalBottomSheet(onDismissRequest=close,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),containerColor=Color(0xFF1C1B20),contentColor=Color.White){
+ ModalBottomSheet(onDismissRequest=close,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),shape=RoundedCornerShape(topStart=28.dp,topEnd=28.dp),containerColor=Color(0xF0151519),contentColor=Color.White,scrimColor=Color.Black.copy(.55f)){
   val window=(LocalView.current.parent as? DialogWindowProvider)?.window
   DisposableEffect(window){
    if(android.os.Build.VERSION.SDK_INT>=31 && window!=null){
@@ -49,15 +46,17 @@ internal fun Modifier.glassSkin(finish:Finish):Modifier {
    }
    onDispose{}
   }
-  Column(Modifier.fillMaxWidth().glassSkin(Finish.Dense).imePadding().verticalScroll(rememberScrollState()).padding(start=20.dp,end=20.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-   SectionTitle(title);body()
+  CompositionLocalProvider(LocalHaze provides null){
+   Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(start=20.dp,end=20.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+    Text(title,fontSize=22.sp,fontWeight=FontWeight.Bold,color=ink);body()
+   }
   }
  }
 }
 @Composable internal fun CalendarChoice(day:LocalDate,grid:GridState,choose:(LocalDate)->Unit){
  var open by remember { mutableStateOf(false) }
  var month by remember(day){mutableStateOf(YearMonth.from(day))}
- TextButton(onClick={month=YearMonth.from(day);open=true},modifier=Modifier.glassSkin(Finish.Light)){ Text("▦  ${day.year}년 ${day.monthValue}월 ${day.dayOfMonth}일  ⌄") }
+ TextButton(onClick={month=YearMonth.from(day);open=true},modifier=Modifier.liquidGlass(androidx.compose.foundation.shape.CircleShape)){ Text("${day.year}. ${day.monthValue}. ${day.dayOfMonth}.  "+day.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT,java.util.Locale.KOREAN),fontWeight=FontWeight.SemiBold,color=ink) }
  if(open) StudioSheet("날짜 선택",{open=false}){
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
    TextButton(onClick={month=month.minusMonths(1)}){Text("이전 달")};Text("${month.year}년 ${month.monthValue}월");TextButton(onClick={month=month.plusMonths(1)}){Text("다음 달")}

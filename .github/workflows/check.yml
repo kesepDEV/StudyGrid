@@ -47,6 +47,24 @@ jobs:
        sign="-Pandroid.injected.signing.store.file=$HOME/.android/debug.keystore -Pandroid.injected.signing.store.password=android -Pandroid.injected.signing.key.alias=androiddebugkey -Pandroid.injected.signing.key.password=android"
       fi
       ./gradlew testDebugUnitTest assembleDebug $sign
+   - name: Render UI screenshots
+     continue-on-error: true
+     run: ./gradlew testDebugUnitTest --tests app.studygrid.UiShotTest -PuiShots=true
+   - name: Publish UI screenshots to the ui-shots branch
+     if: always()
+     env:
+      TOKEN: ${{ github.token }}
+     run: |
+      shots=app/build/ui-shots
+      ls $shots/*.png >/dev/null 2>&1 || { echo "no screenshots"; exit 0; }
+      out=$(mktemp -d)
+      cp $shots/*.png "$out/"
+      echo "$GITHUB_REF_NAME $GITHUB_SHA" > "$out/SOURCE"
+      cd "$out"
+      git init -q -b ui-shots
+      git add .
+      git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "UI screenshots ${GITHUB_SHA::7}"
+      git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" ui-shots
    - name: Show APK signer and version
      run: |
       tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)

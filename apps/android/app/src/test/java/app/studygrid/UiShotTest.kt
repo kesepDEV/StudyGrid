@@ -1,0 +1,53 @@
+package app.studygrid
+
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.LocalDate
+
+/** Renders the main screens to PNGs for design review. Runs only with -PuiShots=true. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk=[32],qualifiers="w411dp-h891dp-xxhdpi")
+class UiShotTest{
+ @get:Rule val rule=createAndroidComposeRule<MainActivity>()
+ @Before fun only(){assumeTrue(System.getProperty("uiShots")=="true")}
+ init{backgroundLoops=false}
+ private fun shot(name:String){
+  rule.waitForIdle()
+  val view=rule.activity.window.decorView
+  val image=Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888)
+  view.draw(android.graphics.Canvas(image))
+  val dir=File("build/ui-shots").apply{mkdirs()}
+  File(dir,"$name.png").outputStream().use{image.compress(Bitmap.CompressFormat.PNG,100,it)}
+ }
+ private fun tab(label:String){rule.onAllNodesWithText(label).onLast().performClick();rule.waitForIdle()}
+ @Test fun screens(){
+  val vm=(rule.activity.application as StudyApp).model
+  rule.runOnUiThread{
+   val day=LocalDate.now().toString()
+   (108 until 127).forEach{vm.paint(day,it,"math")};(132 until 140).forEach{vm.paint(day,it,"english")};(156 until 167).forEach{vm.paint(day,it,"korean")}
+   vm.goal("math",180);vm.goal("english",120);vm.goal("korean",60)
+   vm.updatePlan(newPlan("수능특강 수학Ⅱ 3단원","math",LocalDate.now(),60,30).copy(progress=12))
+   vm.updatePlan(newPlan("영어 독해 20지문","english",LocalDate.now(),45,20).copy(progress=20,done=true))
+  }
+  shot("today")
+  tab("계획");shot("plan")
+  tab("기록");shot("record")
+  tab("분석");shot("stats")
+  tab("설정");shot("settings")
+  tab("오늘")
+  rule.onAllNodesWithContentDescription("집중 시작").onFirst().performClick();shot("focus")
+  rule.onNodeWithText("집중 시작").performClick();rule.mainClock.advanceTimeBy(3000);shot("focus-running")
+ }
+}
