@@ -37,6 +37,7 @@ class GridViewModel(app:Application):AndroidViewModel(app) {
  }
  private fun sessions()=db.rows(owner,true).map{Session(it.id,it.subject,it.planId,it.parts)}
  private var history by mutableStateOf(sessions())
+ internal val recordedSessions:List<Session> get()=history
  val display by derivedStateOf {grid.project(history)}
  fun planSeconds(p:Plan)=p.actualSeconds+history.filter{it.plan==p.id}.sumOf{it.ms}/1000
  fun elapsed(r:Running)=r.parts.sumOf{it.ms}+r.openMs(System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),boot)

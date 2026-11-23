@@ -7,3 +7,4 @@ export const viewport: Viewport = {width:'device-width',initialScale:1,themeColo
 export default function Layout({children}:{children:React.ReactNode}) {return <html lang="ko"><body>{children}</body></html>}
 
 import './dock.css';
+import './studio.css';

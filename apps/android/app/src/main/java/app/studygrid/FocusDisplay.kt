@@ -42,6 +42,7 @@ import java.time.format.DateTimeFormatter
  Glass {
   Text("오늘 공부한 시간",style=MaterialTheme.typography.bodySmall)
   Text(elapsedText(ms),style=MaterialTheme.typography.headlineLarge)
+  Row(Modifier.fillMaxWidth().padding(vertical=6.dp),horizontalArrangement=Arrangement.SpaceBetween){Text("완료한 계획",color=muted);Text("${plans.count{it.done}} / ${plans.size}",color=accent)}
   if(goal>0) LinearProgressIndicator(progress={ (ms.toFloat()/(goal*60000f)).coerceIn(0f,1f) },modifier=Modifier.fillMaxWidth())
   if(goal>0)Text("오늘 목표 ${goal}분 · ${ms/600/goal}%")
   (active?.let{"현재 과제 · ${it.title}"}?:next?.let{"다음 계획 · ${it.title}"})?.let{Text(it,color=muted)}
@@ -80,8 +81,18 @@ import java.time.format.DateTimeFormatter
  DisposableEffect(view,keep){val previous=view.keepScreenOn;view.keepScreenOn=keep;onDispose{view.keepScreenOn=previous}}
  BackHandler(onBack=exit)
  var controls by remember {mutableStateOf(false)}
+ var interaction by remember {mutableIntStateOf(0)}
+ var compact by remember {mutableStateOf(prefs.getBoolean("compact",false))}
+ LaunchedEffect(controls,interaction){if(controls){kotlinx.coroutines.delay(6000);controls=false}}
  val shade=vm.brightness/100f
  val ink=Color(shade,shade,shade)
+ var dimScreen by remember {mutableStateOf(prefs.getBoolean("dimScreen",false))}
+ DisposableEffect(activity,dimScreen,shade){
+  val original=activity.window.attributes.screenBrightness
+  if(dimScreen)activity.window.attributes=activity.window.attributes.apply{screenBrightness=shade.coerceAtLeast(.05f)}
+  onDispose{activity.window.attributes=activity.window.attributes.apply{screenBrightness=original}}
+ }
+ val hasTrack=vm.visible["spotify"]==true && music.player?.track!=null
  val today=LocalDate.now().toString()
  val goal=vm.dailyTarget
  val fields=mutableMapOf("clock" to LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")), "task" to (vm.plans.find{it.id==vm.running?.planId}?.title?:"진행 중인 과제 없음"),"focus" to (vm.running?.let{(vm.grid.subjects.find{s->s.id==it.subject}?.name?:"공부")+" · "+(if(it.paused)"일시정지 " else "집중 중 ")+elapsedText(vm.elapsed(it))}?:"대기 중"),"goal" to (if(goal>0)"${vm.display.millis(today).values.sum()/600/goal}%" else "목표 미설정"))
@@ -89,20 +100,43 @@ import java.time.format.DateTimeFormatter
  events.firstOrNull{it.start>now}?.let{fields["calendarNext"]=agendaTime(it)+" · "+it.title}
  var drift by remember { mutableStateOf(prefs.getBoolean("drift",true)) }
  val shift=if(drift) ((now/60000)%5).toInt() else 0
- Box(Modifier.fillMaxSize().background(Color.Black).clickable{controls=!controls}.safeDrawingPadding().padding(24.dp)){
-  if(vm.visible["clock"]==true)Text(fields.getValue("clock"),Modifier.align(Alignment.TopStart).offset(shift.dp,shift.dp),color=ink,style=MaterialTheme.typography.headlineLarge.copy(fontWeight=androidx.compose.ui.text.font.FontWeight.Light))
+ Box(Modifier.fillMaxSize().background(Color.Black).clickable{controls=true;interaction++}.safeDrawingPadding().padding(24.dp)){
+  if(vm.visible["clock"]==true)Text(fields.getValue("clock"),Modifier.align(if(hasTrack)Alignment.TopStart else Alignment.Center).offset(shift.dp,shift.dp),color=ink,style=MaterialTheme.typography.headlineLarge.copy(fontSize=if(hasTrack)32.sp else 72.sp,fontWeight=androidx.compose.ui.text.font.FontWeight.Light))
   Column(Modifier.align(Alignment.BottomStart).offset(shift.dp,(-shift).dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-   if(vm.visible["spotify"]==true && music.player!=null)Box(Modifier.alpha(shade)){androidx.compose.runtime.CompositionLocalProvider(LocalContentColor provides Color.White){MusicRow(music,true,now)}}
-   fields.filterKeys {it!="clock" && vm.visible[it]==true}.forEach {(id,value)->
+
+   Text("오늘 누적   "+elapsedText(vm.display.millis(today).values.sum()),color=ink)
+   fields.filterKeys {it!="clock" && (!compact || it=="focus" || it=="goal") && vm.visible[it]==true}.forEach {(id,value)->
     Text(ambientItems[id].orEmpty()+"   "+value,color=ink,style=MaterialTheme.typography.bodyMedium)
    }
   }
-  if(controls)Surface(modifier=Modifier.align(Alignment.Center),shape=androidx.compose.foundation.shape.RoundedCornerShape(20.dp)){
+  if(hasTrack)Box(Modifier.align(Alignment.Center).offset(shift.dp,shift.dp).alpha(shade)){CompositionLocalProvider(LocalContentColor provides Color.White){MusicRow(music,controls,now,ambient=true)}}
+  if(controls)Surface(modifier=Modifier.align(Alignment.BottomCenter),shape=androidx.compose.foundation.shape.RoundedCornerShape(20.dp)){
    Column(Modifier.padding(10.dp)){
-    Row(verticalAlignment=Alignment.CenterVertically){Text("화면 켜짐 유지");Switch(keep,{keep=it;prefs.edit().putBoolean("keep",it).apply()})}
-    Text("위치 미세 이동");Switch(checked=drift,onCheckedChange={drift=it;prefs.edit().putBoolean("drift",it).apply()})
+    Row(verticalAlignment=Alignment.CenterVertically){Text("화면 켜짐 유지");Switch(keep,{interaction++;keep=it;prefs.edit().putBoolean("keep",it).apply()})}
+    Row(verticalAlignment=Alignment.CenterVertically){Text("화면도 어둡게");Switch(dimScreen,{dimScreen=it;interaction++;prefs.edit().putBoolean("dimScreen",it).apply()})}
+    Row(verticalAlignment=Alignment.CenterVertically){Text("간결하게");Switch(compact,{compact=it;interaction++;prefs.edit().putBoolean("compact",it).apply()})}
+    Text("위치 미세 이동");Switch(checked=drift,onCheckedChange={interaction++;drift=it;prefs.edit().putBoolean("drift",it).apply()})
     TextButton(onClick=exit){Text("Ambient 종료")}
    }
   }
+ }
+}
+
+
+@Composable internal fun SessionTimeline(vm:GridViewModel,day:LocalDate){
+ val zone=java.time.ZoneId.systemDefault()
+ val start=day.atStartOfDay(zone).toInstant().toEpochMilli()
+ val end=day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+ val rows=remember(vm.recordedSessions,day){vm.recordedSessions.flatMap{session->session.spans.filter{it.start<end && it.start+it.ms>start}.map{session.subject to it}}.sortedBy{it.second.start}}
+ var expanded by remember(day){mutableStateOf(false)}
+ fun stamp(ms:Long)=java.time.Instant.ofEpochMilli(ms).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm"))
+ Glass{
+  SectionTitle("집중 기록")
+  if(rows.isEmpty())Text("이날의 집중 기록이 없어요.",color=muted)
+  (if(expanded)rows else rows.take(3)).forEach{(id,span)->
+   val from=maxOf(start,span.start);val to=minOf(end,span.start+span.ms)
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Column{Text(vm.grid.subjects.find{it.id==id}?.name?:"과목");Text(stamp(from)+" – "+stamp(to),color=muted,style=MaterialTheme.typography.bodySmall)};Text(elapsedText(to-from),color=accent)}
+  }
+  if(rows.size>3)TextButton(onClick={expanded=!expanded}){Text(if(expanded)"접기" else "전체 기록 보기")}
  }
 }

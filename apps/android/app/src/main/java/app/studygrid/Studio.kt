@@ -19,15 +19,13 @@ import androidx.compose.ui.unit.*
 import java.time.LocalDate
 import java.time.YearMonth
 
-internal val muted=Color(0xFFA1A1AA)
-internal val accent=Color(0xFFA78BFA)
+internal val muted=Color(0xFFA5A3B3)
+internal val accent=Color(0xFFB8A5FF)
 internal enum class Finish {Light,Regular,Dense}
 internal fun Modifier.glassSkin(finish:Finish):Modifier {
- val shape=RoundedCornerShape(if(finish==Finish.Light)15.dp else 20.dp)
- val top=when(finish){Finish.Light->0xCC454149;Finish.Regular->0xEC242329;Finish.Dense->0xFF29272C}
- return clip(shape).background(Brush.linearGradient(listOf(Color(top),Color(0xEA111114),Color(0xF51B191F))))
-  .border(1.dp,Brush.linearGradient(listOf(Color(0x88676270),Color(0x303C3943),Color(0x77534C59))),shape)
-}
+ val shape=RoundedCornerShape(if(finish==Finish.Light)12.dp else 16.dp)
+ val tone=when(finish){Finish.Regular->Color(0xFF17171F);Finish.Light->Color(0xFF22222C);Finish.Dense->Color(0xFF201F29)}
+ return clip(shape).background(tone).border(1.dp,Color(0xFF30303A),shape)}
 @Composable internal fun SectionTitle(text:String)=Text(text,style=MaterialTheme.typography.titleLarge)
 @Composable internal fun TopBar(status:String,click:()->Unit){
  Row(Modifier.fillMaxWidth().heightIn(min=42.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){

@@ -67,15 +67,16 @@ internal class SpotifyLink(private val activity:Activity){
  fun unlink(){stop();artwork.evictAll();enabled=false;prefs.edit().remove("spotify").apply()}
  fun control(key:String){val api=remote?.playerApi?:return;val result=when(key){"next"->api.skipNext();"prev"->api.skipPrevious();else->if(player?.isPaused==true)api.resume() else api.pause()};result.setErrorCallback{label="제어할 수 없어요 · Spotify의 계정 및 재생 기기를 확인해 주세요"}}
 }
-@Composable internal fun MusicRow(link:SpotifyLink,controls:Boolean,now:Long){
+@Composable internal fun MusicRow(link:SpotifyLink,controls:Boolean,now:Long,ambient:Boolean=false){
  val state=link.player?:return;val track=state.track?:return
- Column{Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){link.cover?.let{Image(it.asImageBitmap(),"앨범 표지",Modifier.size(42.dp))}
+ Column(horizontalAlignment=if(ambient)androidx.compose.ui.Alignment.CenterHorizontally else androidx.compose.ui.Alignment.Start){if(ambient)link.cover?.let{Image(it.asImageBitmap(),"앨범 표지",Modifier.size(132.dp))}
+ Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){if(!ambient)link.cover?.let{Image(it.asImageBitmap(),"앨범 표지",Modifier.size(42.dp))}
  Column{Text(track.name,style=MaterialTheme.typography.titleMedium);Text(track.artist.name+" · Spotify",style=MaterialTheme.typography.bodySmall)}}
- if(controls){
+ if(controls || ambient){
   val pos=remember(state,now){state.playbackPosition+if(state.isPaused)0L else ((SystemClock.elapsedRealtime()-link.observed).coerceAtLeast(0)*state.playbackSpeed).toLong()}
   LinearProgressIndicator(progress={if(track.duration>0)(pos.toFloat()/track.duration).coerceIn(0f,1f) else 0f},modifier=Modifier.fillMaxWidth())
-  Row{TextButton(enabled=state.playbackRestrictions.canSkipPrev,onClick={link.control("prev")}){Text("이전 곡")};TextButton(onClick={link.control("play")}){Text(if(state.isPaused)"재생" else "음악 정지")};TextButton(enabled=state.playbackRestrictions.canSkipNext,onClick={link.control("next")}){Text("다음 곡")}}
-  if(!state.playbackRestrictions.canSkipNext || !state.playbackRestrictions.canSkipPrev)Text("곡 이동은 Spotify 재생 권한에 따라 제한돼요.",style=MaterialTheme.typography.bodySmall)
+  if(controls)Row{TextButton(enabled=state.playbackRestrictions.canSkipPrev,onClick={link.control("prev")}){Text("이전 곡")};TextButton(onClick={link.control("play")}){Text(if(state.isPaused)"재생" else "음악 정지")};TextButton(enabled=state.playbackRestrictions.canSkipNext,onClick={link.control("next")}){Text("다음 곡")}}
+  if(controls && (!state.playbackRestrictions.canSkipNext || !state.playbackRestrictions.canSkipPrev))Text("곡 이동은 Spotify 재생 권한에 따라 제한돼요.",style=MaterialTheme.typography.bodySmall)
  }}
 }
 

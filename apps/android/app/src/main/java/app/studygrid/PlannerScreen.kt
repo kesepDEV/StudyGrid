@@ -29,18 +29,21 @@ internal fun Plans(vm: GridViewModel, day: LocalDate, today: Boolean, onFocus: (
  val end = if (week && !today) start.plusDays(6) else start
  val plans = vm.plans.filter { it.day in start..end }.sortedBy { it.day }
  Glass {
-  Text(if (today) "오늘의 학습 계획" else "학습 계획", style = MaterialTheme.typography.titleLarge)
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+   SectionTitle(if(today)"오늘의 학습 계획" else "학습 계획")
+   FilledTonalButton(onClick={showEditor(null)}){Text("＋ 계획 추가")}
+  }
   if (!today) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
    FilterChip(!week, { week = false }, { Text("일간") })
    FilterChip(week, { week = true }, { Text("주간") })
   }
-  if(plans.isNotEmpty())Text("${plans.count{it.done}}/${plans.size} 완료",color=muted)
+  if(plans.isNotEmpty()){Text("${plans.count{it.done}}/${plans.size} 완료",color=muted);LinearProgressIndicator(progress={plans.count{it.done}.toFloat()/plans.size},modifier=Modifier.fillMaxWidth())}
   if (plans.isEmpty()) Text(if(today)"오늘 등록된 계획이 없어요." else "선택한 기간에 계획이 없어요.",color=muted)
-  Button(onClick={showEditor(null)}){Text("＋ 계획 추가")}
+
   plans.forEach { plan ->
    HorizontalDivider(Modifier.padding(vertical = 12.dp))
    val course = vm.grid.subjects.find { it.id == plan.subject }
-   Text("● ${course?.name.orEmpty()}", color = course?.let { color(it.color) } ?: Color.White)
+   Text("● ${course?.name.orEmpty()}", color = course?.let { androidx.compose.ui.graphics.lerp(color(it.color), Color.White, .38f) } ?: Color.White)
    Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Checkbox(checked=plan.done,onCheckedChange={vm.updatePlan(plan.copy(done=it))});Text(plan.title,style=MaterialTheme.typography.titleMedium,color=if(plan.done)muted else Color.White)}
    Text("${plan.day} · 예상 ${plan.estimate}분 · 실제 ${vm.planSeconds(plan)/60}분 ${vm.planSeconds(plan)%60}초")
    if (plan.target > 0) {

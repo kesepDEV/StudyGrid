@@ -1,13 +1,29 @@
 'use client';
-import {useEffect,useState} from 'react';
-import {CalendarEventCard} from './controls';
-import {AmbientSettings} from './planner';
-export function Ambient({settings,task,elapsed,goal,exit}:{settings:AmbientSettings;task:string;elapsed:number;goal:string;exit:()=>void}){
- const [controls,setControls]=useState(false);
- useEffect(()=>{let live=true,lock:WakeLockSentinel|undefined;async function acquire(){if(document.visibilityState!=='visible'||!navigator.wakeLock)return;try{const acquired=await navigator.wakeLock.request('screen');if(live)lock=acquired;else await acquired.release()}catch{}}void acquire();document.addEventListener('visibilitychange',acquire);function key(e:KeyboardEvent){if(e.key==='Escape')exit()}window.addEventListener('keydown',key);return()=>{live=false;void lock?.release();document.removeEventListener('visibilitychange',acquire);window.removeEventListener('keydown',key)}},[]);
- const [drift,setDrift]=useState(()=>localStorage.getItem('studygrid-ambient-drift')==='true');
+import {useEffect,useRef,useState} from 'react';
+import {SpotifyPlayer} from './SpotifyPlayer';
+import type {AmbientSettings} from './planner';
+
+interface Props { settings:AmbientSettings;task:string;elapsed:number;goal:string;subject:string;studied:string;exit:()=>void }
+export function Ambient({settings,task,elapsed,goal,subject,studied,exit}:Props){
+ const [controls,show]=useState(false),[interaction,touch]=useState(0);
+ const [compact,setCompact]=useState(()=>localStorage.getItem('studygrid-ambient-compact')==='true');
+ const [drift,setDrift]=useState(()=>localStorage.getItem('studygrid-ambient-drift')!=='false');
+ const root=useRef<HTMLElement>(null);
+ const leave=useRef(exit);leave.current=exit;
+ useEffect(()=>{
+  let live=true,lock:WakeLockSentinel|undefined;
+  async function acquire(){if(document.visibilityState!=='visible'||!navigator.wakeLock)return;try{const next=await navigator.wakeLock.request('screen');if(live)lock=next;else await next.release()}catch{}}
+  void acquire();document.addEventListener('visibilitychange',acquire);
+  function key(e:KeyboardEvent){if(e.key==='Escape')leave.current()}
+  window.addEventListener('keydown',key);return()=>{live=false;void lock?.release();document.removeEventListener('visibilitychange',acquire);window.removeEventListener('keydown',key)};
+ },[]);
+ useEffect(()=>{if(!controls)return;const id=setTimeout(()=>show(false),6000);return()=>clearTimeout(id)},[controls,interaction]);
  const v=settings.visible;
- return <section className="ambient-view" data-drift={drift} tabIndex={0} aria-label="Ambient Mode. 터치하면 컨트롤 표시" onKeyDown={e=>{if(e.key==='Enter')setControls(true)}} style={{color:'rgb('+Array(3).fill(Math.round(settings.brightness*2.55)).join(',')+')'}} onClick={()=>setControls(!controls)}>
- {v.clock&&<time>{new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}</time>}
- <div className="ambient-layout">{Object.entries({task:['현재 과제',task],focus:['집중 시간',Math.floor(elapsed/60)+'분 '+elapsed%60+'초'],goal:['오늘의 목표',goal],spotify:['Spotify · 데모','재생 정보 예시'],calendarNow:['현재 일정 · 데모','개인 학습'],calendarNext:['다음 일정 · 데모','복습']}).filter(([key])=>v[key as keyof typeof v]).map(([key,[label,value]])=><CalendarEventCard key={key} label={label} title={value}/>)}</div>{controls&&<div className="ambient-controls" onClick={e=>e.stopPropagation()}><label><input type="checkbox" checked={drift} onChange={e=>{setDrift(e.target.checked);localStorage.setItem('studygrid-ambient-drift',String(e.target.checked))}}/> 위치 미세 이동</label><button autoFocus onClick={exit}>Ambient 종료</button></div>}</section>
+ const reveal=()=>{show(true);touch(i=>i+1)};
+ return <section className="quiet" ref={root} tabIndex={0} aria-label="Ambient Mode" onClick={reveal} onKeyDown={e=>{if(e.key==='Enter'||e.key===' ')reveal()}} style={{color:'rgb('+Array(3).fill(Math.round(settings.brightness*2.55)).join(',')+')'}}>
+ <div className="quiet-face" data-drift={drift}>{v.spotify&&<SpotifyPlayer ambient controls={controls}/>} {v.clock&&<time>{new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false})}</time>}
+ {v.focus&&<p>{subject} · {Math.floor(elapsed/60)}분 {elapsed%60}초</p>}{v.task&&!compact&&<p>{task}</p>}
+ <footer>오늘 {studied}{v.goal&&'　·　'+goal}</footer>
+ {!compact&&(v.calendarNow||v.calendarNext)&&<small>Calendar 미연결</small>}</div>
+ {controls&&<div className="quiet-tools"><label><input type="checkbox" checked={drift} onChange={e=>{setDrift(e.target.checked);localStorage.setItem('studygrid-ambient-drift',String(e.target.checked))}}/> 위치 이동</label><label><input type="checkbox" checked={compact} onChange={e=>{setCompact(e.target.checked);localStorage.setItem('studygrid-ambient-compact',String(e.target.checked))}}/> 간결하게</label>{document.fullscreenEnabled&&<button onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void root.current?.requestFullscreen().catch(()=>{})}}>전체 화면</button>}<button onClick={exit}>종료</button></div>}</section>
 }

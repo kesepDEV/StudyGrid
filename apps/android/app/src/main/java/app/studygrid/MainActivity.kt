@@ -38,7 +38,7 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 
 class MainActivity:ComponentActivity(){
- override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent {MaterialTheme(typography=premiumTypography(),colorScheme=darkColorScheme(primary=Color(0xFFA78BFA),onPrimary=Color(0xFF24113C),background=Color.Black,onBackground=Color(0xFFF5F5F7),onSurface=Color(0xFFF5F4F8),onSurfaceVariant=Color(0xFFA1A1AA),surface=Color(0xFF151517),secondaryContainer=Color(0xFF392851),onSecondaryContainer=Color(0xFFF3E7FF))){StudyGrid((application as StudyApp).model)}}}
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent {MaterialTheme(typography=premiumTypography(),colorScheme=darkColorScheme(primary=Color(0xFFB8A5FF),onPrimary=Color(0xFF24113C),background=Color(0xFF09090D),onBackground=Color(0xFFF5F5F7),onSurface=Color(0xFFF5F4F8),onSurfaceVariant=Color(0xFFA1A1AA),surface=Color(0xFF17171F),secondaryContainer=Color(0xFF392851),onSecondaryContainer=Color(0xFFF3E7FF))){StudyGrid((application as StudyApp).model)}}}
 }
 internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseColor(hex))}.getOrDefault(Color.Gray)
 
@@ -65,6 +65,7 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
  LaunchedEffect(vm.running?.id,visible){if(vm.running!=null && visible){vm.refreshNotification();if(android.os.Build.VERSION.SDK_INT>=33 && !prefs.getBoolean("asked",false) && context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)askNotifications=true}}
  fun dismissPrompt(){askNotifications=false;prefs.edit().putBoolean("asked",true).apply()}
  if(askNotifications && vm.running!=null)AlertDialog(onDismissRequest=::dismissPrompt,title={Text("집중 타이머 알림")},text={Text("화면을 잠가도 알림에서 시간을 확인하고 집중을 일시정지하거나 종료할 수 있어요.")},confirmButton={TextButton(onClick={dismissPrompt();permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)}){Text("알림 허용")}},dismissButton={TextButton(onClick=::dismissPrompt){Text("나중에")}})
+ androidx.activity.compose.BackHandler(tab!=0 && settingsPage.isEmpty()){tab=0;day=LocalDate.now()}
  val grid=vm.display
  val courses=grid.subjects.filterNot{it.archived}
  LaunchedEffect(courses){if(selected!=null && courses.none{it.id==selected})selected=courses.firstOrNull()?.id}
@@ -86,12 +87,13 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
  var origin by remember {mutableStateOf(Offset.Zero)}
  Scaffold(
   contentColor=Color(0xFFF5F4F8),
-  containerColor=Color.Black,
+  containerColor=Color(0xFF09090D),
+  modifier=Modifier.imePadding(),
   bottomBar={
    LiquidNavigation(tab,scene,origin){ index -> if(index==0)day=LocalDate.now();tab=index }
   }
  ){insets->
-  Column(Modifier.fillMaxSize().onGloballyPositioned{origin=it.positionInRoot()}.drawWithContent{scene.record{this@drawWithContent.drawContent()};drawLayer(scene)}.background(Color.Black).padding(top=insets.calculateTopPadding()).verticalScroll(key(tab){ rememberScrollState() }).padding(bottom=insets.calculateBottomPadding()).padding(horizontal=16.dp,vertical=2.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+  Column(Modifier.fillMaxSize().onGloballyPositioned{origin=it.positionInRoot()}.drawWithContent{scene.record{this@drawWithContent.drawContent()};drawLayer(scene)}.background(Color(0xFF09090D)).padding(top=insets.calculateTopPadding()).verticalScroll(key(tab){ rememberScrollState() }).padding(bottom=insets.calculateBottomPadding()).padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
    TopBar("기기에 저장"){tab=4;settingsPage="계정"}
    if(vm.serviceIssue.isNotEmpty())TextButton(onClick=vm::refreshNotification){Text(vm.serviceIssue)}
    if(vm.phase==FocusPhase.RecoveryRequired && vm.failure.isEmpty())Text("집중 세션을 일시정지 상태로 복구했어요. 기록에서 시간을 확인한 뒤 재개하거나 종료해 주세요.")
@@ -116,6 +118,7 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
        Button(onClick={vm.toggle(selected)}){Text(if(vm.running==null)"집중 시작" else "종료하고 기록")}
       }
      }
+     SessionTimeline(vm,day)
      MusicRow(music,true,now)
      Column {
       Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){courses.forEach {s->FilterChip(selected=selected==s.id,onClick={selected=s.id},label={Text(s.name)},leadingIcon={Box(Modifier.size(10.dp).background(color(s.color),RoundedCornerShape(5.dp)))})};FilterChip(selected=selected==null,onClick={selected=null},label={Text("지우개")})}
@@ -142,9 +145,11 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
     }
     3->Insights(vm,day,period){period=it}
     4->{
+     SectionTitle("학습 환경")
      Glass{MenuRow("과목 관리",(courses.size.toString()+"개")){settingsPage="과목 관리"};HorizontalDivider();MenuRow("Ambient Mode",""){settingsPage="Ambient Mode"}}
+     SectionTitle("계정 및 연결")
      Glass{MenuRow("계정",""){settingsPage="계정"};HorizontalDivider();MenuRow("연동 서비스","Spotify · Calendar"){settingsPage="연동 서비스"}}
-     Text("StudyGrid   2.0",style=MaterialTheme.typography.bodySmall,color=muted)
+     Text("StudyGrid   2.2",style=MaterialTheme.typography.bodySmall,color=muted)
      if(settingsPage=="연동 서비스")StudioSheet("연동 서비스",{settingsPage=""}){LinksMenu(activity,music,cal,connect,vm)}
      if(settingsPage=="과목 관리")SubjectManager(vm){settingsPage=""}
      if(settingsPage=="Ambient Mode")StudioSheet("Ambient Mode",{settingsPage=""}){Button(onClick={settingsPage="";ambient=true}){Text("Ambient 열기")};AmbientPreferences(vm)}
