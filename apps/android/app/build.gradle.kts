@@ -21,6 +21,7 @@ android {
  buildFeatures { compose=true;buildConfig=true }
  compileOptions { sourceCompatibility=JavaVersion.VERSION_17;targetCompatibility=JavaVersion.VERSION_17 }
  kotlinOptions { jvmTarget="17" }
+ testOptions { unitTests { isIncludeAndroidResources=true; all { it.systemProperty("uiShots",(project.findProperty("uiShots")?:"false").toString()) } } }
 }
 dependencies {
  implementation("androidx.credentials:credentials:1.3.0")
@@ -38,4 +39,8 @@ dependencies {
  implementation("com.squareup.okhttp3:okhttp:4.12.0")
  implementation("dev.chrisbanes.haze:haze:1.6.4")
  testImplementation("junit:junit:4.13.2")
+ testImplementation("org.robolectric:robolectric:4.14.1")
+ testImplementation(platform("androidx.compose:compose-bom:2025.04.01"))
+ testImplementation("androidx.compose.ui:ui-test-junit4")
+ debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
