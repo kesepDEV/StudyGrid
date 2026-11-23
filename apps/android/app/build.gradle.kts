@@ -3,6 +3,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id(
 val local = Properties().apply { val f=rootProject.file("local.properties");if(f.exists())f.inputStream().use { load(it) } }
 android {
  namespace="app.studygrid"
+ sourceSets["main"].assets.srcDir("../../../shared")
  compileSdk=35
  defaultConfig {
   listOf("GOOGLE_WEB_CLIENT_ID" to "google.webClientId", "GOOGLE_SUPABASE_KEY" to "supabase.publishableKey").forEach { (name, property) ->
@@ -12,7 +13,7 @@ android {
    buildConfigField("String",name,"\"$value\"")
   }
   testInstrumentationRunner="app.studygrid.ReliabilityProbe"
-  applicationId="app.studygrid";minSdk=26;targetSdk=35;versionCode=9;versionName="2.2"
+  applicationId="app.studygrid";minSdk=26;targetSdk=35;versionCode=10;versionName="2.3"
   buildConfigField("String","SPOTIFY_CLIENT_ID","\"${local.getProperty("spotify.clientId","")}\"")
   buildConfigField("String","SUPABASE_URL","\"${local.getProperty("supabase.url","")}\"")
   buildConfigField("String","SUPABASE_KEY","\"${local.getProperty("supabase.key","")}\"")

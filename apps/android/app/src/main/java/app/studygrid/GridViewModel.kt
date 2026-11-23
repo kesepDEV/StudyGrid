@@ -66,14 +66,17 @@ class GridViewModel(app:Application):AndroidViewModel(app) {
  var brightness by mutableStateOf(30); private set
  var visible by mutableStateOf(defaultVisibility()); private set
  private fun defaultVisibility() = ambientItems.keys.associateWith { it in listOf("clock","task","focus","goal") }
+ internal var calendarLinks by mutableStateOf(org.json.JSONArray());private set
+ internal fun linkPlan(link:org.json.JSONObject){calendarLinks=org.json.JSONArray((0 until calendarLinks.length()).map{calendarLinks.getJSONObject(it)}.filter{it.getString("plan")!=link.getString("plan")}+link);savePlanner()}
  private fun loadPlanner() {
   val root = runCatching { PlannerStorage(getApplication(), user).read() }.getOrElse { org.json.JSONObject() }
+  calendarLinks=root.optJSONArray("calendarLinks")?:org.json.JSONArray()
   val rows = root.optJSONArray("plans") ?: org.json.JSONArray()
   plans = (0 until rows.length()).mapNotNull { index -> runCatching {
    val p = rows.getJSONObject(index)
    Plan(p.getString("id"), p.getString("title"), p.getString("subject"), java.time.LocalDate.parse(p.getString("day")),
     p.getInt("estimate"), p.optLong("actualSeconds"), p.optBoolean("done"), p.optInt("progress"),
-    p.optInt("target"), p.optString("carriedFrom").takeIf { it.isNotBlank() }?.let(java.time.LocalDate::parse))
+    p.optInt("target"), p.optString("carriedFrom").takeIf { it.isNotBlank() }?.let(java.time.LocalDate::parse),p.optString("startTime").ifBlank{null})
   }.getOrNull() }
   val g = root.optJSONObject("goals") ?: org.json.JSONObject()
   goals = g.keys().asSequence().associateWith { g.optInt(it) }
@@ -81,15 +84,25 @@ class GridViewModel(app:Application):AndroidViewModel(app) {
   val v = root.optJSONObject("visible")
   visible = defaultVisibility().mapValues { (key, default) -> v?.optBoolean(key, default) ?: default }
  }
- private fun savePlanner() {
+ private fun plannerJson():org.json.JSONObject {
   val rows = org.json.JSONArray()
   plans.forEach { p -> rows.put(org.json.JSONObject().put("id",p.id).put("title",p.title)
    .put("subject",p.subject).put("day",p.day.toString()).put("estimate",p.estimate)
    .put("actualSeconds",p.actualSeconds).put("done",p.done).put("progress",p.progress).put("target",p.target)
-   .put("carriedFrom",p.carriedFrom?.toString())) }
-  PlannerStorage(getApplication(), user).save(org.json.JSONObject().put("plans",rows)
-   .put("goals",org.json.JSONObject(goals)).put("brightness",brightness).put("visible",org.json.JSONObject(visible)))
+   .put("carriedFrom",p.carriedFrom?.toString()).put("startTime",p.startTime)) }
+  return org.json.JSONObject().put("plans",rows)
+   .put("goals",org.json.JSONObject(goals)).put("brightness",brightness).put("visible",org.json.JSONObject(visible)).put("calendarLinks",calendarLinks)
  }
+ private fun savePlanner(){PlannerStorage(getApplication(),user).save(plannerJson())}
+ internal fun backup():org.json.JSONObject{
+  val p=plannerJson()
+  val subjects=org.json.JSONArray(grid.subjects.map{org.json.JSONObject().put("id",it.id).put("name",it.name).put("color",it.color).put("archived",it.archived)})
+  val cells=org.json.JSONArray(grid.cells.values.map{org.json.JSONObject().put("day",it.day).put("slot",it.slot).put("subject",it.subject?:org.json.JSONObject.NULL).put("updatedAt",it.updatedAt)})
+  val sessions=org.json.JSONArray(history.map{org.json.JSONObject().put("id",it.id).put("subject",it.subject).put("plan",it.plan?:org.json.JSONObject.NULL).put("spans",org.json.JSONArray(it.spans.map{s->org.json.JSONArray().put(s.start).put(s.ms)}))})
+  val data=org.json.JSONObject().put("subjects",subjects).put("manualRecords",cells).put("sessions",sessions).put("plans",p.getJSONArray("plans")).put("goals",p.getJSONObject("goals")).put("calendarLinks",calendarLinks).put("settings",org.json.JSONObject().put("brightness",brightness).put("visible",org.json.JSONObject(visible)))
+  return org.json.JSONObject().put("format","studygrid-backup").put("schemaVersion",1).put("exportedAt",java.time.Instant.now().toString()).put("sourcePlatform","android").put("data",data)
+ }
+ internal fun restoreBackup(data:org.json.JSONObject){check(running==null&&!busy&&pending==null);db.restoreAll(owner,data);grid=repo.load();history=sessions();loadPlanner()}
  fun updatePlan(plan:Plan) {
   plans = if(plans.any { it.id == plan.id }) plans.map { if(it.id == plan.id) plan else it } else plans+plan
   savePlanner()

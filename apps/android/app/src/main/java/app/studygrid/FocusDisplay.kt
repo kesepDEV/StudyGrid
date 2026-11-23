@@ -59,7 +59,7 @@ import java.time.format.DateTimeFormatter
  Text("${day.minusDays(period.toLong()-1)} ~ $day · 최대 ${peak.takeIf {values.any {it>0}}?:0}분")
 }
 
-@Composable internal fun AmbientDisplay(vm:GridViewModel,now:Long,music:SpotifyLink,events:List<Agenda>,exit:()->Unit){
+@Composable internal fun AmbientDisplay(vm:GridViewModel,now:Long,music:SpotifyLink,events:List<Agenda>,calendarStatus:String,exit:()->Unit){
  val view=LocalView.current
  val activity=androidx.compose.ui.platform.LocalContext.current as android.app.Activity
  DisposableEffect(activity,view){
@@ -101,15 +101,17 @@ import java.time.format.DateTimeFormatter
  var drift by remember { mutableStateOf(prefs.getBoolean("drift",true)) }
  val shift=if(drift) ((now/60000)%5).toInt() else 0
  Box(Modifier.fillMaxSize().background(Color.Black).clickable{controls=true;interaction++}.safeDrawingPadding().padding(24.dp)){
-  if(vm.visible["clock"]==true)Text(fields.getValue("clock"),Modifier.align(if(hasTrack)Alignment.TopStart else Alignment.Center).offset(shift.dp,shift.dp),color=ink,style=MaterialTheme.typography.headlineLarge.copy(fontSize=if(hasTrack)32.sp else 72.sp,fontWeight=androidx.compose.ui.text.font.FontWeight.Light))
-  Column(Modifier.align(Alignment.BottomStart).offset(shift.dp,(-shift).dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-
-   Text("오늘 누적   "+elapsedText(vm.display.millis(today).values.sum()),color=ink)
-   fields.filterKeys {it!="clock" && (!compact || it=="focus" || it=="goal") && vm.visible[it]==true}.forEach {(id,value)->
-    Text(ambientItems[id].orEmpty()+"   "+value,color=ink,style=MaterialTheme.typography.bodyMedium)
-   }
+  if(vm.visible["clock"]==true)Column(Modifier.align(Alignment.TopStart).fillMaxWidth(.47f).offset(shift.dp,shift.dp)){
+   Text(fields.getValue("clock"),color=ink,fontSize=44.sp);Text(LocalDate.now().format(DateTimeFormatter.ofPattern("M월 d일 E",java.util.Locale.KOREAN)),color=ink);Text(java.time.ZoneId.systemDefault().id,color=ink,style=MaterialTheme.typography.bodySmall)
   }
-  if(hasTrack)Box(Modifier.align(Alignment.Center).offset(shift.dp,shift.dp).alpha(shade)){CompositionLocalProvider(LocalContentColor provides Color.White){MusicRow(music,controls,now,ambient=true)}}
+  if(vm.visible["calendarNow"]==true||vm.visible["calendarNext"]==true)Column(Modifier.align(Alignment.TopEnd).fillMaxWidth(.46f).offset((-shift).dp,shift.dp),horizontalAlignment=Alignment.End){
+   Text("Calendar · "+calendarStatus,color=ink);events.filter{it.end>now && (if(it.start<=now)vm.visible["calendarNow"]==true else vm.visible["calendarNext"]==true)}.take(if(compact)1 else 3).forEach{Text((if(it.start<=now)"진행 중" else "${(it.start-now+59999)/60000}분 후")+" · "+it.title,maxLines=2,color=ink)}
+  }
+  Column(Modifier.align(Alignment.BottomEnd).fillMaxWidth(.47f).offset((-shift).dp,(-shift).dp),horizontalAlignment=Alignment.End){
+   Text("오늘 "+elapsedText(vm.display.millis(today).values.sum()),color=ink)
+   listOf("focus","goal","task").filter{vm.visible[it]==true&&(!compact||it!="task")}.forEach{Text(fields[it].orEmpty(),color=ink)}
+  }
+  if(vm.visible["spotify"]==true)Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(.48f).offset(shift.dp,(-shift).dp).alpha(shade)){if(hasTrack)CompositionLocalProvider(LocalContentColor provides Color.White){MusicRow(music,controls,now,ambient=true)} else Text("Spotify · "+music.label,color=Color.White)}
   if(controls)Surface(modifier=Modifier.align(Alignment.BottomCenter),shape=androidx.compose.foundation.shape.RoundedCornerShape(20.dp)){
    Column(Modifier.padding(10.dp)){
     Row(verticalAlignment=Alignment.CenterVertically){Text("화면 켜짐 유지");Switch(keep,{interaction++;keep=it;prefs.edit().putBoolean("keep",it).apply()})}

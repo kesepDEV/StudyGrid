@@ -31,6 +31,23 @@ class ReliabilityProbe:Instrumentation(){
     }
     result.putString("result","PASS "+mode);finish(Activity.RESULT_OK,result);return
    }
+   if(mode=="backupRoundtrip"){
+    val app=targetContext.applicationContext as android.app.Application
+    val native=GridViewModel(app).backup()
+    targetContext.openFileOutput("qa23-native.json",0).bufferedWriter().use{it.write(native.toString())}
+    val data=org.json.JSONObject(targetContext.openFileInput("qa23-web.json").bufferedReader().use{it.readText()}).getJSONObject("data")
+    val testFile="backup-probe-"+UUID.randomUUID()+".db"
+    try{SessionDatabase(targetContext,testFile).use{db->
+     db.restoreAll("fixture",data)
+     val prior=db.rows("fixture",true)
+     check(prior.any{it.parts.any{p->p.ms==12345L}})
+     val grid=db.document("fixture","grid")
+     db.writableDatabase.execSQL("CREATE TRIGGER reject_restore BEFORE INSERT ON focus BEGIN SELECT RAISE(ABORT,'test rollback'); END")
+     check(runCatching{db.restoreAll("fixture",data)}.isFailure)
+     check(db.rows("fixture",true)==prior && db.document("fixture","grid")==grid)
+    }}finally{targetContext.deleteDatabase(testFile)}
+    result.putString("result","PASS native export, web import, millisecond spans, SQLite rollback");finish(Activity.RESULT_OK,result);return
+   }
    val owner="probe"
    val file="session-test-"+UUID.randomUUID()+".db"
    val active=Running(0,"math",id="retry",anchor=0,epoch=1)
@@ -53,4 +70,3 @@ class ReliabilityProbe:Instrumentation(){
   }catch(e:Throwable){result.putString("error",e.stackTraceToString());finish(Activity.RESULT_CANCELED,result)}
  }
 }
-

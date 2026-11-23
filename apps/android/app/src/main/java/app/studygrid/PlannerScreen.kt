@@ -19,11 +19,12 @@ internal fun Plans(vm: GridViewModel, day: LocalDate, today: Boolean, onFocus: (
  var week by remember { mutableStateOf(false) }
  var title by remember { mutableStateOf("") }
  var subject by remember { mutableStateOf("") }
+ var time by remember{mutableStateOf("")}
  var estimate by remember { mutableStateOf("30") }
  var target by remember { mutableStateOf("") }
  var editor by remember { mutableStateOf(false) }
  var editing by remember { mutableStateOf<Plan?>(null) }
- fun showEditor(p:Plan?){editing=p;title=p?.title.orEmpty();subject=p?.subject.orEmpty();estimate=(p?.estimate?:30).toString();target=p?.target?.toString().orEmpty();editor=true}
+ fun showEditor(p:Plan?){editing=p;time=p?.startTime.orEmpty();title=p?.title.orEmpty();subject=p?.subject.orEmpty();estimate=(p?.estimate?:30).toString();target=p?.target?.toString().orEmpty();editor=true}
  val selected = vm.grid.subjects.firstOrNull { it.id == subject } ?: vm.grid.subjects.firstOrNull{!it.archived}
  val start = if (week && !today) day.minusDays(day.dayOfWeek.value - 1L) else day
  val end = if (week && !today) start.plusDays(6) else start
@@ -45,7 +46,7 @@ internal fun Plans(vm: GridViewModel, day: LocalDate, today: Boolean, onFocus: (
    val course = vm.grid.subjects.find { it.id == plan.subject }
    Text("● ${course?.name.orEmpty()}", color = course?.let { androidx.compose.ui.graphics.lerp(color(it.color), Color.White, .38f) } ?: Color.White)
    Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Checkbox(checked=plan.done,onCheckedChange={vm.updatePlan(plan.copy(done=it))});Text(plan.title,style=MaterialTheme.typography.titleMedium,color=if(plan.done)muted else Color.White)}
-   Text("${plan.day} · 예상 ${plan.estimate}분 · 실제 ${vm.planSeconds(plan)/60}분 ${vm.planSeconds(plan)%60}초")
+   Text("${plan.day} ${plan.startTime.orEmpty()} · 예상 ${plan.estimate}분 · 실제 ${vm.planSeconds(plan)/60}분 ${vm.planSeconds(plan)%60}초")
    if (plan.target > 0) {
     StudyInput(
      value = plan.progress.toString(),
@@ -68,12 +69,13 @@ internal fun Plans(vm: GridViewModel, day: LocalDate, today: Boolean, onFocus: (
   Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
    vm.grid.subjects.filter{!it.archived || it.id==editing?.subject}.forEach { item -> FilterChip(item.id == selected?.id, { subject = item.id }, { Text(item.name) }) }
   }
+  StudyInput(time,{time=it.take(5)},label={Text("시작 시간 (선택 · HH:mm)")})
   StudyInput(estimate, { estimate = it.filter(Char::isDigit).take(4) }, label = { Text("예상 시간(분)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
   StudyInput(target, { target = it.filter(Char::isDigit).take(6) }, label = { Text("문제 수 또는 페이지 수 (선택)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
   val minutes = estimate.toIntOrNull() ?: 0
   val quantity = target.toIntOrNull() ?: 0
-  Button(onClick = { selected?.let { vm.updatePlan(editing?.copy(title=title.trim(),subject=it.id,estimate=minutes,target=quantity,progress=minOf(editing!!.progress,quantity))?:newPlan(title, it.id, day, minutes, quantity));editor=false } },
-   enabled = selected != null && title.isNotBlank() && minutes in 1..1440 && quantity in 0..100000) { Text("저장") }
+  Button(onClick = { selected?.let { vm.updatePlan((editing?.copy(title=title.trim(),subject=it.id,estimate=minutes,target=quantity,progress=minOf(editing!!.progress,quantity))?:newPlan(title, it.id, day, minutes, quantity)).copy(startTime=time.ifBlank{null}));editor=false } },
+   enabled = (time.isEmpty()||Regex("([01][0-9]|2[0-3]):[0-5][0-9]").matches(time)) && selected != null && title.isNotBlank() && minutes in 1..1440 && quantity in 0..100000) { Text("저장") }
  }
  if(!today) Glass {
   Text("과목별 일일 목표", style = MaterialTheme.typography.titleMedium)

@@ -52,7 +52,7 @@ function kick(){ if(!raf){ lastT = performance.now(); raf = requestAnimationFram
  // Mirror nodes without mounting a second React tree. Only changed subtrees are copied.
  const mirrors=new WeakMap();
  function copyField(src,copy){
-  if(src instanceof HTMLInputElement){copy.value=src.type==='password'?'':src.value;copy.checked=src.checked}
+  if(src instanceof HTMLInputElement){copy.value=['password','file'].includes(src.type)?'':src.value;copy.checked=src.checked}
   if(src instanceof HTMLSelectElement||src instanceof HTMLTextAreaElement)copy.value=src.value;
  }
  function copyTree(src){

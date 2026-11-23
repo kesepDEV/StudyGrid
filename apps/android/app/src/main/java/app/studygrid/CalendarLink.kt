@@ -13,7 +13,7 @@ import org.json.JSONArray
 import java.time.LocalDate
 import java.time.ZoneId
 
-internal data class Agenda(val title: String, val start: Long, val end: Long, val allDay: Boolean, val source: String)
+internal data class Agenda(val title: String, val start: Long, val end: Long, val allDay: Boolean, val source: String,val id:String="",val etag:String="",val series:String="",val location:String="",val description:String="",val zone:String=ZoneId.systemDefault().id)
 
 internal class CalendarLink(activity: Activity, owner: String) {
     private val prefs = activity.getSharedPreferences("agenda-$owner", 0)
@@ -31,6 +31,18 @@ internal class CalendarLink(activity: Activity, owner: String) {
     var revision by mutableIntStateOf(0); private set
     var overlay by mutableStateOf(prefs.getBoolean("overlay", true)); private set
 
+    var details by mutableStateOf(emptyList<CalendarChoiceInfo>());private set
+    var dest by mutableStateOf(prefs.getString("dest","").orEmpty());private set
+    fun destination(id:String){dest=id;prefs.edit().putString("dest",id).apply()}
+    var requestWrite=false
+    var writing by mutableStateOf(false);private set
+    suspend fun request(source:String,id:String,method:String,body:org.json.JSONObject?,etag:String=""):org.json.JSONObject{
+     val access=requireNotNull(token)
+     check(enabled && writing && details.any{it.id==source && it.role in listOf("writer","owner")})
+     val result=withContext(Dispatchers.IO){api.request(access,source,id,method,body,etag)}
+     if(method!="GET")calendarLoad++
+     return result
+    }
     fun overlay(on: Boolean) {
         overlay = on
         prefs.edit().putBoolean("overlay", on).apply()
@@ -45,7 +57,7 @@ internal class CalendarLink(activity: Activity, owner: String) {
         if (pendingConsent >= 0 && !interactive) return
         val key = ++generation
         automatic = !interactive
-        val scopes = listOf("calendar.calendarlist.readonly", "calendar.events.readonly")
+        val scopes = listOf("calendar.calendarlist.readonly", if(requestWrite)"calendar.events" else "calendar.events.readonly")
             .map { Scope("https://www.googleapis.com/auth/$it") }
         client.authorize(AuthorizationRequest.builder().setRequestedScopes(scopes).build())
             .addOnSuccessListener { result ->
@@ -73,6 +85,7 @@ internal class CalendarLink(activity: Activity, owner: String) {
         val access = result.accessToken
         if (access.isNullOrBlank()) { label = "일정 접근 권한을 확인해 주세요"; return }
         generation++
+        writing=result.grantedScopes.contains("https://www.googleapis.com/auth/calendar.events")
         token = access
         checkingAccount = true
         enabled = true
@@ -85,6 +98,7 @@ internal class CalendarLink(activity: Activity, owner: String) {
         pendingConsent = -1
         token = null
         checkingAccount = false
+        writing=false;requestWrite=false;details=emptyList()
         enabled = false
         label = "미연결"
         selected = emptySet()
@@ -109,6 +123,8 @@ internal class CalendarLink(activity: Activity, owner: String) {
                 prefs.edit().clear().apply()
                 selected = emptySet()
             }
+            details=list
+            destination(prefs.getString("dest",null)?.takeIf{id->list.any{it.id==id && it.role in listOf("writer","owner")}}?:list.firstOrNull{it.primary&&it.role in listOf("writer","owner")}?.id.orEmpty())
             choices = list.associate { it.id to it.name }
             selected = if (prefs.contains("selected")) selected.intersect(choices.keys) else setOfNotNull(primary)
             prefs.edit().putBoolean("enabled", true).putString("identity", primary)
@@ -132,11 +148,11 @@ internal class CalendarLink(activity: Activity, owner: String) {
 
     var calendarLoad by mutableIntStateOf(0); private set
 
-    suspend fun events(day: LocalDate): List<Agenda> {
+    suspend fun events(day: LocalDate,until:LocalDate=day.plusDays(1)): List<Agenda> {
         if (!enabled || selected.isEmpty() || checkingAccount) return emptyList()
         val zone = ZoneId.systemDefault()
         val ids = selected.sorted()
-        val cache = "day|$day|${zone.id}|${JSONArray(ids)}"
+        val cache = "day|$day|$until|${zone.id}|${JSONArray(ids)}"
         val key = generation
         fun cached(): List<Agenda> = runCatching {
             val rows = JSONArray(prefs.getString(cache, "[]"))
@@ -148,7 +164,7 @@ internal class CalendarLink(activity: Activity, owner: String) {
 
         val auth = token ?: return cached()
         try {
-            val rows = withContext(Dispatchers.IO) { api.events(ids, day, zone, auth) }
+            val rows = withContext(Dispatchers.IO) { api.events(ids, day, zone, auth,until) }
             if (key != generation || ids != selected.sorted()) return emptyList()
             val encoded = JSONArray()
             rows.forEach { encoded.put(JSONArray().put(it.title).put(it.start).put(it.end).put(it.allDay).put(it.source)) }
@@ -162,6 +178,7 @@ internal class CalendarLink(activity: Activity, owner: String) {
         } catch (error: Exception) {
             if (key != generation || ids != selected.sorted()) return emptyList()
             if (authError(error) || error is CalendarHttpError && error.status == 404) {
+                writing=false
                 prefs.edit().remove(cache).apply()
                 label = "일정 접근 권한을 다시 확인해 주세요"
                 return emptyList()
@@ -171,4 +188,3 @@ internal class CalendarLink(activity: Activity, owner: String) {
         }
     }
 }
-

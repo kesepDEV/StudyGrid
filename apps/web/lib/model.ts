@@ -1,6 +1,6 @@
 export type Subject = {id:string;name:string;color:string};
-export type Cell = {day:string;slot:number;subject:string|null;updatedAt:number};
-export type Store = {subjects:Subject[];cells:Record<string,Cell>};
+export type Cell = {day:string;slot:number;subject:string|null;updatedAt:number;portions?:Record<string,number>};
+export type Store = {subjects:Subject[];sessions?:import("../../../shared/backup").Session[];cells:Record<string,Cell>};
 export type Running = {start:number;subject:string;planId?:string};
 export const defaults:Subject[] = [{id:'math',name:'수학',color:'#6366f1'},{id:'english',name:'영어',color:'#0d9488'},{id:'korean',name:'국어',color:'#db7c30'}];
 export const emptyStore=():Store=>({subjects:defaults.map(s=>({...s})),cells:{}});
@@ -23,5 +23,5 @@ export function stopTimer(store:Store,running:Running,end=Date.now()):Store {
  for(let i=0;i<blocks;i++){const d=new Date(start+i*300000);result=paint(result,dayKey(d),[d.getHours()*12+Math.floor(d.getMinutes()/5)],running.subject,end);}
  return result;
 }
-export function totals(store:Store,from:string,to=from) { const result:Record<string,number>={};for(const c of Object.values(store.cells)) if(c.subject&&c.day>=from&&c.day<=to)result[c.subject]=(result[c.subject]||0)+5;return result; }
-export const duration=(minutes:number)=>`${Math.floor(minutes/60)}시간 ${minutes%60}분`;
+export function totals(store:Store,from:string,to=from) { const result:Record<string,number>={};for(const c of Object.values(store.cells)) if(c.subject&&c.day>=from&&c.day<=to){if(c.portions){for(const [id,ms] of Object.entries(c.portions))result[id]=(result[id]||0)+ms/60000}else result[c.subject]=(result[c.subject]||0)+5}return result; }
+export const duration=(minutes:number)=>`${Math.floor(minutes/60)}시간 ${Math.floor(minutes)%60}분`;

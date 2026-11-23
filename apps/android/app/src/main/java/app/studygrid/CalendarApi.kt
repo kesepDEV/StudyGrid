@@ -6,10 +6,12 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import org.json.JSONObject
 
-internal data class CalendarChoiceInfo(val id: String, val name: String, val primary: Boolean)
+internal data class CalendarChoiceInfo(val id: String, val name: String, val primary: Boolean,val role:String="reader",val color:String="#999999")
 internal class CalendarHttpError(val status: Int) : IOException("Calendar HTTP $status")
 
 internal fun agendaSlots(day: LocalDate, zone: ZoneId, events: List<Agenda>): List<List<Agenda>> {
@@ -45,13 +47,13 @@ internal class CalendarApi(private val http: OkHttpClient = OkHttpClient.Builder
 
     fun calendars(token: String): List<CalendarChoiceInfo> =
         pages(listOf("users", "me", "calendarList"), emptyMap(), token).map {
-            CalendarChoiceInfo(it.getString("id"), it.optString("summary", "캘린더"), it.optBoolean("primary"))
+            CalendarChoiceInfo(it.getString("id"), it.optString("summary", "캘린더"), it.optBoolean("primary"),it.optString("accessRole"),it.optString("backgroundColor","#999999"))
         }
 
-    fun events(ids: List<String>, day: LocalDate, zone: ZoneId, token: String): List<Agenda> {
+    fun events(ids: List<String>, day: LocalDate, zone: ZoneId, token: String,until:LocalDate=day.plusDays(1)): List<Agenda> {
         val parameters = mapOf(
             "timeMin" to day.atStartOfDay(zone).toInstant().toString(),
-            "timeMax" to day.plusDays(1).atStartOfDay(zone).toInstant().toString(),
+            "timeMax" to until.atStartOfDay(zone).toInstant().toString(),
             "timeZone" to zone.id,
             "singleEvents" to "true",
             "orderBy" to "startTime"
@@ -66,8 +68,16 @@ internal class CalendarApi(private val http: OkHttpClient = OkHttpClient.Builder
                 .filter { it.optString("status") != "cancelled" }
                 .map { event ->
                     val start = event.getJSONObject("start")
-                    Agenda(event.optString("summary", "일정"), instant(start), instant(event.getJSONObject("end")), start.has("date"), id)
+                    Agenda(event.optString("summary", "일정"), instant(start), instant(event.getJSONObject("end")), start.has("date"), id,event.optString("id"),event.optString("etag"),event.optString("recurringEventId"),event.optString("location"),event.optString("description"),start.optString("timeZone",zone.id))
                 }
         }.sortedBy { it.start }
     }
+ fun request(token:String,source:String,id:String,method:String,body:JSONObject?,etag:String):JSONObject{
+  val url="https://www.googleapis.com/calendar/v3/calendars/".toHttpUrl().newBuilder().addPathSegment(source).addPathSegment("events")
+  if(id.isNotEmpty())url.addPathSegment(id)
+  val req=Request.Builder().url(url.build()).header("Authorization","Bearer "+token)
+  if(etag.isNotEmpty())req.header("If-Match",etag)
+  req.method(method,body?.toString()?.toRequestBody("application/json".toMediaType()))
+  return http.newCall(req.build()).execute().use{if(!it.isSuccessful)throw CalendarHttpError(it.code);JSONObject(it.body?.string().orEmpty().ifBlank{"{}"})}
+ }
 }

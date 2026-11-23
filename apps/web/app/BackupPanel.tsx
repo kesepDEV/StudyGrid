@@ -1,0 +1,10 @@
+'use client';
+import {useState} from 'react';
+import {restoreBackup,type Backup} from '../../../shared/backup';
+import {commit} from '../lib/backup';
+export function BackupPanel({current,owner,running}:{current:()=>Backup;owner:string|null;running:boolean}){
+ const [file,select]=useState<Backup|null>(null),[replace,mode]=useState(false),[message,report]=useState('');
+ function download(){const value=current(),url=URL.createObjectURL(new Blob([JSON.stringify(value)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='StudyGrid-Backup-'+value.exportedAt.slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)}
+ return <section><h3>데이터 관리</h3><button onClick={download}>JSON 백업 내보내기</button><label>JSON 백업 불러오기<input type="file" accept=".json,application/json" onChange={async e=>{const f=e.target.files?.[0];e.target.value='';select(null);mode(false);if(!f)return;try{if(f.size>8000000)throw Error('8MB 이하의 파일을 선택하세요.');const b=JSON.parse(await f.text()),local=current(),merged=restoreBackup(local,b,false);select(b);const entries=(d:typeof merged)=>d.subjects.length+d.plans.length+d.sessions.length+d.manualRecords.length;report('중복 또는 기존 항목 '+(entries(local.data)+entries(b.data)-entries(merged))+'개')}catch{report('지원하지 않는 버전이거나 손상된 백업입니다.')}}}/></label>
+ {file&&<><p>{file.exportedAt} · {file.sourcePlatform} · 과목 {file.data.subjects.length} · 계획 {file.data.plans.length} · 세션 {file.data.sessions.length} · 수동 기록 {file.data.manualRecords.length}</p><select aria-label="복원 방식" value={replace?'replace':'merge'} onChange={e=>mode(e.target.value==='replace')}><option value="merge">병합</option><option value="replace">전체 교체</option></select><button disabled={running} onClick={()=>{if(!confirm(replace?'기존 로컬 기록을 모두 교체합니다. 필요한 경우 먼저 내보내세요. 계속할까요?':'기존 기록에 병합할까요?'))return;try{commit(owner,restoreBackup(current(),file,replace));alert('복원 완료');location.reload()}catch{report('복원 실패 · 기존 기록을 유지했습니다.')}}}>복원 실행</button>{running&&<p>타이머를 종료한 뒤 복원하세요.</p>}</>}<p role="status">{message}</p></section>
+}

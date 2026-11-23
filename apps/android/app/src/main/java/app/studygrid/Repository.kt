@@ -11,15 +11,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-class Repository(context:Context) {
+class Repository(private val context:Context) {
  private val prefs=context.getSharedPreferences("studygrid",Context.MODE_PRIVATE)
  private val client=OkHttpClient.Builder().callTimeout(30,TimeUnit.SECONDS).build()
  var user:String?=prefs.getString("user",null);private set
  private var access=prefs.getString("access",null)
  private var refresh=prefs.getString("refresh",null)
  val configured get()=BuildConfig.SUPABASE_URL.isNotBlank()&&BuildConfig.SUPABASE_KEY.isNotBlank()
- fun load():GridState=runCatching { decode(JSONObject(prefs.getString("data-${user?:"guest"}","{}")!!)) }.getOrDefault(GridState())
- fun save(state:GridState){prefs.edit().putString("data-${user?:"guest"}",encode(state).toString()).apply()}
+ fun load():GridState=runCatching { decode(JSONObject(SessionDatabase(context).use{it.document(user?:"guest","grid")}?:prefs.getString("data-${user?:"guest"}","{}")!!)) }.getOrDefault(GridState())
+ fun save(state:GridState){if(SessionDatabase(context).use{it.updateDocument(user?:"guest","grid",encode(state).toString())})return;prefs.edit().putString("data-${user?:"guest"}",encode(state).toString()).apply()}
  fun timer():Running?=runCatching { JSONObject(prefs.getString("timer-${user?:"guest"}",null)!!).let { Running(it.getLong("start"),it.getString("subject"),it.optString("planId").ifBlank { null }) } }.getOrNull()
  fun saveTimer(timer:Running?){val name="timer-${user?:"guest"}";prefs.edit().apply { if(timer==null)remove(name) else putString(name,JSONObject().put("start",timer.start).put("subject",timer.subject).put("planId",timer.planId).toString()) }.apply()}
  fun logout(){user=null;access=null;refresh=null;prefs.edit().remove("user").remove("access").remove("refresh").apply()}

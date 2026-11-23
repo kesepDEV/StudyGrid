@@ -76,13 +76,13 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
  LaunchedEffect(music,visible){music.visibility(visible)}
  val cal=remember(activity,vm.user){CalendarLink(activity,vm.user?:"guest")}
  val connect=authorizeCalendar(cal,visible)
- val agendaDay=if(ambient)LocalDate.now() else day
- val events=loadAgenda(cal,agendaDay,visible && (ambient || tab==2 && cal.overlay))
+ val agendaDay=if(ambient||tab==0)LocalDate.now() else day
+ val events=loadAgenda(cal,agendaDay,visible && (ambient || tab==0 || tab==2 && cal.overlay))
  val tomorrow=loadAgenda(cal,LocalDate.now().plusDays(1),visible && ambient)
  var detail by remember{mutableStateOf(emptyList<Agenda>())}
  if(detail.isNotEmpty())AgendaDetail(detail){detail=emptyList()}
  if(vm.failure.isNotBlank())AlertDialog(onDismissRequest={},title={Text("저장 확인")},text={Text(vm.failure)},confirmButton={TextButton(onClick=vm::retry){Text("재시도")}})
- if(ambient){AmbientDisplay(vm,now,music,events+tomorrow){ambient=false};return}
+ if(ambient){AmbientDisplay(vm,now,music,(events+tomorrow).distinct(),cal.label){ambient=false};return}
  val scene=rememberGraphicsLayer()
  var origin by remember {mutableStateOf(Offset.Zero)}
  Scaffold(
@@ -105,6 +105,8 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
      if(tab==0){TodayFocus(vm,now){tab=2}}
      if(tab==0 && music.player?.isPaused==false)MusicRow(music,false,now)
      Plans(vm, if(tab==0)LocalDate.now() else day, tab==0){plan->selected=plan.subject;vm.startPlan(plan);tab=2}
+     if(tab==1)CalendarPlanner(vm,cal,day,connect)
+     if(tab==0 && cal.enabled)Glass{SectionTitle("오늘의 일정");Text(cal.label,color=muted);events.filter{it.end>now}.take(3).forEach{Text(agendaTime(it)+" · "+it.title)}}
      if(tab==0 && vm.dailyTarget>0)Goals(vm,LocalDate.now())
      if(tab==0){val recent=grid.cells.values.filter{it.subject!=null && it.day<=LocalDate.now().toString()}.maxWithOrNull(compareBy<Cell>{it.day}.thenBy{it.slot});if(recent!=null){SectionTitle("최근 학습");Text("${recent.day}   %02d:%02d".format(recent.slot/12,recent.slot%12*5)+"   "+grid.subjects.find{it.id==recent.subject}?.name.orEmpty(),color=muted)}}
     }
@@ -149,7 +151,9 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
      Glass{MenuRow("과목 관리",(courses.size.toString()+"개")){settingsPage="과목 관리"};HorizontalDivider();MenuRow("Ambient Mode",""){settingsPage="Ambient Mode"}}
      SectionTitle("계정 및 연결")
      Glass{MenuRow("계정",""){settingsPage="계정"};HorizontalDivider();MenuRow("연동 서비스","Spotify · Calendar"){settingsPage="연동 서비스"}}
-     Text("StudyGrid   2.2",style=MaterialTheme.typography.bodySmall,color=muted)
+     Glass{MenuRow("데이터 관리","JSON 백업 · 복원"){settingsPage="데이터 관리"}}
+     if(settingsPage=="데이터 관리")StudioSheet("데이터 관리",{settingsPage=""}){BackupMenu(vm)}
+     Text("StudyGrid   2.3",style=MaterialTheme.typography.bodySmall,color=muted)
      if(settingsPage=="연동 서비스")StudioSheet("연동 서비스",{settingsPage=""}){LinksMenu(activity,music,cal,connect,vm)}
      if(settingsPage=="과목 관리")SubjectManager(vm){settingsPage=""}
      if(settingsPage=="Ambient Mode")StudioSheet("Ambient Mode",{settingsPage=""}){Button(onClick={settingsPage="";ambient=true}){Text("Ambient 열기")};AmbientPreferences(vm)}

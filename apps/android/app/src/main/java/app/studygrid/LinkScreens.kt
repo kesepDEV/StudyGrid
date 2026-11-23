@@ -60,10 +60,9 @@ internal fun agendaTime(e:Agenda):String{
  LaunchedEffect(cal,cal.revision,visible){if(visible && cal.enabled)cal.calendars()}
  return {cal.authorize(true){launcher.launch(IntentSenderRequest.Builder(it).build())}}
 }
-@Composable internal fun loadAgenda(cal:CalendarLink,day:LocalDate,visible:Boolean):List<Agenda>{
- var rows by remember(cal,day,cal.selected,cal.enabled){mutableStateOf(emptyList<Agenda>())}
- LaunchedEffect(cal,day,visible,cal.revision,cal.calendarLoad,cal.selected,cal.enabled){
-  if(visible && cal.enabled){while(true){rows=cal.events(day);delay(300000)}}
+@Composable internal fun loadAgenda(cal:CalendarLink,day:LocalDate,visible:Boolean,until:LocalDate=day.plusDays(1)):List<Agenda>{
+ var rows by remember(cal,day,until,cal.selected,cal.enabled){mutableStateOf(emptyList<Agenda>())}
+ LaunchedEffect(cal,day,until,visible,cal.revision,cal.calendarLoad,cal.selected,cal.enabled){
+  if(visible && cal.enabled){while(true){rows=cal.events(day,until);delay(300000)}}
  };return rows
 }
-
