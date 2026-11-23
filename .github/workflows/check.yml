@@ -31,6 +31,13 @@ jobs:
      with:
       packages: platform-tools
    - uses: gradle/actions/setup-gradle@v4
+   - name: Restore debug signing key and public build settings
+     env:
+      KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 || vars.ANDROID_DEBUG_KEYSTORE_B64 }}
+      LOCAL_PROPERTIES: ${{ secrets.ANDROID_LOCAL_PROPERTIES || vars.ANDROID_LOCAL_PROPERTIES }}
+     run: |
+      if [ -n "$KEYSTORE_B64" ]; then mkdir -p ~/.android; printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > ~/.android/debug.keystore; keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep -m1 SHA1; else echo "No signing key configured; using the runner's debug key"; fi
+      if [ -n "$LOCAL_PROPERTIES" ]; then printf '%s\n' "$LOCAL_PROPERTIES" | tr -d '\r' > local.properties; echo "local.properties restored"; fi
    - run: chmod +x gradlew
    - run: ./gradlew testDebugUnitTest assembleDebug
    - uses: actions/upload-artifact@v4
