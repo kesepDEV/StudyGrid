@@ -81,6 +81,8 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
  LaunchedEffect(music,visible){music.visibility(visible)}
  val cal=remember(activity,vm.user){CalendarLink(activity,vm.user?:"guest")}
  val connect=authorizeCalendar(cal,visible)
+ // Ask for Calendar read access right after sign-in so it does not need a separate connection step.
+ LaunchedEffect(cal,vm.user,visible){if(visible&&vm.user!=null&&!cal.enabled&&!cal.declined)connect()}
  val agendaDay=if(ambient||tab==0)LocalDate.now() else day
  val events=loadAgenda(cal,agendaDay,visible && (ambient || tab==0 || tab==2 && cal.overlay))
  val tomorrow=loadAgenda(cal,LocalDate.now().plusDays(1),visible && ambient)
