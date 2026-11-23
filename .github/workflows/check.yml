@@ -39,11 +39,16 @@ jobs:
       if [ -n "$KEYSTORE_B64" ]; then mkdir -p ~/.android; printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > ~/.android/debug.keystore; keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep -m1 SHA1; else echo "No signing key configured; using the runner's debug key"; fi
       if [ -n "$LOCAL_PROPERTIES" ]; then printf '%s\n' "$LOCAL_PROPERTIES" | tr -d '\r' > local.properties; echo "local.properties restored"; fi
    - run: chmod +x gradlew
-   - run: ./gradlew testDebugUnitTest assembleDebug
+   - name: Build and test
+     run: |
+      if [ -f ~/.android/debug.keystore ]; then
+       sign="-Pandroid.injected.signing.store.file=$HOME/.android/debug.keystore -Pandroid.injected.signing.store.password=android -Pandroid.injected.signing.key.alias=androiddebugkey -Pandroid.injected.signing.key.password=android"
+      fi
+      ./gradlew testDebugUnitTest assembleDebug $sign
    - name: Show APK signer and version
      run: |
       tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-      "$tools/apksigner" verify --verbose --print-certs app/build/outputs/apk/debug/*.apk | grep -E "Verified using|SHA-1|Number of signers"
+      "$tools/apksigner" verify --verbose --print-certs app/build/outputs/apk/debug/*.apk | grep -E "Verified using v2|certificate SHA-1|Number of signers"
       "$tools/aapt2" dump badging app/build/outputs/apk/debug/*.apk | head -1
    - uses: actions/upload-artifact@v4
      with:
