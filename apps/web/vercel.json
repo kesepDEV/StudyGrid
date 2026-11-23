@@ -1,7 +1,6 @@
 {
   "headers": [{
     "source": "/",
-    "rewrites": [{"source":"/spotify","destination":"/spotify.html"}],
-  "headers": [{"key": "Cross-Origin-Opener-Policy", "value": "same-origin-allow-popups"}]
+    "headers": [{"key": "Cross-Origin-Opener-Policy", "value": "same-origin-allow-popups"}]
   }]
 }
