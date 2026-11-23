@@ -41,6 +41,8 @@ import java.time.LocalDate
 class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent {MaterialTheme(typography=premiumTypography(),colorScheme=darkColorScheme(primary=Color(0xFFA78BFA),onPrimary=Color.White,background=Color.Black,onBackground=Color(0xFFF5F5F7),onSurface=Color(0xFFF5F5F7),onSurfaceVariant=Color(0xFFA1A1AA),surface=Color(0xFF151519),surfaceContainerHigh=Color(0xFF1C1C22),secondaryContainer=Color(0x47A78BFA),onSecondaryContainer=Color.White,outline=Color(0x33FFFFFF),outlineVariant=Color(0x1FFFFFFF))){StudyGrid((application as StudyApp).model)}}}
 }
+/** Off only in UI screenshot tests, whose clock would otherwise never go idle. */
+@JvmField internal var backgroundLoops=true
 internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseColor(hex))}.getOrDefault(Color.Gray)
 
 @Composable internal fun Glass(content:@Composable ColumnScope.()->Unit){
@@ -61,10 +63,10 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
  val google=remember(activity){GoogleSession(activity)}
  val sync=remember(activity,vm){DeviceSync(activity,vm,google)}
  DisposableEffect(sync){onDispose{sync.close()}}
- LaunchedEffect(sync){sync.loop()}
+ LaunchedEffect(sync){if(backgroundLoops)sync.loop()}
  LaunchedEffect(vm.grid.subjects){kotlinx.coroutines.delay(450);sync.retry()}
  val visible=foreground(activity)
- LaunchedEffect(visible){if(visible)while(true){now=System.currentTimeMillis();delay(1000)}}
+ LaunchedEffect(visible){if(visible&&backgroundLoops)while(true){now=System.currentTimeMillis();delay(1000)}}
  val permission=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()){vm.refreshNotification()}
  val prefs=context.getSharedPreferences("integration",0)
  var askNotifications by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(false)}

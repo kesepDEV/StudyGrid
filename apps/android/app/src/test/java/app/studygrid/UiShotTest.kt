@@ -22,15 +22,15 @@ import java.time.LocalDate
 class UiShotTest{
  @get:Rule val rule=createAndroidComposeRule<MainActivity>()
  @Before fun only(){assumeTrue(System.getProperty("uiShots")=="true")}
+ init{backgroundLoops=false}
  private fun shot(name:String){
-  rule.mainClock.advanceTimeBy(1500)
+  rule.waitForIdle()
   val image=rule.onRoot().captureToImage().asAndroidBitmap()
   val dir=File("build/ui-shots").apply{mkdirs()}
   File(dir,"$name.png").outputStream().use{image.compress(Bitmap.CompressFormat.PNG,100,it)}
  }
- private fun tab(label:String){rule.onAllNodesWithText(label).onLast().performClick();rule.mainClock.advanceTimeBy(800)}
+ private fun tab(label:String){rule.onAllNodesWithText(label).onLast().performClick();rule.waitForIdle()}
  @Test fun screens(){
-  rule.mainClock.autoAdvance=false
   val vm=(rule.activity.application as StudyApp).model
   rule.runOnUiThread{
    val day=LocalDate.now().toString()
@@ -45,7 +45,7 @@ class UiShotTest{
   tab("분석");shot("stats")
   tab("설정");shot("settings")
   tab("오늘")
-  rule.onAllNodesWithContentDescription("집중 시작").onFirst().performClick();rule.mainClock.advanceTimeBy(800);shot("focus")
+  rule.onAllNodesWithContentDescription("집중 시작").onFirst().performClick();shot("focus")
   rule.onNodeWithText("집중 시작").performClick();rule.mainClock.advanceTimeBy(3000);shot("focus-running")
  }
 }
