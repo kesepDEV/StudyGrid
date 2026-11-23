@@ -25,7 +25,9 @@ class UiShotTest{
  init{backgroundLoops=false}
  private fun shot(name:String){
   rule.waitForIdle()
-  val image=rule.onRoot().captureToImage().asAndroidBitmap()
+  val view=rule.activity.window.decorView
+  val image=Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888)
+  view.draw(android.graphics.Canvas(image))
   val dir=File("build/ui-shots").apply{mkdirs()}
   File(dir,"$name.png").outputStream().use{image.compress(Bitmap.CompressFormat.PNG,100,it)}
  }
