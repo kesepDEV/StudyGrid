@@ -25,6 +25,8 @@ internal class CalendarLink(activity: Activity, owner: String) {
     private var checkingAccount = false
     private var automatic = false
     var enabled by mutableStateOf(prefs.getBoolean("enabled", false)); private set
+    /** The user cancelled consent or disconnected; do not ask again automatically after login. */
+    var declined by mutableStateOf(prefs.getBoolean("declined", false)); private set
     var label by mutableStateOf(if (enabled) "연결 확인 중" else "미연결"); private set
     var choices by mutableStateOf(emptyMap<String, String>()); private set
     var selected by mutableStateOf(prefs.getStringSet("selected", emptySet()).orEmpty().toSet()); private set
@@ -78,6 +80,8 @@ internal class CalendarLink(activity: Activity, owner: String) {
         pendingConsent = -1
         runCatching { client.getAuthorizationResultFromIntent(data) }.onSuccess(::accept).onFailure {
             label = "연결이 취소됐거나 권한이 부족해요"
+            declined = true
+            prefs.edit().putBoolean("declined", true).apply()
         }
     }
 
@@ -85,6 +89,7 @@ internal class CalendarLink(activity: Activity, owner: String) {
         val access = result.accessToken
         if (access.isNullOrBlank()) { label = "일정 접근 권한을 확인해 주세요"; return }
         generation++
+        if (declined) { declined = false; prefs.edit().remove("declined").apply() }
         writing=result.grantedScopes.contains("https://www.googleapis.com/auth/calendar.events")
         token = access
         checkingAccount = true
@@ -104,7 +109,8 @@ internal class CalendarLink(activity: Activity, owner: String) {
         selected = emptySet()
         choices = emptyMap()
         overlay = true
-        prefs.edit().clear().apply()
+        prefs.edit().clear().putBoolean("declined", true).apply()
+        declined = true
         revision++
     }
 
