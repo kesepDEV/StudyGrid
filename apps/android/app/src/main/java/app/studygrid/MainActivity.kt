@@ -115,7 +115,7 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
    ScreenHeader(if(tab==0)todayCaption() else null,if(tab==0)greeting(vm) else listOf("오늘","계획","기록","분석","설정")[tab],if(vm.user==null)"기기에 저장" else sync.status,{tab=4;settingsPage="계정"}){if(tab==0)GlassCircle("Ambient Mode",onClick={ambient=true}){LineGlyph("moon")}}
    if(vm.serviceIssue.isNotEmpty())TextButton(onClick=vm::refreshNotification){Text(vm.serviceIssue)}
    if(vm.phase==FocusPhase.RecoveryRequired && vm.failure.isEmpty())Text("집중 세션을 일시정지 상태로 복구했어요. 기록에서 시간을 확인한 뒤 재개하거나 종료해 주세요.")
-   if(tab==4 || vm.busy) Text(vm.message,fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+   if((tab==4 && vm.message!="기기에 저장") || vm.busy) Text(vm.message,fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
    if(tab in 1..3)CalendarChoice(day,grid){day=it}
    when(tab){
     0,1->{
@@ -129,9 +129,8 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
      if(tab==0){val recent=grid.cells.values.filter{it.subject!=null && it.day<=LocalDate.now().toString()}.maxWithOrNull(compareBy<Cell>{it.day}.thenBy{it.slot});if(recent!=null){SectionTitle("최근 학습");Text("${recent.day}   %02d:%02d".format(recent.slot/12,recent.slot%12*5)+"   "+grid.subjects.find{it.id==recent.subject}?.name.orEmpty(),color=muted)}}
     }
     2->{
-     SessionTimeline(vm,day)
      Column {
-      Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){courses.forEach {s->FilterChip(selected=selected==s.id,onClick={selected=s.id},label={Text(s.name)},leadingIcon={Box(Modifier.size(10.dp).background(color(s.color),RoundedCornerShape(5.dp)))})};FilterChip(selected=selected==null,onClick={selected=null},label={Text("지우개")})}
+      Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){courses.forEach {s->SubjectChip(s.name,color(s.color),selected=selected==s.id){selected=s.id}};SubjectChip("지우개",faint,selected=selected==null){selected=null}}
 
      }
      Glass {
@@ -152,12 +151,13 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
       }
       Spacer(Modifier.height(14.dp));Text("오늘의 집중  ${elapsedText(daily.values.sum())}",fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.primary)
      }
+     SessionTimeline(vm,day)
     }
     3->Insights(vm,day,period){period=it}
     4->{
-     SectionTitle("학습 환경")
+     GroupLabel("학습 환경")
      Glass{MenuRow("과목 관리",(courses.size.toString()+"개")){settingsPage="과목 관리"};HorizontalDivider();MenuRow("Ambient Mode",""){settingsPage="Ambient Mode"}}
-     SectionTitle("계정 및 연결")
+     GroupLabel("계정 및 연결")
      Glass{MenuRow("계정",""){settingsPage="계정"};HorizontalDivider();MenuRow("연동 서비스","Spotify · Calendar"){settingsPage="연동 서비스"}}
      Glass{MenuRow("데이터 관리","JSON 백업 · 복원"){settingsPage="데이터 관리"}}
      if(settingsPage=="데이터 관리")StudioSheet("데이터 관리",{settingsPage=""}){BackupMenu(vm)}

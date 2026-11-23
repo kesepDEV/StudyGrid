@@ -113,7 +113,7 @@ internal fun Modifier.liquidGlass(shape:Shape=RoundedCornerShape(24.dp),tinted:B
  Row(Modifier.fillMaxWidth().padding(top=8.dp),verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(12.dp)){
   Column(Modifier.weight(1f)){
    if(caption!=null)Text(caption,fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.onSurfaceVariant)
-   Text(title,fontSize=32.sp,lineHeight=36.sp,fontWeight=FontWeight.Bold,letterSpacing=(-.035).em,color=ink)
+   Text(title,fontSize=30.sp,lineHeight=35.sp,fontWeight=FontWeight.Bold,letterSpacing=(-.035).em,color=ink,style=androidx.compose.ui.text.TextStyle(lineBreak=androidx.compose.ui.text.style.LineBreak(androidx.compose.ui.text.style.LineBreak.Strategy.Balanced,androidx.compose.ui.text.style.LineBreak.Strictness.Strict,androidx.compose.ui.text.style.LineBreak.WordBreak.Phrase)))
   }
   Row(Modifier.heightIn(min=36.dp).liquidGlass(CircleShape).clickable(role=Role.Button,onClick=statusClick).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
    Box(Modifier.size(7.dp).background(if(status.contains("오류")||status.contains("오프라인"))Color(0xFFFBBF24) else if(status.contains("동기화"))Color(0xFF4ADE80) else faint,CircleShape))
@@ -227,8 +227,11 @@ internal fun stopwatchText(ms:Long):String{val s=ms/1000;return if(s>=3600)"%d:%
    }
    Text("오늘 총 "+hm(today/60000),fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
    Column(Modifier.fillMaxWidth().widthIn(max=440.dp).liquidGlass(RoundedCornerShape(28.dp)).padding(14.dp)){
-    if(music.player?.track!=null)MusicRow(music,true,now) else {Text("Spotify",fontSize=12.sp,fontWeight=FontWeight.SemiBold,color=faint);Text(if(music.label=="연결됨")"재생 중인 곡이 없어요" else music.label,color=ink2)}
+    if(music.player?.track!=null)MusicRow(music,true,now) else {Text("Spotify",fontSize=12.sp,fontWeight=FontWeight.SemiBold,color=faint);Text(when(music.label){"연결됨"->"재생 중인 곡이 없어요";"미연결"->"연결되지 않음";else->music.label},color=ink2)}
    }
   }
  }
 }
+
+/** Small gray header above a grouped list (Apple settings style). */
+@Composable internal fun GroupLabel(text:String)=Text(text,fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(start=16.dp,top=6.dp))
