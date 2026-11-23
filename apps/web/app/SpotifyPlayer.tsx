@@ -19,7 +19,22 @@ export function SpotifyPlayer({ambient=false,controls=true}:{ambient?:boolean;co
  async function action(command:'previous'|'next'|'play'|'pause'){
   setBusy(true);try{await playback(command);refresh(n=>n+1)}catch(e){setMessage((e as Error).message)}finally{setBusy(false)}
  }
- if(ambient&&!linked)return <small>Spotify 미연결</small>;
+ if(ambient){
+  if(!linked||!track)return <div className="amb-music"><p className="amb-label">Spotify</p><p className="amb-meta">{!linked?'연결되지 않음':message||'재생 중인 곡이 없어요'}</p>{controls&&linked&&<div className="amb-actions"><button onClick={e=>{e.stopPropagation();refresh(n=>n+1)}}>다시 확인</button></div>}</div>;
+  const pos=Math.min(track.duration,track.position+(track.playing?Math.max(0,Date.now()-track.observed):0));
+  const time=(ms:number)=>{const s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+  return <div className="amb-music" aria-label="Spotify">
+   <div className="amb-art">{track.art?<img width={128} height={128} src={track.art} alt="앨범 표지"/>:<span aria-hidden/>}</div>
+   <div className="amb-track">
+    <p className="amb-title amb-line">{track.name}</p>
+    <p className="amb-meta amb-line">{track.artist}{track.playing?'':' · 일시정지'}</p>
+    <div className="amb-bar" role="progressbar" aria-label="재생 진행률" aria-valuemin={0} aria-valuemax={track.duration||1} aria-valuenow={pos}><i style={{width:(track.duration?pos/track.duration*100:0)+'%'}}/></div>
+    <p className="amb-times amb-num"><span>{time(pos)}</span><span>-{time(track.duration-pos)}</span></p>
+   </div>
+   {controls&&<div className="amb-actions">{(['previous',track.playing?'pause':'play','next'] as const).map((cmd,i)=><button key={cmd} disabled={busy} onClick={e=>{e.stopPropagation();void action(cmd)}}>{['이전 곡',track.playing?'일시정지':'재생','다음 곡'][i]}</button>)}<a href={track.url} target="_blank" rel="noreferrer" onClick={e=>e.stopPropagation()}>Spotify에서 열기</a></div>}
+   {controls&&message&&<p className="amb-meta amb-faint" role="status">{message}</p>}
+  </div>;
+ }
  return <section className="spotify-panel" aria-label="Spotify">{!ambient&&<h3>Spotify</h3>}
  {linked?<>{track&&<><a className="spotify-track" href={track.url} target="_blank" rel="noreferrer">{track.art&&<img width={80} height={80} src={track.art} alt="앨범 표지"/>}<strong>{track.name}</strong><span>{track.artist} · {ambient?(track.playing?'재생 중':'일시정지'):'Spotify'}</span></a><progress aria-label="재생 진행률" max={track.duration||1} value={Math.min(track.duration,track.position+(track.playing?Math.max(0,Date.now()-track.observed):0))}/>{controls&&<div className="music-actions">{(['previous',track.playing?'pause':'play','next'] as const).map((cmd,i)=><button key={cmd} disabled={busy} onClick={()=>void action(cmd)}>{['이전 곡',track.playing?'일시정지':'재생','다음 곡'][i]}</button>)}</div>}</>}{controls&&message&&<button onClick={()=>refresh(n=>n+1)}>다시 확인</button>}{!ambient&&<button onClick={()=>{disconnectSpotify();setLinked(false);setTrack(null);setMessage('')}}>연결 해제</button>}</>:
  <details><summary>Spotify 연결 설정</summary><label>공개 Client ID<input value={id} autoComplete="off" onChange={e=>setId(e.target.value.trim())}/></label><button onClick={()=>{localStorage.setItem('studygrid.spotify.client',id);void authorizeSpotify(id).catch(e=>setMessage(e.message))}}>Spotify 연결</button></details>}

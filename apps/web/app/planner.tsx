@@ -7,7 +7,7 @@ export type PlannerData={calendarLinks?:import("../../../shared/backup").Link[];
 export const emptyPlanner=():PlannerData=>({plans:[],goals:{}});
 export const ambientItems={clock:'시계',spotify:'Spotify 현재 재생',calendarNow:'현재 일정',calendarNext:'다음 일정',task:'진행 중인 과제',focus:'집중 시간',goal:'목표 달성률'};
 export type AmbientSettings={brightness:number;visible:Record<keyof typeof ambientItems,boolean>};
-export const ambientDefaults:AmbientSettings={brightness:30,visible:{clock:true,spotify:false,calendarNow:false,calendarNext:false,task:true,focus:true,goal:true}};
+export const ambientDefaults:AmbientSettings={brightness:30,visible:{clock:true,spotify:true,calendarNow:true,calendarNext:true,task:true,focus:true,goal:true}};
 export function GoalSummary({data,store,day}:{data:PlannerData;store:Store;day:string}){
  const minutes=totals(store,day);
  return <div>{store.subjects.filter(s=>data.goals[s.id]>0).map(s=>{

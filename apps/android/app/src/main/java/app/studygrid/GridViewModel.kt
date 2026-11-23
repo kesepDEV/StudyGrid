@@ -65,7 +65,7 @@ class GridViewModel(app:Application):AndroidViewModel(app) {
  var goals by mutableStateOf<Map<String,Int>>(emptyMap()); private set
  var brightness by mutableStateOf(30); private set
  var visible by mutableStateOf(defaultVisibility()); private set
- private fun defaultVisibility() = ambientItems.keys.associateWith { it in listOf("clock","task","focus","goal") }
+ private fun defaultVisibility() = ambientItems.keys.associateWith { true }
  internal var calendarLinks by mutableStateOf(org.json.JSONArray());private set
  internal fun linkPlan(link:org.json.JSONObject){calendarLinks=org.json.JSONArray((0 until calendarLinks.length()).map{calendarLinks.getJSONObject(it)}.filter{it.getString("plan")!=link.getString("plan")}+link);savePlanner()}
  private fun loadPlanner() {
