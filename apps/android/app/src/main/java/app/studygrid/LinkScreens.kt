@@ -28,13 +28,6 @@ import kotlinx.coroutines.delay
  val prefs=activity.getSharedPreferences("integration",0)
  var actions by remember{mutableStateOf(prefs.getBoolean("actions",true))}
  SectionTitle("Spotify");Text(music.label)
- var editing by remember{mutableStateOf(false)}
- var draft by remember(music.clientId){mutableStateOf(music.clientId)}
- TextButton(onClick={editing=!editing}){Text(if(editing)"닫기" else "Spotify 앱 등록 설정")}
- if(editing){
-  StudyInput(draft,{draft=it.trim()},label={Text("공개 Client ID")})
-  TextButton(enabled=draft.matches(Regex("[0-9a-fA-F]{32}")),onClick={music.configure(draft);editing=false}){Text("저장")}
- }
  Row{TextButton(onClick={music.stop();music.start(true)}){Text(if(music.enabled)"다시 연결" else "Spotify 연결")};if(music.enabled)TextButton(onClick=music::unlink){Text("연결 해제")}}
  HorizontalDivider();SectionTitle("Google Calendar");Text(cal.label)
  Text("선택한 캘린더의 일정을 읽어 기록 위에 표시해요.",color=muted)

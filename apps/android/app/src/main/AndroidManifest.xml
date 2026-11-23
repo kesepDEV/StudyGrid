@@ -11,6 +11,7 @@
   <service android:name=".FocusService" android:exported="false" android:foregroundServiceType="specialUse" android:stopWithTask="false">
    <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-started study stopwatch with live pause, resume and finish controls during screen lock"/>
   </service>
+  <activity android:name=".SpotifyReturn" android:exported="true"><intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="app.studygrid" android:host="spotify-callback"/></intent-filter></activity>
   <activity android:name=".MainActivity" android:exported="true">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
   </activity>

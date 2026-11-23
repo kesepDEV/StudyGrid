@@ -72,7 +72,7 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
  val daily=grid.millis(day.toString())
  var ambient by remember { mutableStateOf(false) }
  val music=remember(activity){SpotifyLink(activity)}
- DisposableEffect(music){onDispose{music.stop()}}
+ DisposableEffect(music){onDispose{music.dispose()}}
  LaunchedEffect(music,visible){music.visibility(visible)}
  val cal=remember(activity,vm.user){CalendarLink(activity,vm.user?:"guest")}
  val connect=authorizeCalendar(cal,visible)
@@ -105,6 +105,7 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
      if(tab==0){TodayFocus(vm,now){tab=2}}
      if(tab==0 && music.player?.isPaused==false)MusicRow(music,false,now)
      Plans(vm, if(tab==0)LocalDate.now() else day, tab==0){plan->selected=plan.subject;vm.startPlan(plan);tab=2}
+     if(tab==0 && events.any{studySubject(it.title,grid.subjects)!=null})Glass{SectionTitle("캘린더 공부 계획");events.filter{studySubject(it.title,grid.subjects)!=null}.forEach{Text(agendaTime(it)+" · "+it.title.drop(3))}}
      if(tab==1)CalendarPlanner(vm,cal,day,connect)
      if(tab==0 && cal.enabled)Glass{SectionTitle("오늘의 일정");Text(cal.label,color=muted);events.filter{it.end>now}.take(3).forEach{Text(agendaTime(it)+" · "+it.title)}}
      if(tab==0 && vm.dailyTarget>0)Goals(vm,LocalDate.now())
@@ -138,7 +139,7 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
         Text("%02d".format(hour),fontSize=11.sp,modifier=Modifier.width(24.dp))
         repeat(12){minute->val slot=hour*12+minute;val subject=grid.subjects.find {it.id==grid.cells[key(day.toString(),slot)]?.subject}
          val overlap=slots.getOrNull(slot).orEmpty()
-         Box(Modifier.weight(1f).height(26.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF29282D)).drawWithContent{val c=grid.cells[key(day.toString(),slot)];var x=0f;c?.shares?.forEach{(id,ms)->val w=(ms/300000f).coerceIn(0f,1f)*size.width;drawRect(color(grid.subjects.find{it.id==id}?.color?:"#999999"),androidx.compose.ui.geometry.Offset(x,0f),androidx.compose.ui.geometry.Size(w.coerceAtLeast(1f),size.height));x+=w};if(overlap.isNotEmpty()){drawRect(Color.White.copy(.15f));drawRect(Color(0xFFBBC8D8),size=androidx.compose.ui.geometry.Size(size.width,3.dp.toPx()))};drawContent()}.semantics {contentDescription="${hour}시 ${minute*5}분 ${subject?.name?:"미기록"}"} .then(if(overlap.isEmpty())Modifier.clickable{vm.paint(day.toString(),slot,selected)} else Modifier.combinedClickable(onClick={detail=overlap},onLongClick={vm.paint(day.toString(),slot,selected)})))
+         Box(Modifier.weight(1f).height(26.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF29282D)).drawWithContent{val c=grid.cells[key(day.toString(),slot)];var x=0f;c?.shares?.forEach{(id,ms)->val w=(ms/300000f).coerceIn(0f,1f)*size.width;drawRect(color(grid.subjects.find{it.id==id}?.color?:"#999999"),androidx.compose.ui.geometry.Offset(x,0f),androidx.compose.ui.geometry.Size(w.coerceAtLeast(1f),size.height));x+=w};if(c?.subject==null)overlap.firstNotNullOfOrNull{studySubject(it.title,grid.subjects)}?.let{drawRect(color(it.color).copy(alpha=.30f))};drawContent()}.semantics {contentDescription="${hour}시 ${minute*5}분 ${subject?.name?:"미기록"}"} .then(if(overlap.isEmpty())Modifier.clickable{vm.paint(day.toString(),slot,selected)} else Modifier.combinedClickable(onClick={detail=overlap},onLongClick={vm.paint(day.toString(),slot,selected)})))
         }
        }
       }
@@ -153,7 +154,7 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
      Glass{MenuRow("계정",""){settingsPage="계정"};HorizontalDivider();MenuRow("연동 서비스","Spotify · Calendar"){settingsPage="연동 서비스"}}
      Glass{MenuRow("데이터 관리","JSON 백업 · 복원"){settingsPage="데이터 관리"}}
      if(settingsPage=="데이터 관리")StudioSheet("데이터 관리",{settingsPage=""}){BackupMenu(vm)}
-     Text("StudyGrid   2.3",style=MaterialTheme.typography.bodySmall,color=muted)
+     Text("StudyGrid   2.4",style=MaterialTheme.typography.bodySmall,color=muted)
      if(settingsPage=="연동 서비스")StudioSheet("연동 서비스",{settingsPage=""}){LinksMenu(activity,music,cal,connect,vm)}
      if(settingsPage=="과목 관리")SubjectManager(vm){settingsPage=""}
      if(settingsPage=="Ambient Mode")StudioSheet("Ambient Mode",{settingsPage=""}){Button(onClick={settingsPage="";ambient=true}){Text("Ambient 열기")};AmbientPreferences(vm)}

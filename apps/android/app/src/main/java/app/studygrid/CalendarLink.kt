@@ -57,7 +57,7 @@ internal class CalendarLink(activity: Activity, owner: String) {
         if (pendingConsent >= 0 && !interactive) return
         val key = ++generation
         automatic = !interactive
-        val scopes = listOf("calendar.calendarlist.readonly", if(requestWrite)"calendar.events" else "calendar.events.readonly")
+        val scopes = listOf("calendar.calendarlist.readonly", "calendar.events.readonly")
             .map { Scope("https://www.googleapis.com/auth/$it") }
         client.authorize(AuthorizationRequest.builder().setRequestedScopes(scopes).build())
             .addOnSuccessListener { result ->
