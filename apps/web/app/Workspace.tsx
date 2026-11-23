@@ -7,6 +7,7 @@ const sections = [
  ['plan','계획','M4 6h16v15H4z M8 3v6m8-6v6M4 11h16'],
  ['grid','기록','M3 3h18v18H3z M3 9h18M9 3v18'],
  ['stats','분석','M4 20h17M6 16v-4m6 4V7m6 9V3'],
+ ['ambient','Ambient','M12 3a9 9 0 1 0 9 12A9 9 0 0 1 12 3z'],
  ['account','설정','M3 7h8m4 0h6M3 17h3m4 0h11 M11 4h4v6h-4z M6 14h4v6H6z']
 ];
 export function Sidebar({tab, choose}:{tab:string;choose:(id:string)=>void}) {

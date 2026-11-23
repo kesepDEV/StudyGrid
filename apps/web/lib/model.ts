@@ -1,4 +1,4 @@
-export type Subject = {id:string;name:string;color:string};
+export type Subject = {id:string;name:string;color:string;archived?:boolean};
 export type Cell = {day:string;slot:number;subject:string|null;updatedAt:number;portions?:Record<string,number>};
 export type Store = {subjects:Subject[];sessions?:import("../../../shared/backup").Session[];cells:Record<string,Cell>};
 export type Running = {start:number;subject:string;planId?:string};

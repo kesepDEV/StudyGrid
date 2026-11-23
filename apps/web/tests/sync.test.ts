@@ -20,3 +20,12 @@ test("overlapping confirmed sessions count each millisecond once",()=>{
  const total=Object.values(project(store).cells).reduce((n,c)=>n+Object.values(c.portions||{}).reduce((a,b)=>a+b,0),0);
  assert.equal(total,1500);
 });
+test("archived subject wins against an independently seeded active copy",()=>{
+ const data=snapshot(emptyStore(),{plans:[],goals:{}},ambientDefaults).data;
+ const seed=collect(data,{},()=>crypto.randomUUID());
+ const replica=reconcile(data,seed.pending!);
+ replica.data.subjects=replica.data.subjects.map(s=>({...s,archived:true}));
+ const archived=collect(replica.data,replica.journal,()=>crypto.randomUUID());
+ const stale=collect(data,{},()=>crypto.randomUUID());
+ assert(reconcile(data,[...seed.pending!,...archived.pending!,...stale.pending!]).data.subjects.every(s=>s.archived));
+});

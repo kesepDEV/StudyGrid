@@ -15,3 +15,15 @@ html,body{background:var(--bg);color:var(--ink);color-scheme:dark}
 .workspace .stats .trend:empty{display:none}.workspace[data-tab=account]>.account{order:0}.workspace[data-tab=account]>.plan-panel{order:1}.workspace[data-tab=account]>.account~section,.workspace[data-tab=account]>.page-footer{order:2}.workspace[data-tab=account]{display:grid;gap:16px}.workspace[data-tab=account]>.intro{margin-bottom:0}
 .workspace input[type=range]{appearance:none;height:6px;min-height:6px;width:min(220px,100%);border-radius:4px;background:var(--raised);cursor:pointer}.workspace input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:18px;background:var(--accent);border:2px solid var(--surface);border-radius:50%}.workspace input[type=range]::-moz-range-thumb{width:16px;height:16px;border:2px solid var(--surface);border-radius:50%;background:var(--accent)}.plan-panel:has(.ambient-row)>label:not(.ambient-row){display:flex;align-items:center;gap:12px;margin:16px 0}
 .corners{align-self:stretch;justify-self:stretch;display:grid;grid-template:1fr 1fr/minmax(0,1fr) minmax(0,1fr);gap:clamp(12px,5vw,70px);padding:clamp(6px,3vw,50px);text-align:left;overflow:auto}.corners[data-drift=true]{animation:drift 80s infinite alternate}.corner-clock{grid-area:1/1}.corner-clock time{font-size:clamp(38px,8vw,110px);line-height:1;font-weight:300}.corner-cal{grid-area:1/2;text-align:right}.corner-study{grid-area:2/2;align-self:end;text-align:right}.corner-study h2{font-variant-numeric:tabular-nums;font-size:clamp(24px,4vw,58px);margin:0}.corner-music{grid-area:2/1;align-self:end}.corners p{margin:.35em 0}.corners>*{overflow-wrap:anywhere}.cal-panel label,.account label:has(input[type=file]){display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0}.cal-panel article{padding:12px 0;border-top:1px solid var(--edge)}.cal-panel button{margin:2px}
+.quiet{padding:0;background:#000;font-family:Inter,Pretendard,-apple-system,sans-serif}
+.quiet .corners{padding:clamp(16px,4vw,56px);gap:clamp(20px,7vw,100px);align-items:start}
+.quiet .corner-clock time{font-size:clamp(34px,5vw,76px);font-variant-numeric:tabular-nums}
+.quiet .corner-study h2{font-size:clamp(19px,2.6vw,40px);font-weight:550}
+.quiet .spotify-panel{max-width:330px;margin:0;background:none;border:0;box-shadow:none}
+.quiet .spotify-track{display:grid;grid-template-columns:auto 1fr;align-items:end;gap:2px 10px;text-align:left}
+.quiet .spotify-track img{grid-row:span 2;width:clamp(36px,6vw,72px);height:auto;aspect-ratio:1;object-fit:cover}
+.quiet .spotify-track span{align-self:start}
+.quiet .spotify-panel progress{width:100%}
+.dock .tabs{grid-template-columns:repeat(6,minmax(0,1fr))}
+.page-footer{font-size:.75rem;color:#96959d}
+.workspace>.page-footer{display:block;grid-column:1/-1;padding-block:1rem}

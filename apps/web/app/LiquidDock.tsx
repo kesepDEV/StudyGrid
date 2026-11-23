@@ -2,7 +2,7 @@
 import {useLayoutEffect,useRef} from 'react';
 import {attachDock} from './dock-engine';
 import type {defaultOpt} from './DockSettings';
-const tabs=[['today','◉','오늘'],['plan','▤','계획'],['grid','▦','기록'],['stats','◷','분석'],['account','⚙','설정']];
+const tabs=[['today','◉','오늘'],['plan','▤','계획'],['grid','▦','기록'],['stats','◷','분석'],['ambient','☾','Ambient'],['account','⚙','설정']];
 export function LiquidDock({tab,choose,options}:{options:typeof defaultOpt;tab:string;choose:(key:string)=>void}){
  const nav=useRef<HTMLElement>(null),controller=useRef<ReturnType<typeof attachDock>|null>(null);
  const current=useRef({tab,choose});

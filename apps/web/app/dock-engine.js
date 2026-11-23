@@ -10,7 +10,7 @@ export function attachDock(dock,initial,onSelect){
  const S={x:0,vx:0,p:0,vp:0,tx:0,tp:0};
  function measure(){
   const area=tabsEl.getBoundingClientRect(),content=source.getBoundingClientRect();
-  G.tabW=area.width/5;G.innerH=area.height;G.first=G.tabW/2;G.last=G.tabW*4.5;G.scale=1;
+  G.tabW=area.width/tabs.length;G.innerH=area.height;G.first=G.tabW/2;G.last=G.tabW*(tabs.length-.5);G.scale=1;
   G.offX=area.left-content.left;G.offY=area.top-content.top;lensClone.style.width=content.width+'px';
  }
 const INACTIVE=[190,190,202], ACTIVE=[184,158,255];
@@ -105,8 +105,8 @@ function release(e, cancel){
   if(!down || e.pointerId !== down.id) return;
   const lx = localX(e);
   let idx;
-  if(dragging && down.moved) idx = clamp(Math.round((S.tx-G.first)/G.tabW), 0, 4);
-  else idx = clamp(Math.floor(lx/G.tabW), 0, 4);
+  if(dragging && down.moved) idx = clamp(Math.round((S.tx-G.first)/G.tabW), 0, tabs.length-1);
+  else idx = clamp(Math.floor(lx/G.tabW), 0, tabs.length-1);
   if(cancel) idx = cur;
   const wasDrag = dragging;
   down = null; dragging = false; S.tp = 0;
@@ -123,7 +123,7 @@ listen(tabsEl,'click', e => {        // 키보드(Enter/Space)·보조기기용
 });
 listen(tabsEl,'keydown', e => {
   const k = {ArrowRight:1, ArrowLeft:-1}[e.key];
-  if(k){ e.preventDefault(); select(clamp(cur+k,0,4), {focus:true}); }
+  if(k){ e.preventDefault(); select(clamp(cur+k,0,tabs.length-1), {focus:true}); }
   else if(e.key==='Home'){ e.preventDefault(); select(0,{focus:true}); }
   else if(e.key==='End'){ e.preventDefault(); select(4,{focus:true}); }
 });

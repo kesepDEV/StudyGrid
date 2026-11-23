@@ -91,9 +91,9 @@ internal class SpotifyLink(private val activity:Activity){
 }
 @Composable internal fun MusicRow(link:SpotifyLink,controls:Boolean,now:Long,ambient:Boolean=false){
  val state=link.player?:return;val track=state.track?:return
- Column(horizontalAlignment=if(ambient)androidx.compose.ui.Alignment.CenterHorizontally else androidx.compose.ui.Alignment.Start){if(ambient)link.cover?.let{Image(it.asImageBitmap(),"앨범 표지",Modifier.size(132.dp))}
- Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){if(!ambient)link.cover?.let{Image(it.asImageBitmap(),"앨범 표지",Modifier.size(42.dp))}
- Column{Text(track.name,style=MaterialTheme.typography.titleMedium);Text(track.artist+" · Spotify",style=MaterialTheme.typography.bodySmall)}}
+ Column(horizontalAlignment=if(ambient)androidx.compose.ui.Alignment.CenterHorizontally else androidx.compose.ui.Alignment.Start){
+ Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){link.cover?.let{Image(it.asImageBitmap(),"앨범 표지",Modifier.size(42.dp))}
+ Column{Text(track.name,style=MaterialTheme.typography.titleMedium);Text(track.artist+if(ambient){if(state.isPaused)" · 일시정지" else " · 재생 중"}else " · Spotify",style=MaterialTheme.typography.bodySmall)}}
  if(controls || ambient){
   val pos=remember(state,now){state.playbackPosition+if(state.isPaused)0L else ((SystemClock.elapsedRealtime()-link.observed).coerceAtLeast(0)).toLong()}
   LinearProgressIndicator(progress={if(track.duration>0)(pos.toFloat()/track.duration).coerceIn(0f,1f) else 0f},modifier=Modifier.fillMaxWidth())

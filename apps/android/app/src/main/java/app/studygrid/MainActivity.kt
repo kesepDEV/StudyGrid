@@ -61,6 +61,7 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
  val sync=remember(activity,vm){DeviceSync(activity,vm,google)}
  DisposableEffect(sync){onDispose{sync.close()}}
  LaunchedEffect(sync){sync.loop()}
+ LaunchedEffect(vm.grid.subjects){kotlinx.coroutines.delay(450);sync.retry()}
  val visible=foreground(activity)
  LaunchedEffect(visible){if(visible)while(true){now=System.currentTimeMillis();delay(1000)}}
  val permission=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()){vm.refreshNotification()}

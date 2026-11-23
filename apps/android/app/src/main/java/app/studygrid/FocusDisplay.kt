@@ -100,7 +100,7 @@ import java.time.format.DateTimeFormatter
  events.firstOrNull{it.start>now}?.let{fields["calendarNext"]=agendaTime(it)+" · "+it.title}
  var drift by remember { mutableStateOf(prefs.getBoolean("drift",true)) }
  val shift=if(drift) ((now/60000)%5).toInt() else 0
- Box(Modifier.fillMaxSize().background(Color.Black).clickable{controls=true;interaction++}.safeDrawingPadding().padding(24.dp)){
+ Box(Modifier.fillMaxSize().background(Color.Black).clickable{controls=true;interaction++}.safeDrawingPadding().padding(if(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp>=700)48.dp else 18.dp)){
   if(vm.visible["clock"]==true)Column(Modifier.align(Alignment.TopStart).fillMaxWidth(.47f).offset(shift.dp,shift.dp)){
    Text(fields.getValue("clock"),color=ink,fontSize=44.sp);Text(LocalDate.now().format(DateTimeFormatter.ofPattern("M월 d일 E",java.util.Locale.KOREAN)),color=ink);Text(java.time.ZoneId.systemDefault().id,color=ink,style=MaterialTheme.typography.bodySmall)
   }
@@ -108,7 +108,7 @@ import java.time.format.DateTimeFormatter
    Text("Calendar · "+calendarStatus,color=ink);events.filter{it.end>now && (if(it.start<=now)vm.visible["calendarNow"]==true else vm.visible["calendarNext"]==true)}.take(if(compact)1 else 3).forEach{Text((if(it.start<=now)"진행 중" else "${(it.start-now+59999)/60000}분 후")+" · "+it.title,maxLines=2,color=ink)}
   }
   Column(Modifier.align(Alignment.BottomEnd).fillMaxWidth(.47f).offset((-shift).dp,(-shift).dp),horizontalAlignment=Alignment.End){
-   Text("오늘 "+elapsedText(vm.display.millis(today).values.sum()),color=ink)
+   Text("오늘 "+elapsedText(vm.display.millis(today).values.sum()),color=ink,fontSize=24.sp)
    listOf("focus","goal","task").filter{vm.visible[it]==true&&(!compact||it!="task")}.forEach{Text(fields[it].orEmpty(),color=ink)}
   }
   if(vm.visible["spotify"]==true)Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(.48f).offset(shift.dp,(-shift).dp).alpha(shade)){if(hasTrack)CompositionLocalProvider(LocalContentColor provides Color.White){MusicRow(music,controls,now,ambient=true)} else Text("Spotify · "+music.label,color=Color.White)}

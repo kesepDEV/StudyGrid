@@ -26,13 +26,14 @@ function collect(data,journal,uuid){
  }
  return {...journal,base:local,pending};
 }
+function priority(e){return e.deleted?2:e.kind==="subject"&&e.payload?.archived?1:0}
 function reconcile(data,events){
  const superseded=new Set(events.flatMap(e=>e.parent_ids)),heads={},winners={};
  for(const e of events){
   if(superseded.has(e.change_id)||!groups[e.kind])continue;
   const k=JSON.stringify([e.kind,e.entity_id]),prev=winners[k];
   (heads[k]??=[]).push(e.change_id);
-  if(!prev||Number(e.deleted)>Number(prev.deleted)||e.deleted===prev.deleted&&(Date.parse(e.modified_at)>Date.parse(prev.modified_at)||Date.parse(e.modified_at)===Date.parse(prev.modified_at)&&e.change_id>prev.change_id))winners[k]=e;
+  if(!prev||priority(e)>priority(prev)||priority(e)===priority(prev)&&(Date.parse(e.modified_at)>Date.parse(prev.modified_at)||Date.parse(e.modified_at)===Date.parse(prev.modified_at)&&e.change_id>prev.change_id))winners[k]=e;
  }
  const result={...data,subjects:[],manualRecords:[],sessions:[],plans:[],goals:{},settings:{}};
  for(const e of Object.values(winners))if(!e.deleted){
