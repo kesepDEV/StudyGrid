@@ -18,7 +18,7 @@ import java.time.LocalDate
 /** Renders the main screens to PNGs for design review. Runs only with -PuiShots=true. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk=[34],qualifiers="w411dp-h891dp-xxhdpi")
+@Config(sdk=[32],qualifiers="w411dp-h891dp-xxhdpi")
 class UiShotTest{
  @get:Rule val rule=createAndroidComposeRule<MainActivity>()
  @Before fun only(){assumeTrue(System.getProperty("uiShots")=="true")}
