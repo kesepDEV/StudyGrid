@@ -123,3 +123,19 @@ internal fun Plans(vm: GridViewModel, day: LocalDate, today: Boolean, onFocus: (
   }
  }
 }
+
+@Composable internal fun AmbientPreferences(vm: GridViewModel) {
+ Glass {
+  Text("Ambient Mode 설정", style = MaterialTheme.typography.titleMedium)
+  Text("연결된 음악과 일정만 표시해요.")
+  Text("텍스트 밝기 ${vm.brightness}%")
+  var slider by remember(vm.brightness) { mutableFloatStateOf(vm.brightness.toFloat()) }
+  Slider(value = slider, onValueChange = { slider = it }, onValueChangeFinished = { vm.ambientBrightness(slider.toInt()) }, valueRange = 5f..100f, steps = 94)
+  ambientItems.forEach { (id, label) ->
+   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+    Text(label)
+    Switch(checked = vm.visible[id] == true, onCheckedChange = { vm.ambientItem(id, it) })
+   }
+  }
+ }
+}
