@@ -1,17 +1,11 @@
 'use client';
 import {useMemo, useState} from 'react';
 import {duration, type Store} from '../lib/model';
+import {Icon, PlayGlyph} from './views';
 
-const sections = [
- ['today','오늘','M3 10l9-7 9 7v10h-6v-6H9v6H3z'],
- ['plan','계획','M4 6h16v15H4z M8 3v6m8-6v6M4 11h16'],
- ['grid','기록','M3 3h18v18H3z M3 9h18M9 3v18'],
- ['stats','분석','M4 20h17M6 16v-4m6 4V7m6 9V3'],
- ['ambient','Ambient','M12 3a9 9 0 1 0 9 12A9 9 0 0 1 12 3z'],
- ['account','설정','M3 7h8m4 0h6M3 17h3m4 0h11 M11 4h4v6h-4z M6 14h4v6H6z']
-];
-export function Sidebar({tab, choose}:{tab:string;choose:(id:string)=>void}) {
- return <aside className="rail"><div className="rail-brand"><span className="brandmark" aria-hidden="true"><i/><i/><i/><i/></span>StudyGrid</div><nav aria-label="주 메뉴">{sections.map(([id,label,path])=><button key={id} aria-current={tab===id?'page':undefined} onClick={()=>choose(id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d={path}/></svg>{label}</button>)}</nav></aside>;
+const sections = [['today','오늘'],['plan','계획'],['grid','기록'],['stats','분석'],['ambient','Ambient'],['account','설정']];
+export function Sidebar({tab, choose, focus, running}:{tab:string;choose:(id:string)=>void;focus:()=>void;running:boolean}) {
+ return <aside className="rail"><div className="rail-brand"><span className="brandmark" aria-hidden="true"><i/><i/><i/><i/></span>StudyGrid</div><nav aria-label="주 메뉴">{sections.map(([id,label])=><button key={id} aria-current={tab===id?'page':undefined} onClick={()=>choose(id)}><Icon name={id}/>{label}</button>)}</nav><button className="tinted rail-focus" onClick={focus}><PlayGlyph size={16}/>{running?'집중 중':'집중 시작'}</button></aside>;
 }
 export function DayActivity({store,day}:{store:Store;day:string}) {
  const hours=useMemo(()=>{const values=Array<number>(24).fill(0);for(const cell of Object.values(store.cells))if(cell.day===day&&cell.subject)values[Math.floor(cell.slot/12)]+=cell.portions?Object.values(cell.portions).reduce((a,b)=>a+b,0)/60000:5;return values},[day,store]);
