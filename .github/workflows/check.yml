@@ -40,6 +40,11 @@ jobs:
       if [ -n "$LOCAL_PROPERTIES" ]; then printf '%s\n' "$LOCAL_PROPERTIES" | tr -d '\r' > local.properties; echo "local.properties restored"; fi
    - run: chmod +x gradlew
    - run: ./gradlew testDebugUnitTest assembleDebug
+   - name: Show APK signer and version
+     run: |
+      tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+      "$tools/apksigner" verify --verbose --print-certs app/build/outputs/apk/debug/*.apk | grep -E "Verified using|SHA-1|Number of signers"
+      "$tools/aapt2" dump badging app/build/outputs/apk/debug/*.apk | head -1
    - uses: actions/upload-artifact@v4
      with:
       name: studygrid-android-debug
