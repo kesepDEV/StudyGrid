@@ -1,6 +1,7 @@
 package app.studygrid
 
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -38,12 +39,12 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 
 class MainActivity:ComponentActivity(){
- override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent {MaterialTheme(typography=premiumTypography(),colorScheme=darkColorScheme(primary=Color(0xFFB8A5FF),onPrimary=Color(0xFF24113C),background=Color(0xFF09090D),onBackground=Color(0xFFF5F5F7),onSurface=Color(0xFFF5F4F8),onSurfaceVariant=Color(0xFFA1A1AA),surface=Color(0xFF17171F),secondaryContainer=Color(0xFF392851),onSecondaryContainer=Color(0xFFF3E7FF))){StudyGrid((application as StudyApp).model)}}}
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent {MaterialTheme(typography=premiumTypography(),colorScheme=darkColorScheme(primary=Color(0xFFA78BFA),onPrimary=Color.White,background=Color.Black,onBackground=Color(0xFFF5F5F7),onSurface=Color(0xFFF5F5F7),onSurfaceVariant=Color(0xFFA1A1AA),surface=Color(0xFF151519),surfaceContainerHigh=Color(0xFF1C1C22),secondaryContainer=Color(0x47A78BFA),onSecondaryContainer=Color.White,outline=Color(0x33FFFFFF),outlineVariant=Color(0x1FFFFFFF))){StudyGrid((application as StudyApp).model)}}}
 }
 internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseColor(hex))}.getOrDefault(Color.Gray)
 
 @Composable internal fun Glass(content:@Composable ColumnScope.()->Unit){
- Column(Modifier.fillMaxWidth().glassSkin(Finish.Regular).padding(16.dp),verticalArrangement=Arrangement.spacedBy(7.dp),content=content)
+ Column(Modifier.fillMaxWidth().glassSkin(Finish.Regular).padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp),content=content)
 }
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable fun StudyGrid(vm:GridViewModel) {
@@ -76,6 +77,8 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
  LaunchedEffect(courses){if(selected!=null && courses.none{it.id==selected})selected=courses.firstOrNull()?.id}
  val daily=grid.millis(day.toString())
  var ambient by remember { mutableStateOf(false) }
+ var focusOpen by remember { mutableStateOf(false) }
+ val haze=remember{dev.chrisbanes.haze.HazeState()}
  val music=remember(activity){SpotifyLink(activity)}
  DisposableEffect(music){onDispose{music.dispose()}}
  LaunchedEffect(music,visible){music.visibility(visible)}
@@ -90,28 +93,33 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
  if(detail.isNotEmpty())AgendaDetail(detail){detail=emptyList()}
  if(vm.failure.isNotBlank())AlertDialog(onDismissRequest={},title={Text("저장 확인")},text={Text(vm.failure)},confirmButton={TextButton(onClick=vm::retry){Text("재시도")}})
  if(ambient){AmbientDisplay(vm,now,music,(events+tomorrow).distinct(),cal.label){ambient=false};return}
+ if(focusOpen){FocusScreen(vm,now,selected,{selected=it},music,{focusOpen=false},{ambient=true});return}
  val scene=rememberGraphicsLayer()
  var origin by remember {mutableStateOf(Offset.Zero)}
  Scaffold(
   contentColor=Color(0xFFF5F4F8),
-  containerColor=Color(0xFF09090D),
+  containerColor=Color.Black,
   modifier=Modifier.imePadding(),
   bottomBar={
-   LiquidNavigation(tab,scene,origin){ index -> if(index==0)day=LocalDate.now();tab=index }
+   Row(verticalAlignment=Alignment.Bottom){
+    Box(Modifier.weight(1f)){LiquidNavigation(tab,scene,origin){ index -> if(index==0)day=LocalDate.now();tab=index }}
+    Box(Modifier.navigationBarsPadding().padding(end=16.dp,bottom=10.dp)){FocusOrb(vm.running!=null,vm.running?.let{vm.elapsed(it)/60000+0*now}?:0L){focusOpen=true}}
+   }
   }
  ){insets->
-  Column(Modifier.fillMaxSize().onGloballyPositioned{origin=it.positionInRoot()}.drawWithContent{scene.record{this@drawWithContent.drawContent()};drawLayer(scene)}.background(Color(0xFF09090D)).padding(top=insets.calculateTopPadding()).verticalScroll(key(tab){ rememberScrollState() }).padding(bottom=insets.calculateBottomPadding()).padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-   TopBar("기기에 저장"){tab=4;settingsPage="계정"}
+  CompositionLocalProvider(LocalHaze provides haze){Box(Modifier.fillMaxSize().onGloballyPositioned{origin=it.positionInRoot()}.drawWithContent{scene.record{this@drawWithContent.drawContent()};drawLayer(scene)}){
+  LightField(Modifier.matchParentSize().hazeSource(haze))
+  Column(Modifier.fillMaxSize().padding(top=insets.calculateTopPadding()).verticalScroll(key(tab){ rememberScrollState() }).padding(bottom=insets.calculateBottomPadding()).padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
+   ScreenHeader(if(tab==0)todayCaption() else null,if(tab==0)greeting(vm) else listOf("오늘","계획","기록","분석","설정")[tab],if(vm.user==null)"기기에 저장" else sync.status,{tab=4;settingsPage="계정"}){if(tab==0)GlassCircle("Ambient Mode",onClick={ambient=true}){LineGlyph("moon")}}
    if(vm.serviceIssue.isNotEmpty())TextButton(onClick=vm::refreshNotification){Text(vm.serviceIssue)}
    if(vm.phase==FocusPhase.RecoveryRequired && vm.failure.isEmpty())Text("집중 세션을 일시정지 상태로 복구했어요. 기록에서 시간을 확인한 뒤 재개하거나 종료해 주세요.")
-   if(tab!=0) Text(listOf("오늘","계획","시간 기록","학습 분석","설정")[tab],style=MaterialTheme.typography.headlineSmall)
    if(tab==4 || vm.busy) Text(vm.message,fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
    if(tab in 1..3)CalendarChoice(day,grid){day=it}
    when(tab){
     0,1->{
-     if(tab==0){TodayFocus(vm,now){tab=2}}
+     if(tab==0){TodayFocus(vm,now){focusOpen=true}}
      if(tab==0 && music.player?.isPaused==false)MusicRow(music,false,now)
-     Plans(vm, if(tab==0)LocalDate.now() else day, tab==0){plan->selected=plan.subject;vm.startPlan(plan);tab=2}
+     Plans(vm, if(tab==0)LocalDate.now() else day, tab==0){plan->selected=plan.subject;vm.startPlan(plan);focusOpen=true}
      if(tab==0 && events.any{studySubject(it.title,grid.subjects)!=null})Glass{SectionTitle("캘린더 공부 계획");events.filter{studySubject(it.title,grid.subjects)!=null}.forEach{Text(agendaTime(it)+" · "+it.title.drop(3))}}
      if(tab==1)CalendarPlanner(vm,cal,day,connect)
      if(tab==0 && cal.enabled)Glass{SectionTitle("오늘의 일정");Text(cal.label,color=muted);events.filter{it.end>now}.take(3).forEach{Text(agendaTime(it)+" · "+it.title)}}
@@ -119,17 +127,7 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
      if(tab==0){val recent=grid.cells.values.filter{it.subject!=null && it.day<=LocalDate.now().toString()}.maxWithOrNull(compareBy<Cell>{it.day}.thenBy{it.slot});if(recent!=null){SectionTitle("최근 학습");Text("${recent.day}   %02d:%02d".format(recent.slot/12,recent.slot%12*5)+"   "+grid.subjects.find{it.id==recent.subject}?.name.orEmpty(),color=muted)}}
     }
     2->{
-     Glass {
-      Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-       Column{val course=grid.subjects.find{it.id==(vm.running?.subject?:selected)};Text((course?.name?.plus(" · ")?:"")+(if(vm.running?.paused==true)"일시정지" else if(vm.running!=null)"집중 중" else "집중 타이머"),color=course?.let{androidx.compose.ui.graphics.lerp(color(it.color),Color.White,.42f)}?:muted)
-        val sec=vm.running?.let{vm.elapsed(it)/1000+0*now}?:0
-        Text("%02d:%02d:%02d".format(sec/3600,sec/60%60,sec%60),style=MaterialTheme.typography.headlineSmall)}
-       if(vm.running!=null)TextButton(onClick=vm::pauseResume){Text(if(vm.running?.paused==true)"재개" else "일시정지")}
-       Button(onClick={vm.toggle(selected)}){Text(if(vm.running==null)"집중 시작" else "종료하고 기록")}
-      }
-     }
      SessionTimeline(vm,day)
-     MusicRow(music,true,now)
      Column {
       Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){courses.forEach {s->FilterChip(selected=selected==s.id,onClick={selected=s.id},label={Text(s.name)},leadingIcon={Box(Modifier.size(10.dp).background(color(s.color),RoundedCornerShape(5.dp)))})};FilterChip(selected=selected==null,onClick={selected=null},label={Text("지우개")})}
 
@@ -161,7 +159,7 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
      Glass{MenuRow("계정",""){settingsPage="계정"};HorizontalDivider();MenuRow("연동 서비스","Spotify · Calendar"){settingsPage="연동 서비스"}}
      Glass{MenuRow("데이터 관리","JSON 백업 · 복원"){settingsPage="데이터 관리"}}
      if(settingsPage=="데이터 관리")StudioSheet("데이터 관리",{settingsPage=""}){BackupMenu(vm)}
-     Text("StudyGrid   2.4",style=MaterialTheme.typography.bodySmall,color=muted)
+     Text("StudyGrid 3.0",style=MaterialTheme.typography.bodySmall,color=muted)
      if(settingsPage=="연동 서비스")StudioSheet("연동 서비스",{settingsPage=""}){LinksMenu(activity,music,cal,connect,vm)}
      if(settingsPage=="과목 관리")SubjectManager(vm){settingsPage=""}
      if(settingsPage=="Ambient Mode")StudioSheet("Ambient Mode",{settingsPage=""}){Button(onClick={settingsPage="";ambient=true}){Text("Ambient 열기")};AmbientPreferences(vm)}
@@ -174,5 +172,6 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
    }
 
   }
+  }}
  }
 }

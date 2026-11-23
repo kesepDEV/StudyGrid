@@ -31,36 +31,24 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun TodayFocus(vm:GridViewModel, now:Long, open:()->Unit){
  val today=LocalDate.now()
- val ms=vm.display.millis(today.toString()).values.sum();val minutes=ms/60000
+ val totals=vm.display.millis(today.toString())
+ val ms=totals.values.sum();val minutes=ms/60000
  val goal=vm.dailyTarget
  val next=vm.plans.firstOrNull { it.day==today && !it.done }
  val active=vm.plans.firstOrNull { it.id==vm.running?.planId }
  val plans=vm.plans.filter {it.day==today}
- val hour=LocalTime.now().hour
- val greeting=when {
-  vm.running!=null -> "집중하고 있어요"
-  goal>0 && minutes>=goal -> "오늘 목표를 달성했어요"
-  plans.isNotEmpty() && next==null -> "계획을 모두 마쳤어요"
-  ms>0 -> "잠시 숨을 고를 시간이에요"
-  hour<5 || hour>=23 -> "늦은 밤이에요"
-  hour<12 -> "좋은 아침이에요"
-  hour<18 -> "좋은 오후예요"
-  else -> "좋은 저녁이에요"
- }
- Column {
-  Text(greeting,style=MaterialTheme.typography.headlineMedium)
-  Text(today.format(DateTimeFormatter.ofPattern("M월 d일 EEEE",java.util.Locale.KOREAN)),style=MaterialTheme.typography.bodySmall)
- }
- Glass {
-  Text("오늘 공부한 시간",style=MaterialTheme.typography.bodySmall)
-  Text(elapsedText(ms),style=MaterialTheme.typography.headlineLarge)
-  Row(Modifier.fillMaxWidth().padding(vertical=6.dp),horizontalArrangement=Arrangement.SpaceBetween){Text("완료한 계획",color=muted);Text("${plans.count{it.done}} / ${plans.size}",color=accent)}
-  if(goal>0) LinearProgressIndicator(progress={ (ms.toFloat()/(goal*60000f)).coerceIn(0f,1f) },modifier=Modifier.fillMaxWidth())
-  if(goal>0)Text("오늘 목표 ${goal}분 · ${ms/600/goal}%")
-  (active?.let{"현재 과제 · ${it.title}"}?:next?.let{"다음 계획 · ${it.title}"})?.let{Text(it,color=muted)}
-  Button(onClick={if(vm.running==null){if(next!=null)vm.startPlan(next) else vm.toggle(vm.grid.subjects.firstOrNull{!it.archived}?.id)};open()}){Text(if(vm.running==null)"집중 시작" else "타이머 열기")}
+ val courses=vm.grid.subjects.filter{(totals[it.id]?:0L)>=60000L}
+ Column(Modifier.fillMaxWidth().padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)){
+  TodayRing(courses.map{color(it.color) to (totals[it.id]?:0L)/60000L},goal.toLong(),if(minutes>=60)"%d:%02d".format(minutes/60,minutes%60) else "${minutes}분",if(goal>0)"목표 ${hm(goal.toLong())} · ${ms/600/goal}%" else "목표 미설정")
+  FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),verticalArrangement=Arrangement.spacedBy(8.dp)){
+   courses.forEach{SubjectChip(it.name+" "+hm((totals[it.id]?:0L)/60000L),color(it.color))}
+   if(courses.isEmpty())Text("아직 오늘 기록이 없어요",color=muted)
+  }
+  Text(when{active!=null->"집중 중 · "+active.title;next!=null->"다음 계획 · "+next.title;plans.isNotEmpty()->"오늘 계획을 모두 마쳤어요";else->"오늘 계획을 추가해 보세요"},fontSize=17.sp,color=ink2)
+  GlassButton(if(vm.running!=null)"집중 화면 열기" else if(next!=null)"다음 계획 시작" else "집중 시작",tinted=true,big=true,leading={PlayGlyph()}){if(vm.running==null&&next!=null)vm.startPlan(next);open()}
  }
 }
 

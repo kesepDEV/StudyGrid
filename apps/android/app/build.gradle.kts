@@ -13,7 +13,7 @@ android {
    buildConfigField("String",name,"\"$value\"")
   }
   testInstrumentationRunner="app.studygrid.ReliabilityProbe"
-  applicationId="app.studygrid";minSdk=26;targetSdk=35;versionCode=14;versionName="2.7"
+  applicationId="app.studygrid";minSdk=26;targetSdk=35;versionCode=15;versionName="3.0"
   buildConfigField("String","SPOTIFY_CLIENT_ID","\"${local.getProperty("spotify.clientId","").ifBlank { "a0692352b3fa41a9beca1814d42f6aee" }}\"")
   buildConfigField("String","SUPABASE_URL","\"${local.getProperty("supabase.url","")}\"")
   buildConfigField("String","SUPABASE_KEY","\"${local.getProperty("supabase.key","")}\"")
@@ -36,5 +36,6 @@ dependencies {
  implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0")
  implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.0")
  implementation("com.squareup.okhttp3:okhttp:4.12.0")
+ implementation("dev.chrisbanes.haze:haze:1.6.4")
  testImplementation("junit:junit:4.13.2")
 }
