@@ -79,7 +79,8 @@ internal class SpotifyLink(private val activity:Activity){
   if(art!=artwork){artwork=art;cover=null;if(art.startsWith("https://"))cover=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){http.newCall(okhttp3.Request.Builder().url(art).build()).execute().use{android.graphics.BitmapFactory.decodeStream(it.body?.byteStream())}}}
  }
  fun visibility(visible:Boolean){polling?.cancel();if(!visible||(!enabled&&!prefs.contains("code")))return
-  polling=scope.launch{while(isActive){try{poll()}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){label=e.message?:"다시 연결하세요";player=null;break};kotlinx.coroutines.delay(6000)}}
+  // Keep polling after errors (network, no active device, rate limit) instead of stopping until the next resume.
+  polling=scope.launch{var wait=6000L;while(isActive){try{poll();wait=6000L}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){label=e.message?:"다시 연결하세요";player=null;if(e.message?.contains("401")==true)prefs.edit().putLong("expiry",0).apply();wait=minOf(wait*2,60000L)};kotlinx.coroutines.delay(wait)}}
  }
  fun dispose(){scope.cancel()}
  fun stop(){polling?.cancel()}

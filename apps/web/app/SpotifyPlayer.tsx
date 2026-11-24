@@ -10,9 +10,11 @@ export function SpotifyPlayer({ambient=false,controls=true}:{ambient?:boolean;co
   if(!linked)return;
   let live=true,timer:ReturnType<typeof setTimeout>|undefined;const abort=new AbortController();
   async function poll(){
+   let wait=12000;
    try{const value=await currentTrack(abort.signal);if(live){setTrack(value);setMessage(value?'':'현재 재생 중인 곡이 없어요.')}}
-   catch(e){if(live){setTrack(null);setMessage((e as Error).message);return}}
-   if(live)timer=setTimeout(poll,12000);
+   catch(e){if(!live)return;if(!spotifyConnected()){setLinked(false);return}setTrack(null);setMessage((e as Error).message);wait=30000}
+   // Keep checking after errors (no active device, network, rate limit) so the player recovers by itself.
+   if(live)timer=setTimeout(poll,wait);
   }
   void poll();return()=>{live=false;abort.abort();clearTimeout(timer)};
  },[linked,revision]);
