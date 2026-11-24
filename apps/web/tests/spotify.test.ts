@@ -7,6 +7,8 @@ test('Spotify PKCE binds the redirect to the requesting tab and refreshes before
  let url=new URL('https://example.test');
  const storage={getItem:(key:string)=>values.get(key)??null,setItem:(k:string,v:string)=>values.set(k,v),removeItem:(k:string)=>values.delete(k)};
  Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:storage});
+ const kept=new Map<string,string>();
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:(key:string)=>kept.get(key)??null,setItem:(k:string,v:string)=>kept.set(k,v),removeItem:(k:string)=>kept.delete(k)}});
  Object.defineProperty(globalThis,'location',{configurable:true,value:{origin:url.origin,assign:(s:string)=>{url=new URL(s)}}});
  const original=globalThis.fetch;
  try{
@@ -37,6 +39,7 @@ test('Spotify PKCE binds the redirect to the requesting tab and refreshes before
   assert.equal(spotifyConnected(),true);
   assert.equal(await currentTrack(new AbortController().signal),null);
   assert.equal(requests,3);
+  values.clear();assert.equal(spotifyConnected(),true,'the connection survives a new browser session');
   disconnectSpotify();assert.equal(spotifyConnected(),false);
  }finally{globalThis.fetch=original;Reflect.deleteProperty(globalThis,'sessionStorage');Reflect.deleteProperty(globalThis,'location')}
 });

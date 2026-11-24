@@ -5,11 +5,15 @@ const callback = () => location.origin + '/spotify';
 type Tokens = {access_token:string;refresh_token:string;expires_in:number};
 type Session = {id:string;access:string;refresh:string;expires:number};
 function read():Session|null {
- const raw=sessionStorage.getItem(sessionKey);
+ // Kept in localStorage so the connection survives closing the browser or the installed PWA.
+ // Sessions saved by earlier versions in sessionStorage are moved over once.
+ const old=sessionStorage.getItem(sessionKey);
+ if(old){localStorage.setItem(sessionKey,old);sessionStorage.removeItem(sessionKey)}
+ const raw=localStorage.getItem(sessionKey);
  return raw ? JSON.parse(raw) : null;
 }
 export function spotifyConnected(){return !!read()}
-export function disconnectSpotify(){sessionStorage.removeItem(sessionKey);sessionStorage.removeItem(pendingKey)}
+export function disconnectSpotify(){localStorage.removeItem(sessionKey);sessionStorage.removeItem(sessionKey);sessionStorage.removeItem(pendingKey)}
 function base64url(bytes:Uint8Array){return btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')}
 export async function authorizeSpotify(id:string){
  if(!/^[a-f\d]{32}$/i.test(id))throw new Error('Spotify 공개 Client ID를 확인하세요.');
@@ -26,7 +30,7 @@ async function exchange(form:Record<string,string>):Promise<Tokens>{
 }
 function save(id:string,t:Tokens,refresh:string){
  const session={id,access:t.access_token,expires:Date.now()+t.expires_in*1000,refresh:t.refresh_token||refresh};
- sessionStorage.setItem(sessionKey,JSON.stringify(session));return session;
+ localStorage.setItem(sessionKey,JSON.stringify(session));return session;
 }
 export async function finishSpotify(query:URLSearchParams){
  const raw=sessionStorage.getItem(pendingKey);sessionStorage.removeItem(pendingKey);
@@ -42,8 +46,14 @@ async function session(){
  const saved=read();if(!saved)throw new Error('Spotify 미연결');
  if(saved.expires>Date.now()+30000)return saved;
  if(!renewal)renewal=exchange({client_id:saved.id,grant_type:'refresh_token',refresh_token:saved.refresh}).then(t=>{
-  if(read()?.refresh!==saved.refresh)throw new Error('연결이 변경됐어요.');
+  const current=read();
+  if(current&&current.refresh!==saved.refresh)return current;
   return save(saved.id,t,saved.refresh);
+ },e=>{
+  // Another tab may have renewed (and rotated) the refresh token first.
+  const current=read();
+  if(current&&current.refresh!==saved.refresh&&current.expires>Date.now()+30000)return current;
+  throw e;
  }).finally(()=>{renewal=undefined});
  return renewal;
 }
