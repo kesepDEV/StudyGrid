@@ -57,8 +57,14 @@ export function FocusView({running,elapsed,subjects,selected,choose,toggle,plan,
  const r=132,c=2*Math.PI*r;
  const leave=useRef(close);leave.current=close;
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='Escape')leave.current()};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[]);
- return <section className="focus" aria-label="집중 세션" style={{['--tint' as string]:tint}}>
+ // Drag the handle or header down to collapse the sheet into the mini bar.
+ const drag=useRef<number|null>(null),sheet=useRef<HTMLElement>(null);
+ const down=(e:React.PointerEvent)=>{drag.current=e.clientY;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)};
+ const move=(e:React.PointerEvent)=>{if(drag.current===null||!sheet.current)return;const dy=Math.max(0,e.clientY-drag.current);sheet.current.style.transform=dy?`translateY(${dy}px)`:''};
+ const up=(e:React.PointerEvent)=>{if(drag.current===null)return;const dy=e.clientY-drag.current;drag.current=null;if(sheet.current)sheet.current.style.transform='';if(dy>90)close()};
+ return <><div className="focus-scrim" aria-hidden="true" onClick={close}/><section ref={sheet} className="focus" role="dialog" aria-modal="true" aria-label="집중" style={{['--tint' as string]:tint}}>
   <div className="focus-light" aria-hidden="true"/>
+  <div className="focus-grab" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}><span aria-hidden="true"/></div>
   <header className="focus-top">
    <button className="glass-button round" aria-label="닫기" onClick={close}><Icon name="down"/></button>
    <button className="glass-button" onClick={ambient}><Icon name="ambient" size={18}/>Ambient</button>
@@ -66,6 +72,7 @@ export function FocusView({running,elapsed,subjects,selected,choose,toggle,plan,
   <div className="focus-head">
    <span className="chip"><i style={{background:tint}}/>{subject?subject.name:'과목 선택'} · {running?'집중 중':'준비'}</span>
    <p>{plan?.title||(running?'자유 집중':'무엇을 공부할까요?')}</p>
+   {!running&&<small className="focus-hint">고르는 순간 시작돼요</small>}
   </div>
   <div className="focus-dial">
    <svg viewBox="0 0 290 290" aria-hidden="true"><circle cx="145" cy="145" r={r} className="dial-track"/><circle cx="145" cy="145" r={r} className="dial-fill" data-empty={progress<=0||undefined} strokeDasharray={`${progress*c} ${c}`}/></svg>
@@ -76,9 +83,9 @@ export function FocusView({running,elapsed,subjects,selected,choose,toggle,plan,
   <div className="focus-actions">
    {running
     ? <button className="glass-button big danger" onClick={toggle}><StopGlyph/>종료하고 기록</button>
-    : <><button className="tinted big" disabled={!selected} onClick={toggle}><PlayGlyph/>집중 시작</button>{next&&<button className="glass-button big" onClick={startNext}>다음 계획 · {next.title}</button>}</>}
+    : next&&<button className="tinted big" onClick={startNext}><PlayGlyph/>다음 계획 · {next.title}</button>}
   </div>
   <p className="focus-note">{running?'다른 과목을 누르면 지금 기록을 마치고 바로 전환돼요 · ':''}오늘 총 {today}</p>
   <div className="focus-music"><SpotifyPlayer ambient controls/></div>
- </section>;
+ </section></>;
 }
