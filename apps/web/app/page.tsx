@@ -13,7 +13,7 @@ import {JumpToHour} from './controls';
 import {Ambient,stopwatch} from './ambient';
 import {FocusView,Icon,PlayGlyph,TodayRing,hm} from './views';
 import {announce,decide,deviceId,latest,type Presence} from '../lib/presence';
-import {MiniFocus,TodayTimeline} from './dashboard';
+import {DashGoals,DashHours,MiniFocus,TodayTimeline} from './dashboard';
 import {googleAuth} from '../lib/google-auth';
 import {exchangeChanges} from '../lib/sync';
 import {GoogleAccount} from './GoogleAccount';
@@ -143,7 +143,7 @@ export default function Home(){
  {!running&&<button className='focus-orb tinted' aria-label={running?'집중 화면 열기':'집중 시작'} onClick={openFocus}>{running?<span className="orb-time">{String(Math.floor(elapsed/60)).padStart(2,'0')}</span>:<PlayGlyph size={22}/>}</button>}
  <section className="workspace" data-tab={tab}>
  <header className="mast">
-  <div className="title">{tab==='today'?<><p className="caption">{ready?new Date(now).toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'}):' '}</p><h1>{ready?greeting:'오늘'}</h1></>:<h1>{titles[tab]}</h1>}</div>
+  <div className="title">{tab==='today'?<><p className="caption">{ready?new Date(now).toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'}):' '}</p><h1>{!ready?'오늘':!running&&goal>0&&studied<goal?`목표까지 ${hm(goal-studied)}`:greeting}</h1></>:<h1>{titles[tab]}</h1>}</div>
   <div className="mast-actions">{tab==='today'&&remote&&!running&&<p className="remote-chip chip"><i aria-hidden="true"/>다른 기기에서 {store.subjects.find(s=>s.id===remote.subject)?.name||'공부'} 집중 중 · {new Date(remote.start||remote.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false})}부터</p>}<button className="status glass-button" onClick={()=>setTab('account')}><i data-state={/오류|오프라인/.test(syncing)?'warn':user?'ok':'local'}/>{syncing}</button>{tab==='today'&&<button className="glass-button round ambient-entry" aria-label="Ambient Mode" onClick={openAmbient}><Icon name="ambient"/></button>}</div>
  </header>
  {notice&&<div role="status" className="notice">{notice}<button className="text" aria-label="알림 닫기" onClick={()=>setNotice('')}>확인</button></div>}
@@ -166,8 +166,8 @@ export default function Home(){
   <div className="today-grid dash-grid">
    <TodayTimeline planner={planner} rows={cal.rows} now={now} today={dayKey()} subjects={store.subjects} next={next} activePlan={running?.planId} start={startPlan} toggle={p=>savePlan({...planner,plans:planner.plans.map(x=>x.id===p.id?{...x,done:!x.done}:x)})} add={()=>setTab('plan')} calendarStatus={cal.status}/>
    <div className="stack">
-    <section className="glass dash-card"><div className="dash-head"><h2>과목별 목표</h2><button className="text" onClick={()=>setTab('plan')}>목표 설정</button></div>{!goal&&<p className="muted">과목별 시간을 정하면 진행률이 표시돼요.</p>}<GoalSummary data={planner} store={store} day={dayKey()}/></section>
-    <div className="glass dash-card dash-activity"><DayActivity store={store} day={today}/></div>
+    <DashGoals subjects={courses} goals={planner.goals} minutes={todayMinutes} edit={()=>setTab('plan')}/>
+    <DashHours cells={store.cells} day={today} subjects={store.subjects} now={now}/>
    </div>
   </div>
  </>}

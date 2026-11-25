@@ -42,16 +42,27 @@ import java.time.format.DateTimeFormatter
  val active=vm.plans.firstOrNull { it.id==vm.running?.planId }
  val plans=vm.plans.filter {it.day==today}
  val courses=vm.grid.subjects.filter{(totals[it.id]?:0L)>=60000L}
- Column(Modifier.fillMaxWidth().padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)){
-  TodayRing(courses.map{color(it.color) to (totals[it.id]?:0L)/60000L},goal.toLong(),if(minutes>=60)"%d:%02d".format(minutes/60,minutes%60) else "${minutes}분",if(goal>0)"목표 ${hm(goal.toLong())} · ${ms/600/goal}%" else "목표 미설정")
-  FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),verticalArrangement=Arrangement.spacedBy(8.dp)){
-   courses.forEach{SubjectChip(it.name+" "+hm((totals[it.id]?:0L)/60000L),color(it.color))}
-   if(courses.isEmpty())Text("아직 오늘 기록이 없어요",color=muted)
+ val run=vm.running
+ val subject=vm.grid.subjects.find{it.id==(run?.subject?:next?.subject)}
+ // Same "now" card as the PWA: ring, what's next (or running), one start button and quick subjects.
+ Glass{
+  Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)){
+   TodayRing(vm.grid.subjects.filter{(totals[it.id]?:0L)>=60000L}.map{color(it.color) to (totals[it.id]?:0L)/60000L},goal.toLong(),if(minutes>=60)"%d:%02d".format(minutes/60,minutes%60) else "${minutes}분","",size=108.dp,width=9.dp)
+   Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){
+    Text(when{run!=null->"집중 중 · "+(subject?.name?:"");next!=null->"다음 계획"+(next.startTime?.let{" · $it"}?:"");plans.isNotEmpty()->"오늘 계획을 모두 마쳤어요";else->"자유 집중"},fontSize=12.sp,fontWeight=FontWeight.SemiBold,color=violetInk,letterSpacing=0.04.em)
+    Text(active?.title?:if(run!=null)"자유 집중" else next?.title?:"무엇을 공부할까요?",fontSize=18.sp,fontWeight=FontWeight.Bold,color=ink,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    Text(when{run!=null->stopwatchText(vm.elapsed(run)+0*now)+" 경과"+(active?.let{" · 계획 ${it.estimate}분"}?:"");next!=null->(subject?.name?:"")+" · 예상 ${next.estimate}분";else->"과목을 고르면 바로 시작돼요"},fontSize=13.sp,color=muted)
+    Text(if(goal>0)"목표 ${hm(goal.toLong())} · ${ms/600/goal}%" else "목표 미설정",fontSize=12.sp,color=faint)
+   }
   }
-  vm.remoteFocus?.takeIf{vm.running==null}?.let{r->SubjectChip("다른 기기에서 "+(vm.grid.subjects.find{it.id==r.subject}?.name?:"공부")+" 집중 중 · "+java.time.Instant.ofEpochMilli(r.start).atZone(java.time.ZoneId.systemDefault()).toLocalTime().withSecond(0).withNano(0)+"부터",androidx.compose.ui.graphics.Color(0xFF4ADE80))}
-  Text(when{active!=null->"집중 중 · "+active.title;next!=null->"다음 계획 · "+next.title;plans.isNotEmpty()->"오늘 계획을 모두 마쳤어요";else->"오늘 계획을 추가해 보세요"},fontSize=17.sp,color=ink2)
-  GlassButton(if(vm.running!=null)"집중 화면 열기" else if(next!=null)"다음 계획 시작" else "집중 시작",tinted=true,big=true,leading={PlayGlyph()}){if(vm.running==null&&next!=null)vm.startPlan(next);open()}
-  if(vm.running==null)Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).then(Modifier),horizontalArrangement=Arrangement.spacedBy(8.dp)){vm.grid.subjects.filterNot{it.archived}.forEach{s->SubjectChip(s.name,color(s.color)){quick(s.id)}}}
+  vm.remoteFocus?.takeIf{run==null}?.let{r->SubjectChip("다른 기기에서 "+(vm.grid.subjects.find{it.id==r.subject}?.name?:"공부")+" 집중 중 · "+java.time.Instant.ofEpochMilli(r.start).atZone(java.time.ZoneId.systemDefault()).toLocalTime().withSecond(0).withNano(0)+"부터",androidx.compose.ui.graphics.Color(0xFF4ADE80))}
+  Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+   if(run!=null)GlassButton("집중 화면 열기",tinted=true,leading={PlayGlyph()},onClick=open)
+   else{
+    if(next!=null)GlassButton("이 계획 시작",tinted=true,leading={PlayGlyph()}){vm.startPlan(next);open()}
+    vm.grid.subjects.filterNot{it.archived}.forEach{s->SubjectChip(s.name,color(s.color)){quick(s.id)}}
+   }
+  }
  }
 }
 

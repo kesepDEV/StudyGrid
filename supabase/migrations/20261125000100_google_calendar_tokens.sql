@@ -9,4 +9,6 @@ create table public.google_calendar_tokens (
 );
 alter table public.google_calendar_tokens enable row level security;
 revoke all on public.google_calendar_tokens from public, anon, authenticated;
+-- The project grants no table privileges to service_role by default; the Edge Function needs them.
+grant select, insert, update, delete on public.google_calendar_tokens to service_role;
 commit;
