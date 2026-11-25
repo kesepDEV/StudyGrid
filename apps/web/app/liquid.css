@@ -309,7 +309,7 @@ main.studio-shell{position:relative;z-index:1;min-height:100dvh;padding:max(20px
 .focus-grab{width:100%;display:flex;justify-content:center;padding:2px 0 0;margin-bottom:-14px;cursor:grab;touch-action:none}
 .focus-grab span{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.35)}
 .focus-hint{font-size:13px;color:var(--muted)}
-.mini-focus{position:fixed;z-index:32;left:50%;transform:translateX(-50%);bottom:calc(var(--safe-b) + 92px);width:min(560px,calc(100vw - 32px));display:flex;align-items:center;gap:8px;padding:6px 8px 6px 6px;border-radius:32px;background:rgba(30,26,48,.9);border-color:rgba(196,181,253,.4)}
+.mini-focus{position:fixed;z-index:32;left:50%;transform:translateX(-50%);bottom:calc(var(--safe-b) + 92px);width:min(560px,calc(100vw - 32px));display:flex;align-items:center;gap:8px;padding:6px 8px 6px 6px;border-radius:32px;background:#1E1A30;border-color:rgba(196,181,253,.4)}
 .mini-open{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:48px;padding:0 10px;border:0;background:none;box-shadow:none;text-align:left;border-radius:26px}
 .mini-open>i{width:10px;height:10px;border-radius:50%;flex:none;box-shadow:0 0 0 4px rgba(167,139,250,.25)}
 .mini-open span{flex:1;min-width:0;display:flex;flex-direction:column}

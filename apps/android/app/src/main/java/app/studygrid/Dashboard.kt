@@ -50,7 +50,7 @@ import kotlin.math.roundToInt
  val run=vm.running?:return
  val subject=vm.grid.subjects.find{it.id==run.subject}
  val plan=vm.plans.find{it.id==run.planId}
- Row(Modifier.padding(horizontal=16.dp).padding(bottom=8.dp).fillMaxWidth().height(60.dp).clip(CircleShape).background(Color(0xE61E1A30)).border(1.dp,violetInk.copy(.4f),CircleShape)
+ Row(Modifier.padding(horizontal=16.dp).padding(bottom=8.dp).fillMaxWidth().height(60.dp).clip(CircleShape).background(Color(0xFF1E1A30)).border(1.dp,violetInk.copy(.4f),CircleShape)
   .clickable(role=Role.Button,onClick=open).semantics{contentDescription="집중 시트 열기"}.padding(start=18.dp,end=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
   Box(Modifier.size(10.dp).background(subject?.let{color(it.color)}?:violet,CircleShape))
   Column(Modifier.weight(1f)){
