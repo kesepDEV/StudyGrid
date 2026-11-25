@@ -129,3 +129,30 @@ private data class Line(val minute:Int?,val plan:Plan?=null,val event:Agenda?=nu
  }
 }
 
+
+/** Hour columns stacked by subject colour from 06 (or the first studied hour) to 24, like the PWA. */
+@Composable internal fun DayHours(vm:GridViewModel,now:Long){
+ val day=LocalDate.now().toString()
+ val hours=Array(24){mutableMapOf<String,Long>()}
+ vm.display.cells.values.filter{it.day==day}.forEach{c->c.shares.forEach{(id,ms)->hours[c.slot/12][id]=(hours[c.slot/12][id]?:0L)+ms}}
+ val first=minOf(6,hours.indexOfFirst{it.isNotEmpty()}.let{if(it<0)24 else it})
+ val peak=hours.indices.maxByOrNull{hours[it].values.sum()}?:0
+ val current=Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).hour
+ Glass{
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+   Text("시간대별 학습",fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=ink2)
+   if(hours[peak].values.sum()>0)Text("집중 피크 ${peak}시",fontSize=13.sp,color=muted)
+  }
+  Row(Modifier.fillMaxWidth().height(56.dp),horizontalArrangement=Arrangement.spacedBy(3.dp)){
+   for(h in first until 24){
+    Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(Color.White.copy(.05f)).then(if(h==current)Modifier.border(1.dp,violetInk.copy(.8f),RoundedCornerShape(5.dp)) else Modifier),
+     verticalArrangement=Arrangement.spacedBy(1.dp,Alignment.Bottom)){
+     hours[h].entries.forEach{(id,ms)->val f=(ms/3_600_000f).coerceIn(0f,1f);if(f>0f)Box(Modifier.fillMaxWidth().fillMaxHeight(f).clip(RoundedCornerShape(3.dp)).background(vm.grid.subjects.find{it.id==id}?.let{color(it.color)}?:faint))}
+    }
+   }
+  }
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+   (listOf(first)+listOf(9,12,15,18,21).filter{it>first+1}+24).forEach{Text("%02d".format(it),fontSize=12.sp,color=faint)}
+  }
+ }
+}

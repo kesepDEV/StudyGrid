@@ -58,3 +58,39 @@ export function MiniFocus({subject,color,title,elapsed,open,stop}:{subject:strin
   <button className="glass-button round" aria-label="종료하고 기록" onClick={stop}><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor"/></svg></button>
  </div>;
 }
+
+const hmText=(m:number)=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return h?(r?`${h}시간 ${r}분`:`${h}시간`):`${r}분`};
+
+/** Subject goals as "1시간 20분 / 2시간" bars; the header counts goals reached. */
+export function DashGoals({subjects,goals,minutes,edit}:{subjects:Subject[];goals:Record<string,number>;minutes:Record<string,number>;edit:()=>void}){
+ const rows=subjects.filter(s=>goals[s.id]>0);
+ const reached=rows.filter(s=>(minutes[s.id]||0)>=goals[s.id]).length;
+ return <section className="glass dash-card" aria-label="과목별 목표">
+  <div className="dash-head"><h2>과목별 목표</h2>{rows.length?<small>{reached} / {rows.length} 달성</small>:<button className="text" onClick={edit}>목표 설정</button>}</div>
+  {!rows.length&&<p className="muted">과목별 시간을 정하면 진행률이 표시돼요.</p>}
+  {rows.map(s=>{const done=minutes[s.id]||0,goal=goals[s.id],ok=done>=goal;return <div className="dash-goal" key={s.id}>
+   <div><span><i style={{background:s.color}}/>{s.name}</span><small data-ok={ok||undefined}>{ok&&'✓ '}{hmText(done)} / {hmText(goal)}</small></div>
+   <div className="bar"><b style={{width:Math.min(100,done/goal*100)+'%',background:s.color}}/></div>
+  </div>})}
+ </section>;
+}
+
+/** Hour columns stacked by subject colour, from 06 (or earlier if studied earlier) to 24. */
+export function DashHours({cells,day,subjects,now}:{cells:Record<string,{day:string;slot:number;subject:string|null;portions?:Record<string,number>}>;day:string;subjects:Subject[];now:number}){
+ const hours:Record<string,number>[]=Array.from({length:24},()=>({}));
+ for(const c of Object.values(cells)){if(c.day!==day||!c.subject)continue;const h=hours[Math.floor(c.slot/12)];
+  if(c.portions)for(const [id,ms] of Object.entries(c.portions))h[id]=(h[id]||0)+ms/60000;else h[c.subject]=(h[c.subject]||0)+5}
+ const first=Math.min(6,...hours.map((h,i)=>Object.keys(h).length?i:24));
+ const sum=(h:Record<string,number>)=>Object.values(h).reduce((a,b)=>a+b,0);
+ const peak=hours.reduce((best,h,i)=>sum(h)>sum(hours[best])?i:best,0);
+ const current=new Date(now).getHours();
+ const color=(id:string)=>subjects.find(s=>s.id===id)?.color||'#71717A';
+ const marks=[first,...[9,12,15,18,21].filter(x=>x>first+1),24];
+ return <section className="glass dash-card" aria-label="시간대별 학습">
+  <div className="dash-head"><h2>시간대별 학습</h2>{sum(hours[peak])>0&&<small>집중 피크 {peak}시</small>}</div>
+  <div className="dash-hours" role="img" aria-label={hours.map((h,i)=>sum(h)?`${i}시 ${Math.round(sum(h))}분`:'').filter(Boolean).join(', ')||'아직 학습 기록이 없어요'}>
+   {hours.slice(first).map((h,i)=><i key={i} data-now={first+i===current||undefined}>{Object.entries(h).map(([id,m])=><b key={id} style={{height:Math.min(100,m/60*100)+'%',background:color(id)}}/>)}</i>)}
+  </div>
+  <div className="dash-axis">{marks.map(m=><span key={m}>{String(m).padStart(2,'0')}</span>)}</div>
+ </section>;
+}

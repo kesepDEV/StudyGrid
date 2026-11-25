@@ -366,3 +366,34 @@ main.studio-shell{position:relative;z-index:1;min-height:100dvh;padding:max(20px
  .dash-hero .hero-side{flex:none;width:100%;gap:10px}
  .dash-hero .hero-actions{padding:4px 2px 14px;margin-bottom:-10px}
 }
+
+.dash-goal{display:flex;flex-direction:column;gap:7px}
+.dash-goal>div:first-child{display:flex;justify-content:space-between;font-size:14px}
+.dash-goal span{display:flex;align-items:center;gap:8px;font-weight:600}
+.dash-goal span i{width:8px;height:8px;border-radius:50%}
+.dash-goal small{color:var(--muted);font-variant-numeric:tabular-nums}
+.dash-goal small[data-ok]{color:var(--ok)}
+.dash-goal .bar{height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
+.dash-goal .bar b{display:block;height:100%;border-radius:4px}
+.dash-card>small,.dash-head small{font-size:13px;color:var(--muted)}
+.dash-hours{display:flex;gap:3px;height:56px;align-items:stretch}
+.dash-hours i{flex:1;border-radius:5px;background:rgba(255,255,255,.05);display:flex;flex-direction:column-reverse;gap:1px;overflow:hidden}
+.dash-hours i[data-now]{box-shadow:inset 0 0 0 1px rgba(196,181,253,.8)}
+.dash-hours b{display:block;border-radius:3px;flex:none}
+.dash-axis{display:flex;justify-content:space-between;font-size:12px;color:var(--faint,#71717A);font-variant-numeric:tabular-nums}
+.dash-hero .ring-track,.dash-hero .ring-part{stroke-width:12}
+@media(max-width:599px){
+ .dash-hero{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:14px 16px}
+ .dash-hero .today-ring{width:112px;height:112px}
+ .dash-hero .ring-center strong{font-size:26px}
+ .dash-hero .ring-center small:first-child{display:none}
+ .dash-hero .hero-side{display:contents}
+ .dash-hero .hero-kicker,.dash-hero .hero-title,.dash-hero .hero-meta{grid-column:2}
+ .dash-hero .hero-kicker{grid-row:1;align-self:end}
+ .dash-hero .today-ring{grid-row:1/4;grid-column:1}
+ .dash-hero .hero-title{font-size:19px}
+ .dash-hero .hero-meta{font-size:13px;align-self:start}
+ .dash-hero .hero-actions{grid-column:1/-1}
+}
+.dash-hero .ring-center small{font-size:12px;max-width:72%;text-align:center;line-height:1.3}
+@media(max-width:599px){.dash-hero .ring-center small{display:none}}

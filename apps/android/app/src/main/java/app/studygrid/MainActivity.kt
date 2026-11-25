@@ -130,7 +130,7 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
      if(tab==0 && events.any{studySubject(it.title,grid.subjects)!=null})Glass{SectionTitle("캘린더 공부 계획");events.filter{studySubject(it.title,grid.subjects)!=null}.forEach{Text(agendaTime(it)+" · "+it.title.drop(3))}}
      if(tab==1)CalendarPlanner(vm,cal,day,connect)
      if(tab==0 && vm.dailyTarget>0)Goals(vm,LocalDate.now())
-     if(tab==0){val recent=grid.cells.values.filter{it.subject!=null && it.day<=LocalDate.now().toString()}.maxWithOrNull(compareBy<Cell>{it.day}.thenBy{it.slot});if(recent!=null){SectionTitle("최근 학습");Text("${recent.day}   %02d:%02d".format(recent.slot/12,recent.slot%12*5)+"   "+grid.subjects.find{it.id==recent.subject}?.name.orEmpty(),color=muted)}}
+     if(tab==0)DayHours(vm,now)
     }
     2->{
      Column {

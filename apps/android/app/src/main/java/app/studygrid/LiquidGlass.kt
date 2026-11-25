@@ -130,6 +130,7 @@ internal fun greeting(vm:GridViewModel):String{
  return when{
   vm.running!=null->"집중하고 있어요"
   goal>0&&ms/60000>=goal->"오늘 목표를 달성했어요"
+  goal>0->"목표까지 "+hm(goal-ms/60000)
   plans.isNotEmpty()&&next==null->"계획을 모두 마쳤어요"
   ms>0->"잠시 숨을 고를 시간이에요"
   hour<5||hour>=23->"늦은 밤이에요"
@@ -144,12 +145,12 @@ internal fun hm(minutes:Long):String{val h=minutes/60;val m=minutes%60;return if
 internal fun stopwatchText(ms:Long):String{val s=ms/1000;return if(s>=3600)"%d:%02d:%02d".format(s/3600,s%3600/60,s%60) else "%02d:%02d".format(s/60,s%60)}
 
 /** Today ring: one arc per subject, scaled to the day's goal (or the total when no goal is set). */
-@Composable internal fun TodayRing(parts:List<Pair<Color,Long>>,goalMinutes:Long,label:String,caption:String,size:Dp=228.dp){
+@Composable internal fun TodayRing(parts:List<Pair<Color,Long>>,goalMinutes:Long,label:String,caption:String,size:Dp=228.dp,width:Dp=16.dp){
  val total=parts.sumOf{it.second}
  val scale=maxOf(goalMinutes,total,1L).toFloat()
  Box(Modifier.size(size),contentAlignment=Alignment.Center){
   Canvas(Modifier.matchParentSize()){
-   val stroke=16.dp.toPx();val inset=stroke/2
+   val stroke=width.toPx();val inset=stroke/2
    val arcSize=androidx.compose.ui.geometry.Size(this.size.width-stroke,this.size.height-stroke)
    drawArc(Color.White.copy(.08f),0f,360f,false,Offset(inset,inset),arcSize,style=Stroke(stroke))
    var start=-90f
@@ -160,9 +161,10 @@ internal fun stopwatchText(ms:Long):String{val s=ms/1000;return if(s>=3600)"%d:%
    }
   }
   Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)){
-   Text("오늘 공부",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
-   Text(label,fontSize=52.sp,lineHeight=56.sp,fontWeight=FontWeight.ExtraLight,letterSpacing=(-.045).em,color=ink)
-   Text(caption,fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+   val small=size<160.dp
+   if(!small)Text("오늘 공부",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+   Text(label,fontSize=if(small)26.sp else 52.sp,lineHeight=if(small)30.sp else 56.sp,fontWeight=FontWeight.ExtraLight,letterSpacing=(-.045).em,color=ink)
+   if(!small)Text(caption,fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
   }
  }
 }

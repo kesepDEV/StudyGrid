@@ -107,8 +107,12 @@ internal fun Plans(vm: GridViewModel, day: LocalDate, today: Boolean, onFocus: (
 
 @Composable internal fun Goals(vm: GridViewModel, day: LocalDate) {
  Glass {
-  SectionTitle("과목별 목표")
   val totals = vm.display.millis(day.toString())
+  val set=vm.grid.subjects.filterNot{it.archived}.filter{(vm.goals[it.id]?:0)>0}
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+   Text("과목별 목표",fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=ink2)
+   if(set.isNotEmpty())Text("${set.count{(totals[it.id]?:0L)/60000>=(vm.goals[it.id]?:0)}} / ${set.size} 달성",fontSize=13.sp,color=muted)
+  }
   if (vm.dailyTarget==0) Text("계획 탭에서 과목별 목표를 설정할 수 있어요.",color=muted)
   vm.grid.subjects.filterNot{it.archived}.forEach { subject ->
    val goal = vm.goals[subject.id] ?: 0
@@ -116,7 +120,8 @@ internal fun Plans(vm: GridViewModel, day: LocalDate, today: Boolean, onFocus: (
    if (goal > 0) Column(Modifier.padding(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
      Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){Box(Modifier.size(8.dp).background(color(subject.color),CircleShape));Text(subject.name,fontWeight=FontWeight.SemiBold,color=ink)}
-     Text("${actual.toLong()/60000} / ${goal}분 · ${(actual/600.0/goal).let { kotlin.math.round(it).toInt() }}%",fontSize=13.sp,color=muted)
+     val done=actual.toLong()/60000>=goal
+     Text((if(done)"✓ " else "")+hm(actual.toLong()/60000)+" / "+hm(goal.toLong()),fontSize=13.sp,color=if(done)Color(0xFF4ADE80) else muted)
     }
     LinearProgressIndicator(progress={(actual/60000f/goal).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),color=color(subject.color),trackColor=Color.White.copy(.12f),drawStopIndicator={})
    }
