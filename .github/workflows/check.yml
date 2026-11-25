@@ -52,6 +52,8 @@ jobs:
      run: ./gradlew testDebugUnitTest --tests app.studygrid.UiShotTest -PuiShots=true
    - name: Publish UI screenshots to the ui-shots branch
      if: always()
+     # Push and pull_request runs race for this branch; a lost race must not fail the build.
+     continue-on-error: true
      env:
       TOKEN: ${{ github.token }}
      run: |
