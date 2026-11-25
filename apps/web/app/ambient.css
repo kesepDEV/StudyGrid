@@ -78,3 +78,6 @@
  .amb-art{width:clamp(48px,14vmin,64px)}
 }
 @media (prefers-reduced-motion:reduce){.amb-corners[data-drift=true],.amb-tools{animation:none}}
+
+/* Low-power mode: no motion between the once-a-minute redraws. */
+.amb[data-low="true"] *{animation:none!important;transition:none!important}

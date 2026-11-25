@@ -47,6 +47,7 @@ import java.time.format.DateTimeFormatter
    courses.forEach{SubjectChip(it.name+" "+hm((totals[it.id]?:0L)/60000L),color(it.color))}
    if(courses.isEmpty())Text("아직 오늘 기록이 없어요",color=muted)
   }
+  vm.remoteFocus?.takeIf{vm.running==null}?.let{r->SubjectChip("다른 기기에서 "+(vm.grid.subjects.find{it.id==r.subject}?.name?:"공부")+" 집중 중 · "+java.time.Instant.ofEpochMilli(r.start).atZone(java.time.ZoneId.systemDefault()).toLocalTime().withSecond(0).withNano(0)+"부터",androidx.compose.ui.graphics.Color(0xFF4ADE80))}
   Text(when{active!=null->"집중 중 · "+active.title;next!=null->"다음 계획 · "+next.title;plans.isNotEmpty()->"오늘 계획을 모두 마쳤어요";else->"오늘 계획을 추가해 보세요"},fontSize=17.sp,color=ink2)
   GlassButton(if(vm.running!=null)"집중 화면 열기" else if(next!=null)"다음 계획 시작" else "집중 시작",tinted=true,big=true,leading={PlayGlyph()}){if(vm.running==null&&next!=null)vm.startPlan(next);open()}
  }
@@ -100,7 +101,9 @@ import java.time.format.DateTimeFormatter
  val run=vm.running
  val v=vm.visible
  var drift by remember { mutableStateOf(prefs.getBoolean("drift",true)) }
- val shift=if(drift) ((now/60000)%5).toInt() else 0
+ val low=vm.ambientLow
+ val shift=if(drift&&!low) ((now/60000)%5).toInt() else 0
+ LowestRefreshRate(activity,low)
  val family=MaterialTheme.typography.bodyLarge.fontFamily
  BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).clickable(interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null){controls=true;interaction++}.safeDrawingPadding()){
   // Same scale as the PWA (ambient.css): sizes follow the shorter side, padding follows width.
@@ -144,7 +147,7 @@ import java.time.format.DateTimeFormatter
     if(v["focus"]==true)Row(verticalAlignment=Alignment.CenterVertically){
      Box(Modifier.size((t.body*.46f).dp).clip(CircleShape).background(if(run!=null&&!run.paused)Color(0xFFA78BFA).copy(alpha=(.35f+shade).coerceAtMost(1f)) else ink.copy(alpha=.3f)))
      Spacer(Modifier.width((t.body*.5f).dp))
-     Text(run?.let{(vm.grid.subjects.find{s->s.id==it.subject}?.name?:"공부")+" · "+stopwatch(vm.elapsed(it))+if(it.paused)" · 일시정지" else ""}?:"집중 대기",style=t.style(t.body,FontWeight.Medium,1f),maxLines=1,overflow=TextOverflow.Ellipsis)
+     Text(run?.let{(vm.grid.subjects.find{s->s.id==it.subject}?.name?:"공부")+" · "+(if(low)stopwatch(vm.elapsed(it)).substringBeforeLast(":")+(if(vm.elapsed(it)<3600000)"분" else "") else stopwatch(vm.elapsed(it)))+if(it.paused)" · 일시정지" else ""}?:"집중 대기",style=t.style(t.body,FontWeight.Medium,1f),maxLines=1,overflow=TextOverflow.Ellipsis)
     }
     if(!compact&&v["task"]==true&&run!=null)vm.plans.find{it.id==run.planId}?.title?.let{Text(it,style=t.meta(.46f),textAlign=TextAlign.End,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=4.dp))}
     if(v["goal"]==true)Text(if(goal>0)"목표 ${studied/600/goal}%" else "목표 미설정",style=t.meta(.46f),modifier=Modifier.padding(top=4.dp))
@@ -157,7 +160,7 @@ import java.time.format.DateTimeFormatter
       AmbientToggle("화면 켜짐 유지",keep,tool){interaction++;keep=it;prefs.edit().putBoolean("keep",it).apply()}
       AmbientToggle("화면도 어둡게",dimScreen,tool){interaction++;dimScreen=it;prefs.edit().putBoolean("dimScreen",it).apply()}
       AmbientToggle("간결하게",compact,tool){interaction++;compact=it;prefs.edit().putBoolean("compact",it).apply()}
-      AmbientToggle("위치 미세 이동",drift,tool){interaction++;drift=it;prefs.edit().putBoolean("drift",it).apply()}
+      if(!low)AmbientToggle("위치 미세 이동",drift,tool){interaction++;drift=it;prefs.edit().putBoolean("drift",it).apply()}
       TextButton(onClick=exit){Text("Ambient 종료",color=tool)}
      }
     }
@@ -178,6 +181,17 @@ internal class AmbientType(val ink:Color,val family:androidx.compose.ui.text.fon
  fun titleStyle()=style(title,FontWeight.Medium,1f).copy(letterSpacing=(-.018).em,lineHeight=(title*1.22f).sp)
 }
 private fun clockText(ms:Long)=java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm"))
+/** Asks for the display mode with the lowest refresh rate at the current resolution while [on]; restores it after. */
+@Composable private fun LowestRefreshRate(activity:android.app.Activity,on:Boolean){
+ DisposableEffect(activity,on){
+  val window=activity.window;val before=window.attributes.preferredDisplayModeId
+  if(on){@Suppress("DEPRECATION") val display=activity.windowManager.defaultDisplay
+   val current=display.mode
+   display.supportedModes.filter{it.physicalWidth==current.physicalWidth&&it.physicalHeight==current.physicalHeight}.minByOrNull{it.refreshRate}
+    ?.let{mode->window.attributes=window.attributes.apply{preferredDisplayModeId=mode.modeId}}}
+  onDispose{if(on)window.attributes=window.attributes.apply{preferredDisplayModeId=before}}
+ }
+}
 internal fun stopwatch(ms:Long):String{val s=ms/1000;val h=s/3600;val m=s%3600/60;val sec=s%60;return if(h>0)"%d:%02d:%02d".format(h,m,sec) else "%d:%02d".format(m,sec)}
 internal fun ambientTitle(e:Agenda)=(if(e.title.startsWith("/sg"))e.title.drop(3).trim() else e.title).ifBlank{"제목 없음"}
 internal fun ambientWhen(e:Agenda,now:Long):String{
@@ -187,7 +201,8 @@ internal fun ambientWhen(e:Agenda,now:Long):String{
  if(e.allDay)return prefix.ifEmpty{"오늘 "}+"종일"
  val min=(e.start-now+59999)/60000
  val until=if(min<60)"${min}분 후" else "${min/60}시간"+(if(min%60>0)" ${min%60}분" else "")+" 후"
- return prefix+clockText(e.start)+" – "+clockText(e.end)+" · "+until
+ // Far-off events read better as a date and time than as "25시간 후".
+ return prefix+clockText(e.start)+" – "+clockText(e.end)+(if(day==today)" · "+until else "")
 }
 
 @Composable private fun AmbientMusic(link:SpotifyLink,controls:Boolean,now:Long,t:AmbientType,shade:Float,narrow:Boolean){

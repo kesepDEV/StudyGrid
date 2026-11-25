@@ -10,6 +10,8 @@ data class Session(val id:String,val subject:String,val plan:String?,val spans:L
 internal fun Running.openMs(wall:Long,tick:Long,boot:Int):Long =
  if(paused)0 else if(boot==epoch && anchor>=0)(tick-anchor).coerceAtLeast(0) else (wall-start).coerceAtLeast(0)
 internal fun Running.finish(wall:Long,tick:Long,boot:Int)=Session(id,subject,planId,parts+listOfNotNull(openMs(wall,tick,boot).takeIf{it>0}?.let{Span(start,it)}))
+/** When this session first started, even after pauses moved [Running.start]. */
+internal val Running.origin get()=parts.firstOrNull()?.start?:start
 internal fun Running.flip(wall:Long,tick:Long,boot:Int)=if(paused)copy(start=wall,anchor=tick,epoch=boot,paused=false) else copy(parts=finish(wall,tick,boot).spans,paused=true)
 
 // Paused rows do not need a clock anchor. Reserve one value so recovery survives another process restart.

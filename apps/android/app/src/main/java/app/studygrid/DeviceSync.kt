@@ -18,6 +18,7 @@ internal class DeviceSync(val activity:Activity,val vm:GridViewModel,val google:
  private val http=OkHttpClient()
  private val wake=Channel<Unit>(Channel.CONFLATED)
  var status by mutableStateOf("기기에 저장");private set
+ private val device=prefs.getString("device",null)?:java.util.UUID.randomUUID().toString().also{prefs.edit().putString("device",it).apply()}
  fun retry(){wake.trySend(Unit)}
  fun close(){engine.destroy();wake.close()}
  private suspend fun eval(expr:String):JSONObject{
@@ -30,22 +31,27 @@ internal class DeviceSync(val activity:Activity,val vm:GridViewModel,val google:
   if(body!=null)r.header("Prefer","resolution=ignore-duplicates,return=minimal").post(body.toString().toRequestBody("application/json".toMediaType()))
   http.newCall(r.build()).execute().use{check(it.isSuccessful){"Supabase "+it.code};it.body?.string().orEmpty()}
  }
- suspend fun loop(){
+ suspend fun loop()=coroutineScope{
   try{google.restore()}catch(e:CancellationException){throw e}catch(e:Exception){status="계정 확인 대기"}
-  while(currentCoroutineContext().isActive){
+  // Starting or stopping a timer tells the other devices right away instead of at the next poll.
+  launch{snapshotFlow{vm.running?.id}.collect{wake.trySend(Unit)}}
+  while(isActive){
    try{if(activity.hasWindowFocus())cycle()}catch(e:CancellationException){throw e}catch(e:java.io.IOException){status="오프라인 · 재연결 대기"}catch(e:Exception){status="동기화 오류 · "+e.message}
    withTimeoutOrNull(8000){wake.receive()}
   }
  }
  private suspend fun cycle(){
   val id=google.user?.optString("id")
-  if(vm.running!=null||vm.busy)return
+  if(vm.busy)return
+  if(id!=null&&vm.user==id)google.saved()?.takeIf{it.optLong("expires_at")>System.currentTimeMillis()/1000+60}?.let{
+   try{presence(id,it.getString("access_token"))}catch(e:CancellationException){throw e}catch(e:Exception){}
+  }
+  if(vm.running!=null)return
   vm.selectGoogle(id)
   if(id==null){status="기기에 저장";return}
   val session=google.saved()?:return
   if(session.optLong("expires_at")<=System.currentTimeMillis()/1000+60){google.restore();return}
   val token=session.getString("access_token")
-  status="동기화 중"
   val local=vm.backup().getJSONObject("data").toString()
   val journal=prefs.getString(id,"{}")
   val collected=eval("collect("+local+","+journal+",()=>crypto.randomUUID())".replace("crypto.randomUUID()","'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const n=crypto.getRandomValues(new Uint8Array(1))[0]&15;return(c==='x'?n:(n&3)|8).toString(16)})"))
@@ -68,6 +74,26 @@ internal class DeviceSync(val activity:Activity,val vm:GridViewModel,val google:
    remote.put("base",eval("flatten("+vm.backup().getJSONObject("data")+")"))
   }
   check(prefs.edit().putString(id,result.getJSONObject("journal").toString()).commit())
-  status="마지막 동기화 "+java.time.LocalTime.now().withNano(0)
+  status="동기화됨"
+ }
+ /**
+  * Which device is focusing, shared through studygrid_changes rows of kind "workbook" (ignored by sync.js).
+  * The newest row wins; the PWA follows the same rules (apps/web/lib/presence.ts).
+  */
+ private suspend fun presence(id:String,token:String){
+  val rows=JSONArray(request(token,"select=payload&user_id=eq.$id&kind=eq.workbook&entity_id=eq.focus-presence&order=modified_at.desc&limit=1"))
+  val p=if(rows.length()>0)rows.getJSONObject(0).optJSONObject("payload") else null
+  val r=vm.running;val key=r?.let{device+":"+it.id}
+  val otherRunning=p?.optString("state")=="running"&&p.optString("device")!=device
+  if(r!=null){
+   if(otherRunning&&p!!.optLong("start")>=r.origin){vm.endAt(p.optLong("start"),p.optString("subject"));vm.remoteFocus=RemoteFocus(p.optString("subject"),p.optLong("start"));return}
+   if(otherRunning||p?.optString("key")!=key||p?.optString("state")!="running")announce(token,JSONObject().put("state","running").put("key",key).put("subject",r.subject).put("plan",r.planId?:JSONObject.NULL).put("start",r.origin))
+   vm.remoteFocus=null
+  }else if(otherRunning)vm.remoteFocus=RemoteFocus(p!!.optString("subject"),p.optLong("start",p.optLong("at")))
+  else{vm.remoteFocus=null;if(p?.optString("state")=="running")announce(token,JSONObject().put("state","idle").put("key",p.optString("key")))}
+ }
+ private suspend fun announce(token:String,payload:JSONObject){
+  payload.put("device",device).put("at",System.currentTimeMillis())
+  request(token,"on_conflict=user_id,change_id",JSONArray().put(JSONObject().put("change_id",java.util.UUID.randomUUID().toString()).put("kind","workbook").put("entity_id","focus-presence").put("parent_ids",JSONArray()).put("modified_at",java.time.Instant.now().toString()).put("deleted",false).put("payload",payload)))
  }
 }

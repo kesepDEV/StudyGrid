@@ -213,8 +213,9 @@ internal fun stopwatchText(ms:Long):String{val s=ms/1000;return if(s>=3600)"%d:%
      }
     }
    }
-   if(run==null)FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),verticalArrangement=Arrangement.spacedBy(8.dp)){
-    courses.forEach{s->SubjectChip(s.name,color(s.color),selected=selected==s.id){choose(s.id)}}
+   vm.remoteFocus?.takeIf{run==null}?.let{r->Text("다른 기기에서 "+(courses.find{it.id==r.subject}?.name?:"공부")+" 집중 중이에요. 여기서 시작하면 그쪽은 자동으로 종료돼요.",fontSize=14.sp,color=ink2,textAlign=androidx.compose.ui.text.style.TextAlign.Center,modifier=Modifier.widthIn(max=420.dp))}
+   FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    courses.forEach{s->SubjectChip(s.name,color(s.color),selected=selected==s.id){choose(s.id);if(run!=null&&run.subject!=s.id)vm.switchTo(s.id)}}
    }
    FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp,Alignment.CenterHorizontally),verticalArrangement=Arrangement.spacedBy(12.dp)){
     if(run!=null){
@@ -225,7 +226,7 @@ internal fun stopwatchText(ms:Long):String{val s=ms/1000;return if(s>=3600)"%d:%
      next?.let{p->GlassButton("다음 계획 · "+p.title,Modifier.widthIn(max=320.dp),big=true){choose(p.subject);vm.startPlan(p)}}
     }
    }
-   Text("오늘 총 "+hm(today/60000),fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+   Text((if(run!=null)"다른 과목을 누르면 지금 기록을 마치고 바로 전환돼요 · " else "")+"오늘 총 "+hm(today/60000),textAlign=androidx.compose.ui.text.style.TextAlign.Center,fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
    Column(Modifier.fillMaxWidth().widthIn(max=440.dp).liquidGlass(RoundedCornerShape(28.dp)).padding(14.dp)){
     if(music.player?.track!=null)MusicRow(music,true,now) else {Text("Spotify",fontSize=12.sp,fontWeight=FontWeight.SemiBold,color=faint);Text(when(music.label){"연결됨"->"재생 중인 곡이 없어요";"미연결"->"연결되지 않음";else->music.label},color=ink2)}
    }

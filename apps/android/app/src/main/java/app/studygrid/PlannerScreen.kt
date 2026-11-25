@@ -75,7 +75,7 @@ internal fun Plans(vm: GridViewModel, day: LocalDate, today: Boolean, onFocus: (
       if (!plan.done) TextButton(onClick = { vm.updatePlan(plan.copy(day = plan.day.plusDays(1), carriedFrom = plan.day)) }) { Text("다음 날로 이월",color=muted) }
      }
     }
-    val canStart=vm.running == null && !plan.done
+    val canStart=!plan.done && vm.running?.planId!=plan.id
     Box(Modifier.size(44.dp).liquidGlass(CircleShape,true).then(if(canStart)Modifier.clickable(role=androidx.compose.ui.semantics.Role.Button){onFocus(plan)} else Modifier.alpha(.4f)).semantics{contentDescription=plan.title+" 집중 시작"},contentAlignment=androidx.compose.ui.Alignment.Center){PlayGlyph()}
    }
   }
@@ -136,6 +136,10 @@ internal fun Plans(vm: GridViewModel, day: LocalDate, today: Boolean, onFocus: (
     Text(label)
     Switch(checked = vm.visible[id] == true, onCheckedChange = { vm.ambientItem(id, it) })
    }
+  }
+  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+   Column(Modifier.weight(1f)) { Text("저전력 모드"); Text("1분마다 갱신 · 가장 낮은 주사율 · 위치 이동 끔", style = MaterialTheme.typography.bodySmall) }
+   Switch(checked = vm.ambientLow, onCheckedChange = vm::ambientLow)
   }
  }
 }
