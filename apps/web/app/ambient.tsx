@@ -7,7 +7,7 @@ import './ambient.css';
 
 type Cal=ReturnType<typeof useCalendar>;
 type Row=Cal['rows'][number];
-interface Props { cal:Cal; settings:AmbientSettings;task:string;elapsed:number;goal:string;subject:string;studied:string;focusing?:boolean;exit:()=>void }
+interface Props { cal:Cal; settings:AmbientSettings;task:string;elapsed:number;goal:string;subject:string;studied:string;focusing?:boolean;exit:()=>void;lowPower?:boolean }
 
 const at=(w:Row['start'])=>new Date(w.dateTime||w.date+'T00:00:00').getTime();
 const clock=(ms:number)=>new Date(ms).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
@@ -44,7 +44,7 @@ function Agenda({cal,now,showNow,showNext,compact}:{cal:Cal;now:number;showNow:b
  </>;
 }
 
-export function Ambient({cal,settings,task,elapsed,goal,subject,studied,focusing=elapsed>0,exit}:Props){
+export function Ambient({cal,settings,task,elapsed,goal,subject,studied,focusing=elapsed>0,exit,lowPower=false}:Props){
  const [controls,show]=useState(false),[interaction,touch]=useState(0);
  const [compact,setCompact]=useState(()=>localStorage.getItem('studygrid-ambient-compact')==='true');
  const [drift,setDrift]=useState(()=>localStorage.getItem('studygrid-ambient-drift')==='true');
@@ -61,8 +61,8 @@ export function Ambient({cal,settings,task,elapsed,goal,subject,studied,focusing
  const v=settings.visible,now=Date.now();
  const reveal=()=>{show(true);touch(i=>i+1)};
  const level=Math.round(settings.brightness*2.55);
- return <section className="amb" ref={root} tabIndex={0} aria-label="Ambient Mode" onClick={reveal} onKeyDown={e=>{if(e.key==='Enter'||e.key===' ')reveal()}} style={{color:`rgb(${level},${level},${level})`,['--amb-level' as string]:settings.brightness/100}}>
- <div className="amb-corners" data-drift={drift}>
+ return <section className="amb" data-low={lowPower} ref={root} tabIndex={0} aria-label="Ambient Mode" onClick={reveal} onKeyDown={e=>{if(e.key==='Enter'||e.key===' ')reveal()}} style={{color:`rgb(${level},${level},${level})`,['--amb-level' as string]:settings.brightness/100}}>
+ <div className="amb-corners" data-drift={drift&&!lowPower}>
   {v.clock&&<div className="amb-corner amb-tl">
    <time className="amb-clock" dateTime={new Date(now).toISOString()}>{clock(now)}</time>
    <p className="amb-meta">{new Date(now).toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'})}</p>
@@ -72,13 +72,13 @@ export function Ambient({cal,settings,task,elapsed,goal,subject,studied,focusing
   <div className="amb-corner amb-br">
    <p className="amb-label">오늘 공부</p>
    <Amount value={studied}/>
-   {v.focus&&<p className="amb-status" data-on={focusing}><i aria-hidden/><span>{focusing?<>{subject} · <span className="amb-num">{stopwatch(elapsed)}</span></>:'집중 대기'}</span></p>}
+   {v.focus&&<p className="amb-status" data-on={focusing}><i aria-hidden/><span>{focusing?<>{subject} · <span className="amb-num">{lowPower?stopwatch(elapsed).replace(/:\d\d$/,'')+(elapsed>=3600?'':'분'):stopwatch(elapsed)}</span></>:'집중 대기'}</span></p>}
    {!compact&&v.task&&focusing&&<p className="amb-meta amb-faint amb-clamp">{task}</p>}
    {v.goal&&<p className="amb-meta amb-faint">{goal.endsWith('%')?'목표 '+goal:goal}</p>}
   </div>
  </div>
  {controls&&<div className="amb-tools" onClick={e=>{e.stopPropagation();touch(i=>i+1)}}>
-  <label><input type="checkbox" checked={drift} onChange={e=>{setDrift(e.target.checked);localStorage.setItem('studygrid-ambient-drift',String(e.target.checked))}}/> 위치 이동</label>
+  <label><input type="checkbox" checked={drift} onChange={e=>{setDrift(e.target.checked);localStorage.setItem('studygrid-ambient-drift',String(e.target.checked))}}disabled={lowPower}/> 위치 이동{lowPower?' (저전력 모드에서는 꺼짐)':''}</label>
   <label><input type="checkbox" checked={compact} onChange={e=>{setCompact(e.target.checked);localStorage.setItem('studygrid-ambient-compact',String(e.target.checked))}}/> 간결하게</label>
   {document.fullscreenEnabled&&<button onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void root.current?.requestFullscreen().catch(()=>{})}}>전체 화면</button>}
   <button onClick={exit}>종료</button>

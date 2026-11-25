@@ -117,10 +117,28 @@ class GridViewModel(app:Application):AndroidViewModel(app) {
  }
  fun goal(id:String, minutes:Int) { goals = goals+(id to minutes); savePlanner() }
  fun ambientBrightness(value:Int) { brightness=value; savePlanner() }
+ private val motion=app.getSharedPreferences("ambient-motion",0)
+ /** Ambient low-power mode, kept on this device only: once-a-minute redraws, the lowest refresh rate, no drift. */
+ var ambientLow by mutableStateOf(motion.getBoolean("low",false));private set
+ fun ambientLow(value:Boolean){ambientLow=value;motion.edit().putBoolean("low",value).apply()}
  fun ambientItem(id:String, value:Boolean) { visible=visible+(id to value); savePlanner() }
  fun startPlan(plan:Plan) {
-  if(running!=null || plan.done)return
-  begin(plan.subject,plan.id)
+  if(plan.done || running?.planId==plan.id)return
+  switchTo(plan.subject,plan.id)
+ }
+ /** Another device that is focusing, from the shared presence row; null when none. */
+ var remoteFocus by mutableStateOf<RemoteFocus?>(null);internal set
+ var handoff by mutableStateOf("");private set
+ fun clearHandoff(){handoff=""}
+ private fun closeCurrent(){val r=running?:return;val session=r.finish(System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),boot);persist(r.copy(parts=session.spans,paused=true),true)}
+ /** Starting another subject or plan ends the current session first: one session at a time, on every device. */
+ fun switchTo(subject:String,plan:String?=null){closeCurrent();if(running==null)begin(subject,plan)}
+ /** Another device started focusing at [stop]: end this session there, without the time after it. */
+ internal fun endAt(stop:Long,by:String){val r=running?:return
+  val wall=System.currentTimeMillis();val spans=r.finish(wall,android.os.SystemClock.elapsedRealtime(),boot).spans.mapNotNull{s->if(s.start>=stop)null else Span(s.start,minOf(s.ms,stop-s.start))}
+  persist(r.copy(parts=spans,paused=true),true)
+  val name=grid.subjects.find{it.id==r.subject}?.name?:"공부";val other=grid.subjects.find{it.id==by}?.name?:"공부"
+  handoff="다른 기기에서 $other 집중을 시작해 이 기기의 $name 집중을 "+java.time.Instant.ofEpochMilli(stop).atZone(java.time.ZoneId.systemDefault()).toLocalTime().withSecond(0).withNano(0)+"에 종료했어요."
  }
  val configured get()=repo.configured
  init {loadPlanner()}

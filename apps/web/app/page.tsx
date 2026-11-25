@@ -12,6 +12,7 @@ import {Planner,GoalSummary,emptyPlanner,Plan,PlannerData,ambientDefaults,ambien
 import {JumpToHour} from './controls';
 import {Ambient} from './ambient';
 import {FocusView,Icon,PlayGlyph,TodayRing,hm} from './views';
+import {announce,decide,deviceId,latest,type Presence} from '../lib/presence';
 import {googleAuth} from '../lib/google-auth';
 import {exchangeChanges} from '../lib/sync';
 import {GoogleAccount} from './GoogleAccount';
@@ -27,8 +28,10 @@ export default function Home(){
  const plannerKey='studygrid-plan-v1-'+(user||'guest');
  useEffect(()=>{try{setPlanner(JSON.parse(readLocal(plannerKey,user)||'null')||emptyPlanner());setAmbient(JSON.parse(readLocal(plannerKey+'-ambient',user)||'null')||ambientDefaults);}catch{setError('계획 설정을 읽지 못했습니다.');}},[plannerKey]);
  function savePlan(value:PlannerData){try{writeLocal(plannerKey,value,user);setPlanner(value);}catch{setError('계획을 저장하지 못했습니다.');}}
- function startPlan(plan:Plan){if(running)return;setSelected(plan.subject);setRunning({start:Date.now(),subject:plan.subject,planId:plan.id});setNow(Date.now());if(location.hash!=='#focus')history.pushState({focus:true},'','#focus');setFocusOpen(true);}
- const [ambientOpen,setAmbientOpen]=useState(false),[focusOpen,setFocusOpen]=useState(false);
+ function startPlan(plan:Plan){if(plan.done||runningRef.current?.planId===plan.id)return;setSelected(plan.subject);beginRunning(plan.subject,plan.id);if(location.hash!=='#focus')history.pushState({focus:true},'','#focus');setFocusOpen(true);}
+ const [lowPower,setLowPower]=useState(false),[ambientOpen,setAmbientOpen]=useState(false),[focusOpen,setFocusOpen]=useState(false),[remote,setRemote]=useState<Presence|null>(null),[notice,setNotice]=useState('');
+ const slow=useRef(false);slow.current=ambientOpen&&lowPower;
+ const runningRef=useRef(running);runningRef.current=running;const storeRef=useRef(rawStore);storeRef.current=rawStore;
  const ambientWas=useRef(false);ambientWas.current=ambientOpen;
  useEffect(()=>{if(new URLSearchParams(location.search).has('account')){setTab('account');history.replaceState(null,'',location.pathname)}},[]);
  useEffect(()=>{window.scrollTo(0,0)},[tab]);
@@ -40,7 +43,9 @@ export default function Home(){
   setDay(dayKey(initialTime));
   try{const saved=readLocal(storageKey(null),null);if(saved)setStore(JSON.parse(saved));const timer=localStorage.getItem('studygrid-timer-guest');if(timer)setRunning(JSON.parse(timer));}catch{setError('저장된 데이터를 읽지 못했습니다.');}setReady(true);
   if('serviceWorker'in navigator&&process.env.NODE_ENV==='production')navigator.serviceWorker.register('/sw.js').catch(()=>setError('오프라인 캐시를 설치하지 못했습니다.'));
-  const id=setInterval(()=>setNow(Date.now()),1000);const up=()=>{drag.current=false};window.addEventListener('pointerup',up);
+  // Ambient low-power mode redraws once a minute instead of every second.
+  setLowPower(localStorage.getItem('studygrid-ambient-low')==='true');
+  const id=setInterval(()=>{if(!slow.current||new Date().getSeconds()===0)setNow(Date.now())},1000);const up=()=>{drag.current=false};window.addEventListener('pointerup',up);
   const sub=googleAuth?.onAuthStateChange((_event,session)=>{const next=session?.user.id||null;if(next===account.current)return;if(next&&!localStorage.getItem('studygrid-guest-owner')){
    for(const k of [storageKey(null),'studygrid-plan-v1-guest','studygrid-plan-v1-guest-ambient']){
     const v=readLocal(k,null),target=k.replace('guest',next);
@@ -62,13 +67,13 @@ export default function Home(){
   async function run(){
    if(!active()||busy||document.hidden)return;
    if(!navigator.onLine){setStatus('오프라인');return}
-   busy=true;setStatus('동기화 중');
+   busy=true;
    try{await exchangeChanges(user!,()=>syncView.current(),d=>{
     const next={subjects:d.subjects,cells:Object.fromEntries(d.manualRecords.map(c=>[cellKey(c.day,c.slot),c])),sessions:d.sessions};
     const plan={plans:d.plans,goals:d.goals,calendarLinks:d.calendarLinks};
     commit(user,d);
     setStore(next);setPlanner(plan);setAmbient(d.settings);
-   },active);if(active())setStatus('마지막 동기화 '+new Date().toLocaleTimeString())}
+   },active);if(active())setStatus('동기화됨')}
    catch(e){if(active())setStatus('동기화 오류 · '+String(e))}finally{busy=false}
   }
   retry.current=run;const initial=setTimeout(run,300),timer=setInterval(run,10000);
@@ -78,7 +83,30 @@ export default function Home(){
  const summary=totals(store,dayKey(from),day),total=Object.values(summary).reduce((a,b)=>a+b,0),daily=Object.values(totals(store,day)).reduce((a,b)=>a+b,0);
  const elapsed=running?Math.max(0,Math.floor((now-running.start)/1000)):0;
  function mark(slot:number){setStore(s=>paint(s,day,[slot],selected));}
- function toggleTimer(){if(running){const end=Date.now();setStore(s=>({...s,sessions:[...(s.sessions||[]),{id:crypto.randomUUID(),subject:running.subject,plan:running.planId||null,spans:[[running.start,Math.max(0,end-running.start)]]}]}));setRunning(null);}else if(selected){setRunning({start:Date.now(),subject:selected});setNow(Date.now());}else setError('타이머를 시작할 과목을 선택해 주세요.');}
+ /** Ends the running session at `end`. `quiet` skips the idle announcement when another device took over. */
+ function finishRunning(end=Date.now(),quiet=false){const r=runningRef.current;if(!r)return;const ms=Math.min(end,Date.now())-r.start;if(ms>0)setStore(s=>({...s,sessions:[...(s.sessions||[]),{id:crypto.randomUUID(),subject:r.subject,plan:r.planId||null,spans:[[r.start,ms]]}]}));runningRef.current=null;setRunning(null);if(user&&!quiet)void announce(user,{state:'idle',key:deviceId()+':'+r.start}).catch(()=>{})}
+ /** Starting another subject or plan ends the current session first (one session at a time, on every device). */
+ function beginRunning(subject:string,planId?:string){if(runningRef.current)finishRunning();const r={start:Date.now(),subject,...(planId?{planId}:{})};runningRef.current=r;setRunning(r);setNow(r.start);if(user)void announce(user,{state:'running',key:deviceId()+':'+r.start,subject,plan:planId||null,start:r.start}).catch(()=>{})}
+ function toggleTimer(){if(running)finishRunning();else if(selected)beginRunning(selected);else setError('타이머를 시작할 과목을 선택해 주세요.');}
+ useEffect(()=>{
+  if(!user||!ready)return;
+  let live=true;const me=deviceId();
+  const name=(id?:string)=>storeRef.current.subjects.find(x=>x.id===id)?.name||'공부';
+  async function check(){
+   if(!live||document.hidden||!navigator.onLine)return;
+   try{
+    const p=await latest(user!);if(!live||p===undefined)return;
+    const r=runningRef.current,d=decide(p,r&&{key:me+':'+r.start,start:r.start},me);
+    if(d.stopAt!==undefined&&r){finishRunning(d.stopAt,true);setNotice(`다른 기기에서 ${name(p!.subject)} 집중을 시작해 이 기기의 ${name(r.subject)} 집중을 ${new Date(d.stopAt).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false})}에 종료했어요.`)}
+    else if(d.announce==='running'&&r)await announce(user!,{state:'running',key:me+':'+r.start,subject:r.subject,plan:r.planId||null,start:r.start});
+    else if(d.announce==='idle'&&p)await announce(user!,{state:'idle',key:p.key});
+    setRemote(d.remote);
+   }catch{}
+  }
+  const first=setTimeout(check,800),timer=setInterval(check,10000);
+  document.addEventListener('visibilitychange',check);window.addEventListener('online',check);
+  return()=>{live=false;clearTimeout(first);clearInterval(timer);document.removeEventListener('visibilitychange',check);window.removeEventListener('online',check)};
+ },[user,ready]);
 
  const today=dayKey(), todayPlans=planner.plans.filter(p=>p.day===today), next=todayPlans.find(p=>!p.done);
  const active=planner.plans.find(p=>p.id===running?.planId);
@@ -99,7 +127,7 @@ export default function Home(){
  const courses=store.subjects.filter(s=>!s.archived);
  useEffect(()=>{if(selected&&rawStore.subjects.find(s=>s.id===selected)?.archived)setSelected(null)},[rawStore.subjects,selected]);
  useEffect(()=>{const id=setTimeout(()=>retry.current(),450);return()=>clearTimeout(id)},[rawStore.subjects]);
- if(ambientOpen)return <Ambient cal={cal} settings={ambient} task={active?.title||(running?'자유 집중':'진행 중인 과제 없음')} elapsed={elapsed} subject={store.subjects.find(s=>s.id===running?.subject)?.name||'집중 대기'} studied={duration(studied)} focusing={!!running} goal={goal?rate+'%':'목표 미설정'} exit={()=>{if(history.state?.ambient)history.back();else{history.replaceState(null,'',location.pathname);setAmbientOpen(false);setTab('today')}}}/>;
+ if(ambientOpen)return <Ambient cal={cal} settings={ambient} task={active?.title||(running?'자유 집중':'진행 중인 과제 없음')} elapsed={elapsed} subject={store.subjects.find(s=>s.id===running?.subject)?.name||'집중 대기'} studied={duration(studied)} focusing={!!running} goal={goal?rate+'%':'목표 미설정'} lowPower={lowPower} exit={()=>{if(history.state?.ambient)history.back();else{history.replaceState(null,'',location.pathname);setAmbientOpen(false);setTab('today')}}}/>;
  const removeSession=(id:string)=>{const target=(rawStore.sessions||[]).find(x=>x.id===id);if(!target)return;const min=Math.round(target.spans.reduce((a,v)=>a+v[1],0)/60000);if(!window.confirm(`${store.subjects.find(s=>s.id===target.subject)?.name||'이'} 집중 기록(${min}분)을 삭제할까요? 이 기록 때문에 지웠던 칸도 함께 되돌려 다른 기록이 다시 보이게 됩니다.`))return;setStore(prev=>{const cells={...prev.cells};for(const [at,ms] of target.spans)for(let t=at-at%300000;t<at+ms;t+=300000){const d=new Date(t),key=cellKey(dayKey(d),d.getHours()*12+Math.floor(d.getMinutes()/5)),cell=cells[key];if(cell&&!cell.subject&&cell.updatedAt>=at)delete cells[key]}return {...prev,cells,sessions:(prev.sessions||[]).filter(x=>x.id!==id)}})};
  const chooseTab=(key:string)=>{if(key==='ambient'){history.pushState({ambient:true},'','#ambient');setAmbientOpen(true);return}if(key==='today')setDay(dayKey());setTab(key);window.scrollTo(0,0)};
  const openFocus=()=>{if(location.hash!=='#focus')history.pushState({focus:true},'','#focus');setFocusOpen(true)};
@@ -117,6 +145,7 @@ export default function Home(){
   <div className="title">{tab==='today'?<><p className="caption">{ready?new Date(now).toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'}):' '}</p><h1>{ready?greeting:'오늘'}</h1></>:<h1>{titles[tab]}</h1>}</div>
   <div className="mast-actions"><button className="status glass-button" onClick={()=>setTab('account')}><i data-state={/오류|오프라인/.test(syncing)?'warn':user?'ok':'local'}/>{syncing}</button>{tab==='today'&&<button className="glass-button round ambient-entry" aria-label="Ambient Mode" onClick={openAmbient}><Icon name="ambient"/></button>}</div>
  </header>
+ {notice&&<div role="status" className="notice">{notice}<button className="text" aria-label="알림 닫기" onClick={()=>setNotice('')}>확인</button></div>}
  {error&&<div role="alert" className="alert">{error}<button className="text" aria-label="알림 닫기" onClick={()=>setError('')}>닫기</button></div>}
  {tab!=='today'&&tab!=='account'&&<div className="datebar"><div className="glass-group"><button className="round" aria-label="이전 날" onClick={()=>shiftDay(-1)}><Icon name="left" size={18}/></button><input aria-label="기록 날짜" type="date" value={day} onChange={e=>e.target.value&&setDay(e.target.value)}/><button className="round" aria-label="다음 날" onClick={()=>shiftDay(1)}><Icon name="right" size={18}/></button></div>{day!==dayKey()&&<button className="glass-button" onClick={()=>setDay(dayKey())}>오늘</button>}</div>}
 
@@ -125,12 +154,13 @@ export default function Home(){
    <TodayRing subjects={store.subjects} minutes={todayMinutes} goal={goal} label={studied>=60?Math.floor(studied/60)+':'+String(Math.floor(studied)%60).padStart(2,'0'):Math.floor(studied)+'분'} caption={goal?`목표 ${hm(goal)} · ${rate}%`:'목표 미설정'}/>
    <div className="hero-side">
     <div className="chips">{store.subjects.filter(s=>todayMinutes[s.id]>=1).map(s=><span className="chip" key={s.id}><i style={{background:s.color}}/>{s.name} {hm(todayMinutes[s.id])}</span>)}{studied<1&&<span className="muted">아직 오늘 기록이 없어요</span>}</div>
+    {remote&&!running&&<p className="remote-chip chip"><i aria-hidden="true"/>다른 기기에서 {store.subjects.find(s=>s.id===remote.subject)?.name||'공부'} 집중 중 · {new Date(remote.start||remote.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false})}부터</p>}
     <p className="hero-next">{active?<>집중 중 · <strong>{active.title}</strong></>:next?<>다음 계획 · <strong>{next.title}</strong></>:todayPlans.length?'오늘 계획을 모두 마쳤어요':'오늘 계획을 추가해 보세요'}</p>
     <div className="hero-actions"><button className="tinted big" onClick={()=>{if(!running&&next)startPlan(next);else openFocus()}}><PlayGlyph/>{running?'집중 화면 열기':next?'다음 계획 시작':'집중 시작'}</button></div>
    </div>
   </section>
   <div className="today-grid">
-   <Planner sessions={rawStore.sessions} key={'today'+plannerKey} data={planner} save={savePlan} subjects={courses} day={dayKey()} today={true} focus={startPlan} running={!!running}/>
+   <Planner sessions={rawStore.sessions} key={'today'+plannerKey} data={planner} save={savePlan} subjects={courses} day={dayKey()} today={true} focus={startPlan} running={false}/>
    <div className="stack">
     <section className="glass group-card"><h2>다음 일정</h2><AgendaSummary cal={cal} now={now} plans={planner.plans.filter(p=>!planner.calendarLinks?.some(l=>l.plan===p.id))}/></section>
     <DayActivity store={store} day={today}/>
@@ -139,7 +169,7 @@ export default function Home(){
   </div>
  </>}
 
- {tab==='plan'&&<div className="plan-layout"><Planner sessions={rawStore.sessions} key={'plan'+plannerKey} data={planner} save={savePlan} subjects={courses} day={day} today={false} focus={startPlan} running={!!running}/><div className="stack"><StudyAgenda cal={cal} subjects={store.subjects}/><CalendarPanel cal={cal} day={day} range={calRange} setRange={setCalRange} planner={planner} save={savePlan} subjects={store.subjects}/></div></div>}
+ {tab==='plan'&&<div className="plan-layout"><Planner sessions={rawStore.sessions} key={'plan'+plannerKey} data={planner} save={savePlan} subjects={courses} day={day} today={false} focus={startPlan} running={false}/><div className="stack"><StudyAgenda cal={cal} subjects={store.subjects}/><CalendarPanel cal={cal} day={day} range={calRange} setRange={setCalRange} planner={planner} save={savePlan} subjects={store.subjects}/></div></div>}
 
  {tab==='grid'&&<div className="record-layout"><section className="glass grid-panel"><div className="panel-heading"><div><h2>하루의 기록</h2><p className="muted">한 칸 5분 · 누르거나 드래그해서 칠하기</p></div><JumpToHour/></div><p className="record-sum"><strong>{hm(daily)}</strong> 기록 · 계획 {planner.plans.filter(p=>p.day===day).reduce((a,p)=>a+p.estimate,0)}분</p><div className="grid-scroll"><div className="calendar-layer" aria-hidden="true"/><div className="minute-labels"><span/>{Array.from({length:12},(_,i)=><span key={i}>{String(i*5).padStart(2,'0')}</span>)}</div><div className="timegrid" onPointerLeave={()=>{drag.current=false}}>{Array.from({length:24},(_,hour)=><div className="hour-row" key={hour}><span className="hour">{String(hour).padStart(2,'0')}</span>{Array.from({length:12},(_,minute)=>{const slot=hour*12+minute,id=store.cells[cellKey(day,slot)]?.subject,subject=store.subjects.find(s=>s.id===id);return <button key={slot} className="cell" data-plan={!subject&&planned.has(slot)||undefined} style={{background:subject?.color||(planned.has(slot)?planned.get(slot)!.color+"4d":undefined)}} aria-label={`${hour}시 ${minute*5}분 ${subject?.name||'미기록'}`} aria-pressed={!!subject} onPointerDown={e=>{if(e.pointerType==='mouse'){e.preventDefault();drag.current=true;mark(slot);}}} onPointerEnter={()=>{if(drag.current)mark(slot)}} onClick={e=>{if(e.detail===0||!('PointerEvent'in window)||e.nativeEvent instanceof PointerEvent&&e.nativeEvent.pointerType!=='mouse')mark(slot)}}/>})}</div>)}</div></div></section>
   <aside className="brush glass"><h2>칠할 과목</h2><div className="subject-list">{courses.map(s=><button key={s.id} className={selected===s.id?'subject chosen':'subject'} aria-pressed={selected===s.id} onClick={()=>setSelected(s.id)}><i style={{background:s.color}}/>{s.name}<span>{hm(totals(store,day)[s.id]||0)}</span></button>)}<button className={selected===null?'subject chosen':'subject'} aria-pressed={selected===null} onClick={()=>setSelected(null)}><Icon name="erase" size={16}/>지우개</button></div>{addSubject}</aside></div>}
@@ -152,12 +182,12 @@ export default function Home(){
   <section className="settings-group"><h2>계정</h2><div className="glass account">{<GoogleAccount/>}{user&&<div className="row"><span>동기화</span><span className="muted">{status}</span><button className="text" onClick={()=>retry.current()}>다시 시도</button></div>}</div></section>
   <section className="settings-group"><h2>연결</h2>{tab==='account'&&<CalendarPanel cal={cal} day={day} range={calRange} setRange={setCalRange} planner={planner} save={savePlan} subjects={store.subjects}/>}<div className="glass account">{tab==="account"&&<SpotifyPlayer/>}</div></section>
   <section className="settings-group"><h2>과목</h2><div className="glass list">{courses.map(s=><div className="row" key={s.id}><i className="dot" style={{background:s.color}}/><span className="grow">{s.name}</span>{planner.goals[s.id]?<span className="muted">하루 {hm(planner.goals[s.id])}</span>:null}<button className="text danger" onClick={()=>{if(window.confirm(s.name+" 과목을 목록에서 삭제할까요? 기존 계획과 기록은 보존됩니다."))setStore(prev=>({...prev,subjects:prev.subjects.map(x=>x.id===s.id?{...x,archived:true}:x)}))}}>삭제</button></div>)}<div className="row">{addSubject}</div></div></section>
-  <section className="settings-group"><h2>Ambient Mode</h2><div className="glass list"><label className="row">텍스트 밝기 <span className="muted">{ambient.brightness}%</span><input type="range" min="5" max="100" value={ambient.brightness} onChange={e=>{const v={...ambient,brightness:Number(e.target.value)};writeLocal(plannerKey+'-ambient',v,user);setAmbient(v)}}/></label>{Object.entries(ambientItems).map(([id,label])=>{const key=id as keyof typeof ambientItems;return <label className="row ambient-row" key={id}><span className="grow">{label}</span><input type="checkbox" checked={ambient.visible[key]} onChange={e=>{const v={...ambient,visible:{...ambient.visible,[key]:e.target.checked}};writeLocal(plannerKey+'-ambient',v,user);setAmbient(v)}}/></label>})}<button className="row link" onClick={openAmbient}><span className="grow">Ambient 열기</span><Icon name="chevron" size={16}/></button></div></section>
+  <section className="settings-group"><h2>Ambient Mode</h2><div className="glass list"><label className="row">텍스트 밝기 <span className="muted">{ambient.brightness}%</span><input type="range" min="5" max="100" value={ambient.brightness} onChange={e=>{const v={...ambient,brightness:Number(e.target.value)};writeLocal(plannerKey+'-ambient',v,user);setAmbient(v)}}/></label>{Object.entries(ambientItems).map(([id,label])=>{const key=id as keyof typeof ambientItems;return <label className="row ambient-row" key={id}><span className="grow">{label}</span><input type="checkbox" checked={ambient.visible[key]} onChange={e=>{const v={...ambient,visible:{...ambient.visible,[key]:e.target.checked}};writeLocal(plannerKey+'-ambient',v,user);setAmbient(v)}}/></label>})}<label className="row ambient-row"><span className="grow">저전력 모드<small className="muted block">1분마다 갱신 · 위치 이동과 애니메이션 끔 · 이 기기에만 적용</small></span><input type="checkbox" checked={lowPower} onChange={e=>{setLowPower(e.target.checked);localStorage.setItem('studygrid-ambient-low',String(e.target.checked))}}/></label><button className="row link" onClick={openAmbient}><span className="grow">Ambient 열기</span><Icon name="chevron" size={16}/></button></div></section>
   <section className="settings-group"><h2>데이터</h2><div className="glass account"><BackupPanel key={user||"guest"} current={()=>snapshot(rawStore,planner,ambient)} owner={user} running={!!running}/></div></section>
   {tab==='account'&&<section className="settings-group"><h2>고급</h2><DockSettings {...dockOptions}/></section>}
   <p className="version">StudyGrid 3.0</p>
  </div>
  <footer className="page-footer">© 2026 Hyunseung Yu. All rights reserved.</footer></section>
- {focusOpen&&<FocusView running={!!running} elapsed={elapsed} subjects={courses} selected={running?running.subject:selected} choose={setSelected} toggle={toggleTimer} plan={active} next={running?undefined:next} startNext={()=>next&&startPlan(next)} today={duration(studied)} close={closeFocus} ambient={openAmbient}/>}
+ {focusOpen&&<FocusView running={!!running} elapsed={elapsed} subjects={courses} selected={running?running.subject:selected} choose={id=>{setSelected(id);if(running&&running.subject!==id)beginRunning(id)}} toggle={toggleTimer} remote={remote&&!running?`다른 기기에서 ${store.subjects.find(s=>s.id===remote.subject)?.name||'공부'} 집중 중이에요. 여기서 시작하면 그쪽은 자동으로 종료돼요.`:''} plan={active} next={running?undefined:next} startNext={()=>next&&startPlan(next)} today={duration(studied)} close={closeFocus} ambient={openAmbient}/>}
  </main>
 }

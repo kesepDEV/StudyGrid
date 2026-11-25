@@ -47,9 +47,9 @@ export function TodayRing({subjects,minutes,goal,label,caption}:{subjects:Subjec
 const clock=(s:number)=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60,p=(n:number)=>String(n).padStart(2,'0');return h?`${h}:${p(m)}:${p(x)}`:`${p(m)}:${p(x)}`};
 
 /** Full-screen focus session (opened with #focus). Starts, shows and ends the same timer the app already keeps. */
-export function FocusView({running,elapsed,subjects,selected,choose,toggle,plan,next,startNext,today,close,ambient}:{
+export function FocusView({running,elapsed,subjects,selected,choose,toggle,plan,next,startNext,today,close,ambient,remote}:{
  running:boolean;elapsed:number;subjects:Subject[];selected:string|null;choose:(id:string)=>void;toggle:()=>void;
- plan?:Plan;next?:Plan;startNext:()=>void;today:string;close:()=>void;ambient:()=>void}){
+ plan?:Plan;next?:Plan;startNext:()=>void;today:string;close:()=>void;ambient:()=>void;remote?:string}){
  const subject=subjects.find(s=>s.id===selected);
  const tint=subject?.color||'#A78BFA';
  const target=plan?plan.estimate*60:3600;
@@ -71,13 +71,14 @@ export function FocusView({running,elapsed,subjects,selected,choose,toggle,plan,
    <svg viewBox="0 0 290 290" aria-hidden="true"><circle cx="145" cy="145" r={r} className="dial-track"/><circle cx="145" cy="145" r={r} className="dial-fill" data-empty={progress<=0||undefined} strokeDasharray={`${progress*c} ${c}`}/></svg>
    <div className="dial-center"><strong>{clock(elapsed)}</strong><small>{running?(plan?`계획 ${plan.estimate}분 중 ${Math.round(progress*100)}%`:'자유 집중'):'시작하면 시간이 쌓여요'}</small></div>
   </div>
-  {!running&&<div className="focus-subjects" role="group" aria-label="과목">{subjects.map(s=><button key={s.id} aria-pressed={selected===s.id} onClick={()=>choose(s.id)}><i style={{background:s.color}}/>{s.name}</button>)}</div>}
+  {remote&&<p className="focus-remote">{remote}</p>}
+  {<div className="focus-subjects" role="group" aria-label={running?'다른 과목으로 전환':'과목'}>{subjects.map(s=><button key={s.id} aria-pressed={selected===s.id} onClick={()=>choose(s.id)}><i style={{background:s.color}}/>{s.name}</button>)}</div>}
   <div className="focus-actions">
    {running
     ? <button className="glass-button big danger" onClick={toggle}><StopGlyph/>종료하고 기록</button>
     : <><button className="tinted big" disabled={!selected} onClick={toggle}><PlayGlyph/>집중 시작</button>{next&&<button className="glass-button big" onClick={startNext}>다음 계획 · {next.title}</button>}</>}
   </div>
-  <p className="focus-note">오늘 총 {today}</p>
+  <p className="focus-note">{running?'다른 과목을 누르면 지금 기록을 마치고 바로 전환돼요 · ':''}오늘 총 {today}</p>
   <div className="focus-music"><SpotifyPlayer ambient controls/></div>
  </section>;
 }

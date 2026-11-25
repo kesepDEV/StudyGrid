@@ -62,17 +62,29 @@ export function useCalendar(day:string,range:string){
  const identity=list.find(c=>c.primary)?.id;
  useEffect(()=>{if(!grant)return;let live=true;pages<Cal>('users/me/calendarList',new URLSearchParams()).then(items=>{if(!live)return;const primary=items.find(c=>c.primary)?.id||'';const saved=JSON.parse(localStorage.getItem('studygrid-cal-'+primary)||'{}');select(items.filter(c=>saved.ids?saved.ids.includes(c.id):c.primary).map(c=>c.id));setDest(items.find(c=>c.id===saved.dest&&writable(c))?.id||items.find(c=>c.primary&&writable(c))?.id||'');setList(items);report('연결됨')}).catch(e=>{if(live)report(e.message)});return()=>{live=false}},[grant]);
  useEffect(()=>{if(identity)localStorage.setItem('studygrid-cal-'+identity,JSON.stringify({ids:selected,dest}))},[identity,selected,dest]);
- useEffect(()=>{let live=true;setRows([]);if(!grant||!list.length)return;
+ // Periodic refreshes and silent re-auth keep the current rows on screen; only a new day, range or calendar set clears them.
+ const shown=useRef('');
+ useEffect(()=>{let live=true;const query=JSON.stringify([day,range,selected,!!grant&&list.length>0]);if(shown.current!==query){shown.current=query;setRows([])}if(!grant||!list.length)return;
   const start=new Date(day+'T00:00:00');if(range==='week')start.setDate(start.getDate()-(start.getDay()+6)%7);if(range==='month')start.setDate(1);
   const end=new Date(start);if(range==='month')end.setMonth(end.getMonth()+1);else end.setDate(end.getDate()+(range==='week'?7:range==='ambient'?2:1));
-  Promise.all(selected.map(async source=>(await pages<Event>(path(source),new URLSearchParams({timeMin:start.toISOString(),timeMax:end.toISOString(),singleEvents:'true',orderBy:'startTime',timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone}))).map(e=>({...e,source})))).then(result=>{if(live){setRows(result.flat().sort((a,b)=>stamp(a.start)-stamp(b.start)));report('연결됨')}}).catch(e=>{if(live)report(e.message)});return()=>{live=false}
+  Promise.all(selected.map(async source=>(await pages<Event>(path(source),new URLSearchParams({timeMin:start.toISOString(),timeMax:end.toISOString(),singleEvents:'true',orderBy:'startTime',timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone}))).map(e=>({...e,source})))).then(result=>{if(live){const next=result.flat().sort((a,b)=>stamp(a.start)-stamp(b.start));setRows(prev=>JSON.stringify(prev)===JSON.stringify(next)?prev:next);report('연결됨')}}).catch(e=>{if(live)report(e.message)});return()=>{live=false}
  },[day,range,list,selected,grant,revision]);
  return {list,selected,select,dest,setDest,rows,status,writing,api,refresh:()=>bump(n=>n+1),authorize:()=>{localStorage.removeItem(declinedKey);authorize()},disconnect:()=>{localStorage.removeItem(approvedKey);localStorage.setItem(declinedKey,'1');if(grant)oauth()?.revoke(grant.access_token,()=>{});reset();report('미연결')}};
 }
 type Calendar=ReturnType<typeof useCalendar>;
+/** "12분 후", "오늘 14:30 · 3시간 후", "내일 09:00", "11월 28일 (토) 09:00"; all-day events show only the date. */
+export function eventLabel(e:{start:When},now:number){
+ const s=stamp(e.start),d=new Date(s),same=(a:number,b:number)=>new Date(a).toDateString()===new Date(b).toDateString();
+ const date=same(s,now)?'오늘':same(s,now+86400000)?'내일':d.toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'});
+ if(!e.start.dateTime)return (s<=now?'오늘':date)+' 종일';
+ if(s<=now)return '진행 중';
+ const min=Math.ceil((s-now)/60000),time=d.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
+ if(min<60)return min+'분 후';
+ return date+' '+time+(date==='오늘'?' · '+Math.floor(min/60)+'시간 후':'');
+}
 export function AgendaSummary({cal,now,current=true,next=true,plans=[]}:{cal:Calendar;now:number;current?:boolean;next?:boolean;plans?:Plan[]}){
  const rows=cal.rows.filter(e=>stamp(e.end)>now&&(stamp(e.start)<=now?current:next));
- return <div><small>Google Calendar · {cal.status}</small>{rows.slice(0,3).map(e=><p key={e.source+e.id}>{stamp(e.start)<=now?'진행 중':Math.ceil((stamp(e.start)-now)/60000)+'분 후'} · {e.summary}</p>)}{rows.slice(0,3).flatMap(e=>plans.filter(p=>p.startTime).map(p=>{const a=new Date(p.day+'T'+p.startTime).getTime(),minutes=Math.ceil((Math.min(a+p.estimate*60000,stamp(e.end))-Math.max(a,stamp(e.start)))/60000);return minutes>0?<small key={e.id+p.id}>{p.title} · {minutes}분 겹침 </small>:null}))}{cal.status==='연결됨'&&!rows.length&&<p>표시할 일정이 없어요.</p>}</div>
+ return <div><small>Google Calendar · {cal.status}</small>{rows.slice(0,3).map(e=><p key={e.source+e.id}>{eventLabel(e,now)} · {e.summary}</p>)}{rows.slice(0,3).flatMap(e=>plans.filter(p=>p.startTime).map(p=>{const a=new Date(p.day+'T'+p.startTime).getTime(),minutes=Math.ceil((Math.min(a+p.estimate*60000,stamp(e.end))-Math.max(a,stamp(e.start)))/60000);return minutes>0?<small key={e.id+p.id}>{p.title} · {minutes}분 겹침 </small>:null}))}{cal.status==='연결됨'&&!rows.length&&<p>표시할 일정이 없어요.</p>}</div>
 }
 export function studySubject(title:string,subjects:Subject[]){
  if(!title?.startsWith('/sg'))return;

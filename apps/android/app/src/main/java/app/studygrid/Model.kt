@@ -5,6 +5,7 @@ import java.time.ZoneId
 
 data class Subject(val id:String,val name:String,val color:String,val archived:Boolean=false)
 data class Cell(val day:String,val slot:Int,val subject:String?,val updatedAt:Long,val shares:Map<String,Long> = subject?.let{mapOf(it to 300000L)}?:emptyMap())
+data class RemoteFocus(val subject:String,val start:Long)
 data class Running(val start:Long,val subject:String,val planId:String?=null,val id:String=java.util.UUID.randomUUID().toString(),val anchor:Long=-1,val epoch:Int=-1,val paused:Boolean=false,val parts:List<Span> = emptyList())
 data class GridState(val subjects:List<Subject> = listOf(Subject("math","수학","#6366f1"),Subject("english","영어","#0d9488"),Subject("korean","국어","#db7c30")),val cells:Map<String,Cell> = emptyMap())
 fun key(day:String,slot:Int)="$day:$slot"
