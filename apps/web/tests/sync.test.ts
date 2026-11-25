@@ -29,3 +29,14 @@ test("archived subject wins against an independently seeded active copy",()=>{
  const stale=collect(data,{},()=>crypto.randomUUID());
  assert(reconcile(data,[...seed.pending!,...archived.pending!,...stale.pending!]).data.subjects.every(s=>s.archived));
 });
+test("a later session wins where it overlaps an earlier, forgotten one",()=>{
+ const store=emptyStore(),t0=new Date('2026-11-25T14:50:00').getTime(),h=3600000;
+ store.subjects=[...store.subjects,{id:'physics',name:'물리',color:'#f472b6'},{id:'bio',name:'생명',color:'#60a5fa'}];
+ store.sessions=[{id:'p',plan:null,subject:'physics',spans:[[t0,7*h]]},{id:'b',plan:null,subject:'bio',spans:[[t0+1.5*h,h]]}];
+ const cells=Object.values(project(store).cells);
+ const count=(id:string)=>cells.filter(c=>c.subject===id).length;
+ assert.equal(count('bio'),12);
+ assert.equal(count('physics'),72);
+ const total=cells.reduce((n,c)=>n+Object.values(c.portions||{}).reduce((a,b)=>a+b,0),0);
+ assert.equal(total,7*h);
+});

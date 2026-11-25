@@ -126,6 +126,15 @@ class GridViewModel(app:Application):AndroidViewModel(app) {
  init {loadPlanner()}
  private fun update(value:GridState){grid=value;repo.save(value)}
  fun paint(day:String,slot:Int,subject:String?){update(grid.paint(day,slot,subject))}
+ /** Deletes a finished session and the erasures made over it afterwards, so other sessions in that time show again. */
+ fun deleteSession(id:String){
+  val target=history.find{it.id==id}?:return
+  if(running?.id==id||busy)return
+  db.removeClosed(owner,id);history=sessions()
+  val zone=java.time.ZoneId.systemDefault();val cleared=grid.cells.toMutableMap()
+  target.spans.forEach{span->var t=span.start-span.start%300000;while(t<span.start+span.ms){val local=java.time.Instant.ofEpochMilli(t).atZone(zone);val k=key(local.toLocalDate().toString(),local.hour*12+local.minute/5);val c=cleared[k];if(c!=null&&c.subject==null&&c.updatedAt>=span.start)cleared.remove(k);t+=300000}}
+  if(cleared.size!=grid.cells.size)update(grid.copy(cells=cleared))
+ }
  val dailyTarget:Int get()=grid.subjects.filterNot{it.archived}.sumOf{goals[it.id]?:0}
  fun storeSubject(previous:Subject?,name:String,tint:String){
   if(name.isBlank())return
