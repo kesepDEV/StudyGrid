@@ -23,23 +23,41 @@ internal fun Running.recover(wall: Long, tick: Long, boot: Int, stoppedAt: Long?
  val confirmed = if (untilStop > 0) parts + Span(start, untilStop) else parts
  return copy(paused = true, anchor = RECOVERY_ANCHOR, parts = confirmed)
 }
+/** One owner per millisecond: where sessions overlap, the one that started later wins (an older timer
+ * was probably left running). `until` keeps the original span end that manual edits are compared to. */
+internal data class Piece(val session:Session,val start:Long,val ms:Long,val until:Long)
+internal fun exclusive(history:List<Session>):List<Piece>{
+ val spans=history.flatMap{s->s.spans.filter{it.ms>0}.map{Triple(s,it.start,it.start+it.ms)}}.sortedWith(compareBy({it.second},{it.first.id}))
+ val cuts=spans.flatMap{listOf(it.second,it.third)}.distinct().sorted()
+ val out=mutableListOf<Piece>();val active=mutableListOf<Triple<Session,Long,Long>>();var next=0
+ for(i in 0 until cuts.size-1){
+  val a=cuts[i];val b=cuts[i+1]
+  while(next<spans.size&&spans[next].second<=a)active.add(spans[next++])
+  active.removeAll{it.third<=a}
+  val win=active.lastOrNull()?:continue
+  val last=out.lastOrNull()
+  if(last!=null&&last.session===win.first&&last.until==win.third&&last.start+last.ms==a)out[out.size-1]=last.copy(ms=last.ms+(b-a))
+  else out.add(Piece(win.first,a,b-a,win.third))
+ }
+ return out
+}
 internal fun GridState.project(history:List<Session>,zone:ZoneId=ZoneId.systemDefault()):GridState{
  val result=cells.toMutableMap()
  val contributions=mutableMapOf<String,MutableMap<String,Long>>()
  val covered=mutableMapOf<String,Long>()
- val spans=history.flatMap{s->s.spans.map{s to it}}.sortedWith(compareBy({it.second.start},{it.first.id}))
- for((session,span) in spans){
-  var t=span.start;val end=t+span.ms
+ for(piece in exclusive(history)){
+  val session=piece.session
+  var t=piece.start;val end=t+piece.ms
   while(t<end){
    val local=Instant.ofEpochMilli(t).atZone(zone);val day=local.toLocalDate().toString();val slot=local.hour*12+local.minute/5
    val stop=minOf(end,t+300000-(local.minute%5*60000+local.second*1000+local.nano/1000000))
    val k=key(day,slot);val manual=cells[k]
-   if(manual==null||manual.updatedAt<span.start+span.ms){
+   if(manual==null||manual.updatedAt<piece.until){
     val remaining=stop-maxOf(t,covered[k]?:t);if(remaining<=0){t=stop;continue};covered[k]=stop
     val shares=contributions.getOrPut(k){mutableMapOf()};shares[session.subject]=(shares[session.subject]?:0)+remaining
     val counted=shares.toMutableMap()
     manual?.subject?.let{counted[it]=(counted[it]?:0)+(300000-shares.values.sum()).coerceAtLeast(0)}
-    result[k]=Cell(day,slot,counted.maxBy{it.value}.key,maxOf(end,manual?.updatedAt?:0),counted)
+    result[k]=Cell(day,slot,counted.maxBy{it.value}.key,maxOf(piece.until,manual?.updatedAt?:0),counted)
    }
    t=stop
   }

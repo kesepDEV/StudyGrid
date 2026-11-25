@@ -232,16 +232,18 @@ internal fun ambientWhen(e:Agenda,now:Long):String{
  val zone=java.time.ZoneId.systemDefault()
  val start=day.atStartOfDay(zone).toInstant().toEpochMilli()
  val end=day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
- val rows=remember(vm.recordedSessions,day){vm.recordedSessions.flatMap{session->session.spans.filter{it.start<end && it.start+it.ms>start}.map{session.subject to it}}.sortedBy{it.second.start}}
+ val rows=remember(vm.recordedSessions,day){vm.recordedSessions.flatMap{session->session.spans.filter{it.start<end && it.start+it.ms>start}.map{session to it}}.sortedBy{it.second.start}}
+ var confirm by remember{mutableStateOf<Session?>(null)}
  var expanded by remember(day){mutableStateOf(false)}
  fun stamp(ms:Long)=java.time.Instant.ofEpochMilli(ms).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm"))
  Glass{
   SectionTitle("집중 기록")
   if(rows.isEmpty())Text("이날의 집중 기록이 없어요.",color=muted)
-  (if(expanded)rows else rows.take(3)).forEach{(id,span)->
+  (if(expanded)rows else rows.take(3)).forEach{(session,span)->val id=session.subject
    val from=maxOf(start,span.start);val to=minOf(end,span.start+span.ms)
-   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Column{Text(vm.grid.subjects.find{it.id==id}?.name?:"과목");Text(stamp(from)+" – "+stamp(to),color=muted,style=MaterialTheme.typography.bodySmall)};Text(elapsedText(to-from),color=accent)}
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Column{Text(vm.grid.subjects.find{it.id==id}?.name?:"과목");Text(stamp(from)+" – "+stamp(to),color=muted,style=MaterialTheme.typography.bodySmall)};Row(verticalAlignment=Alignment.CenterVertically){Text(elapsedText(to-from),color=accent);TextButton(onClick={confirm=session}){Text("삭제",color=danger)}}}
   }
   if(rows.size>3)TextButton(onClick={expanded=!expanded}){Text(if(expanded)"접기" else "전체 기록 보기")}
  }
+ confirm?.let{s->AlertDialog(onDismissRequest={confirm=null},title={Text("집중 기록 삭제")},text={Text((vm.grid.subjects.find{it.id==s.subject}?.name?:"이")+" 기록("+s.spans.sumOf{it.ms}/60000+"분)을 삭제할까요? 이 기록 때문에 지웠던 칸도 함께 되돌려 다른 기록이 다시 보이게 됩니다.")},confirmButton={TextButton(onClick={vm.deleteSession(s.id);confirm=null}){Text("삭제",color=danger)}},dismissButton={TextButton(onClick={confirm=null}){Text("취소")}})}
 }

@@ -141,7 +141,7 @@ main.studio-shell{position:relative;z-index:1;min-height:100dvh;padding:max(20px
 .goal-bar>div:first-child{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .goal-bar span{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
 .goal-bar small{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
-.record-line{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;min-height:48px;border-top:1px solid var(--hair);font-size:14px}
+.record-line{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:12px;align-items:center;min-height:48px;border-top:1px solid var(--hair);font-size:14px}
 .record-line time{color:var(--muted);font-variant-numeric:tabular-nums}
 .record-line strong{border-left:3px solid;padding-left:8px;font-weight:600}
 .record-line span{font-variant-numeric:tabular-nums;color:var(--ink-2)}
@@ -293,3 +293,4 @@ main.studio-shell{position:relative;z-index:1;min-height:100dvh;padding:max(20px
 .focus-music .amb-actions{color:var(--ink-2)}
 
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.record-remove{min-height:32px;font-size:13px;padding:0 4px}
