@@ -6,6 +6,8 @@
 import {createClient} from 'npm:@supabase/supabase-js@2';
 
 const allowed=new Set(['https://stdgrid.vercel.app','http://localhost:3000']);
+// 'postmessage' is the GIS popup; the others are full-page redirects back to the app.
+const redirects=new Set(['postmessage','https://stdgrid.vercel.app/','http://localhost:3000/']);
 const url=Deno.env.get('SUPABASE_URL')!;
 const secret=(()=>{try{return JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')||'{}').default}catch{return undefined}})()||Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const admin=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
@@ -38,10 +40,12 @@ Deno.serve(async req=>{
   return reply(req,200,{ok:true});
  }
  if(req.method!=='POST')return reply(req,405,{error:'method'});
- const body=await req.json().catch(()=>({})) as {code?:string};
+ const body=await req.json().catch(()=>({})) as {code?:string;redirect_uri?:string};
+ const redirect=body.redirect_uri||'postmessage';
+ if(!redirects.has(redirect))return reply(req,400,{error:'redirect_uri'});
 
  if(body.code){
-  const {ok,data}=await google({code:body.code,grant_type:'authorization_code',redirect_uri:'postmessage'});
+  const {ok,data}=await google({code:body.code,grant_type:'authorization_code',redirect_uri:redirect});
   if(!ok||!data.access_token)return reply(req,400,{error:data.error||'exchange'});
   if(data.refresh_token){
    const {error}=await table.upsert({user_id:user.id,refresh_token:data.refresh_token,scope:data.scope||'',updated_at:new Date().toISOString()});

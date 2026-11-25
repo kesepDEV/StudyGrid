@@ -27,6 +27,20 @@ async function server(method:'POST'|'DELETE',body?:object):Promise<{access_token
   return r.status===404&&j.error!=='reconnect'?null:j;
  }catch{return null}
 }
+const stateKey='studygrid-calendar-state';
+const redirectUri=()=>location.origin+'/';
+/** Full-page Google consent (like YouTube's sign-in): used when the browser will not open Google's popup. */
+function consentByRedirect(hint?:string){
+ const state=crypto.randomUUID();sessionStorage.setItem(stateKey,state);
+ location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID!,redirect_uri:redirectUri(),response_type:'code',scope:scopes,access_type:'offline',include_granted_scopes:'true',prompt:'consent',state,...(hint?{login_hint:hint}:{})}));
+}
+/** The code Google sent back after consentByRedirect, removed from the address bar. */
+function takeRedirectCode():string|null{
+ const q=new URLSearchParams(location.search),code=q.get('code'),state=q.get('state');
+ if(!state||state!==sessionStorage.getItem(stateKey))return null;
+ sessionStorage.removeItem(stateKey);history.replaceState(null,'',location.pathname+location.hash);
+ return code;
+}
 const oauth=()=> (window as Window & {google?:{accounts:{oauth2:OAuth}}}).google?.accounts.oauth2;
 const stamp=(w:When)=>new Date(w.dateTime||w.date+'T00:00:00').getTime();
 const path=(calendar:string,event='')=>'calendars/'+encodeURIComponent(calendar)+'/events'+(event?'/'+encodeURIComponent(event):'');
@@ -61,9 +75,9 @@ export function useCalendar(day:string,range:string){
   const r=await server('POST',{});
   if(key!==serial.current)return;pending.current=false;
   if(r?.access_token){mode.current='server';accept(r as Grant)}
-  else if(r?.error==='reconnect'){mode.current='reconnect';if(!grantRef.current)report(reconnect)}
-  else if(r?.error==='signin'){if(!grantRef.current)report(waiting)}
-  else if(r===null){mode.current='legacy';stale.current=true;if(!grantRef.current)report(waiting)}
+  else if(r?.error==='reconnect'){mode.current='reconnect';if(!grantRef.current&&localStorage.getItem(approvedKey))report(reconnect)}
+  else if(r?.error==='signin'){if(!grantRef.current&&localStorage.getItem(approvedKey))report(waiting)}
+  else if(r===null){mode.current='legacy';stale.current=true;if(!grantRef.current&&localStorage.getItem(approvedKey))report(waiting)}
   else if(!grantRef.current)report('Calendar 연결 확인 중 오류 · 잠시 후 다시 시도해요');
  }
  /** Connect button: one consent popup that lets the server keep the connection from then on. */
@@ -81,7 +95,7 @@ export function useCalendar(day:string,range:string){
     if(r?.access_token){mode.current='server';accept(r as Grant)}
     else if(r===null){mode.current='legacy';legacy(false)}
     else report('Calendar 연결에 실패했어요 · '+(r.error||'다시 시도해 주세요'))},
-   error_callback:(e:{type?:string})=>{if(key!==serial.current)return;pending.current=false;report(e?.type==='popup_failed_to_open'?'팝업이 차단됐어요 · 주소창 오른쪽의 팝업 차단 아이콘에서 stdgrid.vercel.app을 허용하고 다시 눌러 주세요.':'인증 창을 열지 못했거나 취소됐어요.')}}).requestCode()
+   error_callback:(e:{type?:string})=>{if(key!==serial.current)return;pending.current=false;if(e?.type==='popup_failed_to_open'&&signedIn.current){report('Google 동의 화면으로 이동해요');void googleAuth?.getSession().then(({data})=>consentByRedirect(data.session?.user.email));return}report(e?.type==='popup_failed_to_open'?'팝업이 차단됐어요 · 주소창 오른쪽의 팝업 차단 아이콘에서 stdgrid.vercel.app을 허용하고 다시 눌러 주세요.':'인증 창을 열지 못했거나 취소됐어요.')}}).requestCode()
  }
  useEffect(()=>{if(!grant)return;const t=setTimeout(()=>{if(mode.current==='server')void renew();else stale.current=true},Math.max(0,grant.expires_in-300)*1000);return()=>clearTimeout(t)},[grant]);
  const renewRef=useRef(renew);renewRef.current=renew;
@@ -89,7 +103,7 @@ export function useCalendar(day:string,range:string){
  // run on the next click anywhere in the app (a key press cannot open a popup).
  const authorizeRef=useRef(legacy);authorizeRef.current=legacy;
  useEffect(()=>{
-  const sub=googleAuth?.onAuthStateChange((_e,session)=>{signedIn.current=!!session;if(session&&localStorage.getItem(approvedKey)&&!grantRef.current)void renewRef.current()});
+  const sub=googleAuth?.onAuthStateChange((_e,session)=>{signedIn.current=!!session;if(session&&!localStorage.getItem(declinedKey)&&!grantRef.current)void renewRef.current()});
   void googleAuth?.getSession().then(({data})=>{signedIn.current=!!data.session});
   function gesture(e:MouseEvent){
    if((e.target as Element|null)?.closest?.('[data-cal-connect]'))return;
@@ -110,7 +124,14 @@ export function useCalendar(day:string,range:string){
  }
  async function pages<T>(route:string,params:URLSearchParams){const all:T[]=[];let token='';do{if(token)params.set('pageToken',token);const page:{items?:T[];nextPageToken?:string}=await api(route+'?'+params);all.push(...page.items||[]);token=page.nextPageToken||''}while(token);return all}
  useEffect(()=>{if(!grant)return;const refresh=()=>{if(!document.hidden)bump(n=>n+1)};const timer=setInterval(refresh,60000);document.addEventListener("visibilitychange",refresh);return()=>{clearInterval(timer);document.removeEventListener("visibilitychange",refresh)}},[grant]);
- useEffect(()=>{if(!localStorage.getItem(approvedKey))return;const g=savedGrant();if(g){setGrant(g);report('조회 중')}else{report('연결 중');void renew()}},[]);
+ useEffect(()=>{
+  const code=takeRedirectCode();
+  if(code){report('연결 중');pending.current=true;void server('POST',{code,redirect_uri:redirectUri()}).then(r=>{pending.current=false;
+   if(r?.access_token){mode.current='server';accept(r as Grant)}else report('Calendar 연결에 실패했어요 · '+(r?.error||'다시 시도해 주세요'))});return}
+  // Signed in on a new device: the server may already hold this account's connection, so no button press is needed.
+  const g=localStorage.getItem(approvedKey)?savedGrant():null;
+  if(g){setGrant(g);report('조회 중')}else if(!localStorage.getItem(declinedKey)){if(localStorage.getItem(approvedKey))report('연결 중');void renew()}
+ },[]);
  const identity=list.find(c=>c.primary)?.id;
  useEffect(()=>{if(!grant)return;let live=true;pages<Cal>('users/me/calendarList',new URLSearchParams()).then(items=>{if(!live)return;const primary=items.find(c=>c.primary)?.id||'';const saved=JSON.parse(localStorage.getItem('studygrid-cal-'+primary)||'{}');select(items.filter(c=>saved.ids?saved.ids.includes(c.id):c.primary).map(c=>c.id));setDest(items.find(c=>c.id===saved.dest&&writable(c))?.id||items.find(c=>c.primary&&writable(c))?.id||'');setList(items);report('연결됨')}).catch(e=>{if(live)report(e.message)});return()=>{live=false}},[grant]);
  useEffect(()=>{if(identity)localStorage.setItem('studygrid-cal-'+identity,JSON.stringify({ids:selected,dest}))},[identity,selected,dest]);
