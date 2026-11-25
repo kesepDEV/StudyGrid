@@ -1,11 +1,11 @@
 'use client';
 import {useMemo, useState} from 'react';
 import {duration, type Store} from '../lib/model';
-import {Icon, PlayGlyph} from './views';
+import {Icon} from './views';
 
 const sections = [['today','오늘'],['plan','계획'],['grid','기록'],['stats','분석'],['ambient','Ambient'],['account','설정']];
-export function Sidebar({tab, choose, focus, running}:{tab:string;choose:(id:string)=>void;focus:()=>void;running:boolean}) {
- return <aside className="rail"><div className="rail-brand"><span className="brandmark" aria-hidden="true"><i/><i/><i/><i/></span>StudyGrid</div><nav aria-label="주 메뉴">{sections.map(([id,label])=><button key={id} aria-current={tab===id?'page':undefined} onClick={()=>choose(id)}><Icon name={id}/>{label}</button>)}</nav><button className="tinted rail-focus" onClick={focus}><PlayGlyph size={16}/>{running?'집중 중':'집중 시작'}</button></aside>;
+export function Sidebar({tab, choose, subjects}:{tab:string;choose:(id:string)=>void;subjects:{id:string;name:string;color:string}[]}) {
+ return <aside className="rail"><div className="rail-brand"><span className="brandmark" aria-hidden="true"><i/><i/><i/><i/></span>StudyGrid</div><nav aria-label="주 메뉴">{sections.map(([id,label])=><button key={id} aria-current={tab===id?'page':undefined} onClick={()=>choose(id)}><Icon name={id}/>{label}</button>)}</nav>{subjects.length>0&&<div className="rail-subjects"><p>과목</p>{subjects.map(s=><span key={s.id}><i style={{background:s.color}}/>{s.name}</span>)}</div>}</aside>;
 }
 export function DayActivity({store,day}:{store:Store;day:string}) {
  const hours=useMemo(()=>{const values=Array<number>(24).fill(0);for(const cell of Object.values(store.cells))if(cell.day===day&&cell.subject)values[Math.floor(cell.slot/12)]+=cell.portions?Object.values(cell.portions).reduce((a,b)=>a+b,0)/60000:5;return values},[day,store]);

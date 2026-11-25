@@ -397,3 +397,20 @@ main.studio-shell{position:relative;z-index:1;min-height:100dvh;padding:max(20px
 }
 .dash-hero .ring-center small{font-size:12px;max-width:72%;text-align:center;line-height:1.3}
 @media(max-width:599px){.dash-hero .ring-center small{display:none}}
+
+/* 3.2 match the canvas: sidebar subjects, header pill, thin ring, light behind the hero */
+.rail-subjects{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:20px;background:rgba(255,255,255,.05)}
+.rail-subjects p{font-size:12px;font-weight:600;color:var(--muted)}
+.rail-subjects span{display:flex;align-items:center;gap:8px;font-size:14px}
+.rail-subjects i{width:8px;height:8px;border-radius:50%}
+.ambient-pill{display:none}
+@media(min-width:1000px){
+ .ambient-pill{display:inline-flex;min-height:40px;padding:0 16px;font-size:14px;font-weight:600}
+ .workspace[data-tab=today] .mast h1{font-size:36px}
+ .workspace[data-tab=today]::before{content:"";position:absolute;left:4%;top:-120px;width:680px;height:680px;border-radius:50%;background:radial-gradient(circle,rgba(167,139,250,.24),rgba(167,139,250,0) 66%);pointer-events:none;z-index:-1}
+ .dash-hero .today-ring{width:168px;height:168px}
+}
+.workspace{position:relative;isolation:isolate}
+.dash-hero .ring-center small:first-child{display:none}
+.dash-hero .ring-center strong{font-weight:250}
+.dash-hero .ring-center small{font-size:11px;white-space:normal;max-width:64%}
