@@ -4,7 +4,10 @@ import Script from 'next/script';
 import {dayKey,type Subject} from '../lib/model';
 import type {Plan,PlannerData} from './planner';
 import {googleAuth} from '../lib/google-auth';
-const approvedKey='studygrid-calendar-approved',declinedKey='studygrid-calendar-declined';
+const approvedKey='studygrid-calendar-approved',declinedKey='studygrid-calendar-declined',tokenKey='studygrid-calendar-token';
+// The read-only Calendar token (about an hour) survives reloads and app restarts, so reopening the
+// PWA does not open Google's token popup again until the token is close to expiring.
+function savedGrant():Grant|null{try{const g=JSON.parse(localStorage.getItem(tokenKey)||'null') as (Grant&{expires_at:number})|null;const left=g?(g.expires_at-Date.now())/1000:0;return g&&left>300?{...g,expires_in:left}:null}catch{return null}}
 const waiting='연결 대기 · 화면을 한 번 누르면 다시 연결돼요';
 type Cal={id:string;summary:string;primary?:boolean;accessRole:string;backgroundColor:string};
 type When={date?:string;dateTime?:string;timeZone?:string};
@@ -21,7 +24,7 @@ export function useCalendar(day:string,range:string){
  const serial=useRef(0),pending=useRef(false),stale=useRef(false),grantRef=useRef<Grant|null>(null),signedIn=useRef(false);
  grantRef.current=grant;
  const writing=!!grant?.scope.split(' ').includes('https://www.googleapis.com/auth/calendar.events');
- function reset(){serial.current++;pending.current=false;stale.current=false;setGrant(null);setList([]);setRows([]);select([]);setDest('')}
+ function reset(){localStorage.removeItem(tokenKey);serial.current++;pending.current=false;stale.current=false;setGrant(null);setList([]);setRows([]);select([]);setDest('')}
  function authorize(silent=false){
   const sdk=oauth();if(!sdk){report('Google 인증을 불러오는 중입니다. 다시 시도하세요.');return}
   if(pending.current)return;
@@ -30,7 +33,7 @@ export function useCalendar(day:string,range:string){
    callback:(g:Grant)=>{if(key!==serial.current)return;pending.current=false;
     if(g.error){if(silent)report(waiting);else{localStorage.setItem(declinedKey,'1');report('캘린더 승인이 취소됐어요.')}return}
     stale.current=false;const fresh=!grantRef.current;if(fresh){setRows([]);setList([]);select([])}
-    setGrant(g);localStorage.setItem(approvedKey,'1');localStorage.removeItem(declinedKey);if(fresh)report('조회 중')},
+    setGrant(g);localStorage.setItem(tokenKey,JSON.stringify({...g,expires_at:Date.now()+g.expires_in*1000}));localStorage.setItem(approvedKey,'1');localStorage.removeItem(declinedKey);if(fresh)report('조회 중')},
    error_callback:()=>{if(key!==serial.current)return;pending.current=false;report(silent?waiting:'인증 창을 열지 못했거나 취소됐어요.')}}).requestAccessToken(silent?{prompt:"none"}:undefined)
  }
  useEffect(()=>{if(!grant)return;const t=setTimeout(()=>{stale.current=true},Math.max(0,grant.expires_in-300)*1000);return()=>clearTimeout(t)},[grant]);
@@ -52,13 +55,13 @@ export function useCalendar(day:string,range:string){
  async function api<T>(route:string,init?:RequestInit):Promise<T>{
   if(!grant)throw Error('다시 연결하세요.');
   const res=await fetch('https://www.googleapis.com/calendar/v3/'+route,{...init,headers:{Authorization:'Bearer '+grant.access_token,'Content-Type':'application/json',...init?.headers}});
-  if(res.status===401){stale.current=true;report(waiting);throw Error('Calendar 재인증이 필요해요.')}
+  if(res.status===401){localStorage.removeItem(tokenKey);stale.current=true;report(waiting);throw Error('Calendar 재인증이 필요해요.')}
   if(!res.ok)throw Error(res.status===412?'일정이 변경됐어요. 새로고침하세요.':'Calendar 요청 실패 ('+res.status+') · 권한과 연결을 확인하세요.');
   return res.status===204?null as T:res.json();
  }
  async function pages<T>(route:string,params:URLSearchParams){const all:T[]=[];let token='';do{if(token)params.set('pageToken',token);const page:{items?:T[];nextPageToken?:string}=await api(route+'?'+params);all.push(...page.items||[]);token=page.nextPageToken||''}while(token);return all}
  useEffect(()=>{if(!grant)return;const refresh=()=>{if(!document.hidden)bump(n=>n+1)};const timer=setInterval(refresh,60000);document.addEventListener("visibilitychange",refresh);return()=>{clearInterval(timer);document.removeEventListener("visibilitychange",refresh)}},[grant]);
- useEffect(()=>{if(localStorage.getItem(approvedKey))report(waiting)},[]);
+ useEffect(()=>{if(!localStorage.getItem(approvedKey))return;const g=savedGrant();if(g){setGrant(g);report('조회 중')}else report(waiting)},[]);
  const identity=list.find(c=>c.primary)?.id;
  useEffect(()=>{if(!grant)return;let live=true;pages<Cal>('users/me/calendarList',new URLSearchParams()).then(items=>{if(!live)return;const primary=items.find(c=>c.primary)?.id||'';const saved=JSON.parse(localStorage.getItem('studygrid-cal-'+primary)||'{}');select(items.filter(c=>saved.ids?saved.ids.includes(c.id):c.primary).map(c=>c.id));setDest(items.find(c=>c.id===saved.dest&&writable(c))?.id||items.find(c=>c.primary&&writable(c))?.id||'');setList(items);report('연결됨')}).catch(e=>{if(live)report(e.message)});return()=>{live=false}},[grant]);
  useEffect(()=>{if(identity)localStorage.setItem('studygrid-cal-'+identity,JSON.stringify({ids:selected,dest}))},[identity,selected,dest]);
