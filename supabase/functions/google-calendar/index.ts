@@ -3,7 +3,7 @@
 // POST {}      -> returns a fresh access token from the stored refresh token
 // DELETE       -> revokes and forgets the stored refresh token
 // The caller must send the user's Supabase session in Authorization: Bearer <jwt>.
-import {createClient} from 'npm:@supabase/supabase-js@2.49.4';
+import {createClient} from 'npm:@supabase/supabase-js@2';
 
 const allowed=new Set(['https://stdgrid.vercel.app','http://localhost:3000']);
 const url=Deno.env.get('SUPABASE_URL')!;
