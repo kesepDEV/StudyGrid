@@ -18,7 +18,7 @@ const scopes='https://www.googleapis.com/auth/calendar.calendarlist.readonly htt
 const reconnect='다시 연결이 필요해요 · 설정에서 Google Calendar 연결을 눌러 주세요';
 /** Calls the google-calendar Edge Function with the signed-in Supabase session. null: unavailable (signed out, not configured, offline). */
 async function server(method:'POST'|'DELETE',body?:object):Promise<{access_token?:string;expires_in?:number;scope?:string;error?:string}|null>{
- const session=(await googleAuth?.getSession())?.data.session;if(!session)return null;
+ const session=(await googleAuth?.getSession())?.data.session;if(!session)return {error:'signin'};
  try{
   const r=await fetch(process.env.NEXT_PUBLIC_SUPABASE_URL+'/functions/v1/google-calendar',{method,cache:'no-store',headers:{Authorization:'Bearer '+session.access_token,apikey:process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
   if(r.status===503||r.status===401)return null;
@@ -52,7 +52,7 @@ export function useCalendar(day:string,range:string){
    callback:(g:Grant)=>{if(key!==serial.current)return;pending.current=false;
     if(g.error){if(silent)report(waiting);else{localStorage.setItem(declinedKey,'1');report('캘린더 승인이 취소됐어요.')}return}
     accept(g)},
-   error_callback:()=>{if(key!==serial.current)return;pending.current=false;report(silent?waiting:'인증 창을 열지 못했거나 취소됐어요.')}}).requestAccessToken(silent?{prompt:"none"}:undefined)
+   error_callback:(e:{type?:string})=>{if(key!==serial.current)return;pending.current=false;report(silent?waiting:e?.type==='popup_failed_to_open'?'팝업이 차단됐어요 · 주소창 오른쪽의 팝업 차단 아이콘에서 stdgrid.vercel.app을 허용하고 다시 눌러 주세요.':'인증 창을 열지 못했거나 취소됐어요.')}}).requestAccessToken(silent?{prompt:"none"}:undefined)
  }
  /** Silent renewal through the google-calendar Edge Function: no popup, no gesture needed. */
  async function renew(){
@@ -62,6 +62,7 @@ export function useCalendar(day:string,range:string){
   if(key!==serial.current)return;pending.current=false;
   if(r?.access_token){mode.current='server';accept(r as Grant)}
   else if(r?.error==='reconnect'){mode.current='reconnect';if(!grantRef.current)report(reconnect)}
+  else if(r?.error==='signin'){if(!grantRef.current)report(waiting)}
   else if(r===null){mode.current='legacy';stale.current=true;if(!grantRef.current)report(waiting)}
   else if(!grantRef.current)report('Calendar 연결 확인 중 오류 · 잠시 후 다시 시도해요');
  }
@@ -69,6 +70,7 @@ export function useCalendar(day:string,range:string){
  function authorize(){
   const sdk=oauth();if(!sdk){report('Google 인증을 불러오는 중입니다. 다시 시도하세요.');return}
   if(mode.current==='legacy'||!signedIn.current){legacy(false);return}
+  pending.current=false;
   const key=++serial.current;pending.current=true;
   sdk.initCodeClient({client_id:process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID,scope:scopes,ux_mode:'popup',
    callback:async({code,error}:{code?:string;error?:string})=>{
@@ -79,24 +81,25 @@ export function useCalendar(day:string,range:string){
     if(r?.access_token){mode.current='server';accept(r as Grant)}
     else if(r===null){mode.current='legacy';legacy(false)}
     else report('Calendar 연결에 실패했어요 · '+(r.error||'다시 시도해 주세요'))},
-   error_callback:()=>{if(key!==serial.current)return;pending.current=false;report('인증 창을 열지 못했거나 취소됐어요.')}}).requestCode()
+   error_callback:(e:{type?:string})=>{if(key!==serial.current)return;pending.current=false;report(e?.type==='popup_failed_to_open'?'팝업이 차단됐어요 · 주소창 오른쪽의 팝업 차단 아이콘에서 stdgrid.vercel.app을 허용하고 다시 눌러 주세요.':'인증 창을 열지 못했거나 취소됐어요.')}}).requestCode()
  }
  useEffect(()=>{if(!grant)return;const t=setTimeout(()=>{if(mode.current==='server')void renew();else stale.current=true},Math.max(0,grant.expires_in-300)*1000);return()=>clearTimeout(t)},[grant]);
  const renewRef=useRef(renew);renewRef.current=renew;
  // Legacy mode only: Google opens the token popup only inside a user gesture, so renewals
- // run on the next click or key press anywhere in the app.
+ // run on the next click anywhere in the app (a key press cannot open a popup).
  const authorizeRef=useRef(legacy);authorizeRef.current=legacy;
  useEffect(()=>{
   const sub=googleAuth?.onAuthStateChange((_e,session)=>{signedIn.current=!!session;if(session&&localStorage.getItem(approvedKey)&&!grantRef.current)void renewRef.current()});
   void googleAuth?.getSession().then(({data})=>{signedIn.current=!!data.session});
-  function gesture(){
+  function gesture(e:MouseEvent){
+   if((e.target as Element|null)?.closest?.('[data-cal-connect]'))return;
    if(mode.current!=='legacy'||pending.current||!oauth()||(grantRef.current&&!stale.current))return;
    const approved=!!localStorage.getItem(approvedKey);
    if(!approved&&(!signedIn.current||localStorage.getItem(declinedKey)))return;
    authorizeRef.current(approved);
   }
-  document.addEventListener('click',gesture,true);document.addEventListener('keydown',gesture,true);
-  return()=>{sub?.data.subscription.unsubscribe();document.removeEventListener('click',gesture,true);document.removeEventListener('keydown',gesture,true)};
+  document.addEventListener('click',gesture,true);
+  return()=>{sub?.data.subscription.unsubscribe();document.removeEventListener('click',gesture,true)};
  },[]);
  async function api<T>(route:string,init?:RequestInit):Promise<T>{
   if(!grant)throw Error('다시 연결하세요.');
@@ -151,5 +154,5 @@ export function plannedSlots(rows:Event[],subjects:Subject[],day:string){
  }return slots
 }
 export function CalendarPanel({cal,range,setRange}:{cal:Calendar;day:string;planner:PlannerData;save:(d:PlannerData)=>void;subjects:Subject[];range:string;setRange:(s:string)=>void}){
- return <section className="glass cal-panel"><Script src="https://accounts.google.com/gsi/client"/><h2>Google Calendar</h2><p>{cal.status}</p><button onClick={()=>cal.authorize()}>읽기 연결</button>{cal.list.length>0&&<><button onClick={cal.disconnect}>연결 해제</button><button onClick={cal.refresh}>새로고침</button>{cal.list.map(c=><label key={c.id}><input type="checkbox" checked={cal.selected.includes(c.id)} onChange={e=>cal.select(e.target.checked?[...cal.selected,c.id]:cal.selected.filter(id=>id!==c.id))}/>{c.summary}</label>)}<select aria-label="계획 범위" value={range} onChange={e=>setRange(e.target.value)}><option value="day">선택일</option><option value="week">주간</option><option value="month">월간</option></select></>}</section>
+ return <section className="glass cal-panel"><Script src="https://accounts.google.com/gsi/client"/><h2>Google Calendar</h2><p>{cal.status}</p><button data-cal-connect onClick={()=>cal.authorize()}>읽기 연결</button>{cal.list.length>0&&<><button onClick={cal.disconnect}>연결 해제</button><button onClick={cal.refresh}>새로고침</button>{cal.list.map(c=><label key={c.id}><input type="checkbox" checked={cal.selected.includes(c.id)} onChange={e=>cal.select(e.target.checked?[...cal.selected,c.id]:cal.selected.filter(id=>id!==c.id))}/>{c.summary}</label>)}<select aria-label="계획 범위" value={range} onChange={e=>setRange(e.target.value)}><option value="day">선택일</option><option value="week">주간</option><option value="month">월간</option></select></>}</section>
 }
