@@ -20,6 +20,7 @@ export function GoogleAccount(){
   if(!googleAuth)return;
   setBusy(true);setError('');
   try{
+   if(user)localStorage.removeItem('studygrid-calendar-token');
    const result=user?await googleAuth.signOut({scope:'local'}):await googleAuth.signInWithOAuth({
     provider:'google',options:{redirectTo:location.origin+'/auth/callback',queryParams:{prompt:'select_account'}},
    });
