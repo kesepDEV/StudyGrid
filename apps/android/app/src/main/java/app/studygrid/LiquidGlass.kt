@@ -96,6 +96,7 @@ internal fun Modifier.liquidGlass(shape:Shape=RoundedCornerShape(24.dp),tinted:B
    "moon"->drawPath(Path().apply{moveTo(20f*s,14.5f*s);cubicTo(17.5f*s,19f*s,10f*s,20f*s,6.5f*s,16f*s);cubicTo(3f*s,12f*s,4.5f*s,6f*s,9.5f*s,4f*s);cubicTo(8f*s,9f*s,12f*s,16f*s,20f*s,14.5f*s);close()},tint,style=pen)
    "stop"->drawRoundRect(tint,Offset(5f*s,5f*s),androidx.compose.ui.geometry.Size(14f*s,14f*s),androidx.compose.ui.geometry.CornerRadius(3f*s))
    "pause"->{drawRoundRect(tint,Offset(6f*s,5f*s),androidx.compose.ui.geometry.Size(4f*s,14f*s),androidx.compose.ui.geometry.CornerRadius(1.5f*s));drawRoundRect(tint,Offset(14f*s,5f*s),androidx.compose.ui.geometry.Size(4f*s,14f*s),androidx.compose.ui.geometry.CornerRadius(1.5f*s))}
+   "calendar"->{drawRoundRect(tint,Offset(4f*s,5f*s),androidx.compose.ui.geometry.Size(16f*s,15f*s),androidx.compose.ui.geometry.CornerRadius(3f*s),style=pen);drawPath(path(4f,10f,20f,10f),tint,style=pen);drawPath(path(8f,3f,8f,7f),tint,style=pen);drawPath(path(16f,3f,16f,7f),tint,style=pen)}
    "plus"->{drawPath(path(12f,5f,12f,19f),tint,style=pen);drawPath(path(5f,12f,19f,12f),tint,style=pen)}
   }
  }
@@ -190,7 +191,7 @@ internal fun stopwatchText(ms:Long):String{val s=ms/1000;return if(s>=3600)"%d:%
  val today=vm.display.millis(LocalDate.now().toString()).values.sum()
  Box(Modifier.fillMaxSize()){
   LightField(Modifier.matchParentSize(),tint)
-  Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=20.dp,vertical=12.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(20.dp)){
+  Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=20.dp).padding(top=24.dp,bottom=12.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(20.dp)){
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
     GlassCircle("닫기",onClick=close){LineGlyph("down")}
     GlassButton("Ambient",leading={LineGlyph("moon",ink,18.dp)},onClick=ambient)
@@ -198,6 +199,7 @@ internal fun stopwatchText(ms:Long):String{val s=ms/1000;return if(s>=3600)"%d:%
    Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
     SubjectChip((subject?.name?:"과목 선택")+" · "+when{run==null->"준비";run.paused->"일시정지";else->"집중 중"},tint)
     Text(plan?.title?:if(run!=null)"자유 집중" else "무엇을 공부할까요?",fontSize=17.sp,fontWeight=FontWeight.SemiBold,color=ink2)
+    if(run==null)Text("고르는 순간 시작돼요",fontSize=13.sp,color=faint)
    }
    BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
     val dial=minOf(maxWidth*.82f,320.dp)
@@ -215,15 +217,14 @@ internal fun stopwatchText(ms:Long):String{val s=ms/1000;return if(s>=3600)"%d:%
    }
    vm.remoteFocus?.takeIf{run==null}?.let{r->Text("다른 기기에서 "+(courses.find{it.id==r.subject}?.name?:"공부")+" 집중 중이에요. 여기서 시작하면 그쪽은 자동으로 종료돼요.",fontSize=14.sp,color=ink2,textAlign=androidx.compose.ui.text.style.TextAlign.Center,modifier=Modifier.widthIn(max=420.dp))}
    FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),verticalArrangement=Arrangement.spacedBy(8.dp)){
-    courses.forEach{s->SubjectChip(s.name,color(s.color),selected=selected==s.id){choose(s.id);if(run!=null&&run.subject!=s.id)vm.switchTo(s.id)}}
+    courses.forEach{s->SubjectChip(s.name,color(s.color),selected=run?.subject==s.id){choose(s.id);if(run==null)vm.toggle(s.id) else if(run.subject!=s.id)vm.switchTo(s.id)}}
    }
    FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp,Alignment.CenterHorizontally),verticalArrangement=Arrangement.spacedBy(12.dp)){
     if(run!=null){
      GlassButton(if(run.paused)"재개" else "일시정지",big=true,leading={if(run.paused)PlayGlyph(ink) else LineGlyph("pause",ink,18.dp)},onClick=vm::pauseResume)
      GlassButton("종료하고 기록",big=true,color=danger,leading={LineGlyph("stop",danger,16.dp)}){vm.toggle(run.subject)}
     }else{
-     GlassButton("집중 시작",tinted=true,big=true,enabled=selected!=null,leading={PlayGlyph()}){vm.toggle(selected)}
-     next?.let{p->GlassButton("다음 계획 · "+p.title,Modifier.widthIn(max=320.dp),big=true){choose(p.subject);vm.startPlan(p)}}
+     next?.let{p->GlassButton("다음 계획 · "+p.title,Modifier.widthIn(max=320.dp),tinted=true,big=true,leading={PlayGlyph()}){choose(p.subject);vm.startPlan(p)}}
     }
    }
    Text((if(run!=null)"다른 과목을 누르면 지금 기록을 마치고 바로 전환돼요 · " else "")+"오늘 총 "+hm(today/60000),textAlign=androidx.compose.ui.text.style.TextAlign.Center,fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)

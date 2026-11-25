@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,7 +33,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun TodayFocus(vm:GridViewModel, now:Long, open:()->Unit){
+@Composable internal fun TodayFocus(vm:GridViewModel, now:Long, quick:(String)->Unit, open:()->Unit){
  val today=LocalDate.now()
  val totals=vm.display.millis(today.toString())
  val ms=totals.values.sum();val minutes=ms/60000
@@ -50,6 +51,7 @@ import java.time.format.DateTimeFormatter
   vm.remoteFocus?.takeIf{vm.running==null}?.let{r->SubjectChip("다른 기기에서 "+(vm.grid.subjects.find{it.id==r.subject}?.name?:"공부")+" 집중 중 · "+java.time.Instant.ofEpochMilli(r.start).atZone(java.time.ZoneId.systemDefault()).toLocalTime().withSecond(0).withNano(0)+"부터",androidx.compose.ui.graphics.Color(0xFF4ADE80))}
   Text(when{active!=null->"집중 중 · "+active.title;next!=null->"다음 계획 · "+next.title;plans.isNotEmpty()->"오늘 계획을 모두 마쳤어요";else->"오늘 계획을 추가해 보세요"},fontSize=17.sp,color=ink2)
   GlassButton(if(vm.running!=null)"집중 화면 열기" else if(next!=null)"다음 계획 시작" else "집중 시작",tinted=true,big=true,leading={PlayGlyph()}){if(vm.running==null&&next!=null)vm.startPlan(next);open()}
+  if(vm.running==null)Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).then(Modifier),horizontalArrangement=Arrangement.spacedBy(8.dp)){vm.grid.subjects.filterNot{it.archived}.forEach{s->SubjectChip(s.name,color(s.color)){quick(s.id)}}}
  }
 }
 

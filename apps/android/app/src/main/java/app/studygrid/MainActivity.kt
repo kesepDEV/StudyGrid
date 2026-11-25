@@ -90,23 +90,26 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
  LaunchedEffect(cal,vm.user,visible){if(visible&&vm.user!=null&&!cal.enabled&&!cal.declined)connect()}
  val agendaDay=if(ambient||tab==0)LocalDate.now() else day
  val events=loadAgenda(cal,agendaDay,visible && (ambient || tab==0 || tab==2 && cal.overlay))
- val tomorrow=loadAgenda(cal,LocalDate.now().plusDays(1),visible && ambient)
+ val tomorrow=loadAgenda(cal,LocalDate.now().plusDays(1),visible && (ambient||tab==0))
  var detail by remember{mutableStateOf(emptyList<Agenda>())}
  if(detail.isNotEmpty())AgendaDetail(detail){detail=emptyList()}
  if(vm.failure.isNotBlank())AlertDialog(onDismissRequest={},title={Text("저장 확인")},text={Text(vm.failure)},confirmButton={TextButton(onClick=vm::retry){Text("재시도")}})
  if(vm.handoff.isNotEmpty())AlertDialog(onDismissRequest=vm::clearHandoff,title={Text("집중 전환")},text={Text(vm.handoff)},confirmButton={TextButton(onClick=vm::clearHandoff){Text("확인")}})
  if(ambient){AmbientDisplay(vm,now,music,(events+tomorrow).distinct(),cal.label){ambient=false};return}
- if(focusOpen){FocusScreen(vm,now,selected,{selected=it},music,{focusOpen=false},{ambient=true});return}
  val scene=rememberGraphicsLayer()
  var origin by remember {mutableStateOf(Offset.Zero)}
+ Box(Modifier.fillMaxSize()){
  Scaffold(
   contentColor=Color(0xFFF5F4F8),
   containerColor=Color.Black,
   modifier=Modifier.imePadding(),
   bottomBar={
-   Row(verticalAlignment=Alignment.Bottom){
-    Box(Modifier.weight(1f)){LiquidNavigation(tab,scene,origin){ index -> if(index==0)day=LocalDate.now();tab=index }}
-    Box(Modifier.navigationBarsPadding().padding(end=16.dp,bottom=10.dp)){FocusOrb(vm.running!=null,vm.running?.let{vm.elapsed(it)/60000+0*now}?:0L){focusOpen=true}}
+   Column{
+    if(vm.running!=null&&!focusOpen)MiniFocus(vm,now){focusOpen=true}
+    Row(verticalAlignment=Alignment.Bottom){
+     Box(Modifier.weight(1f)){LiquidNavigation(tab,scene,origin){ index -> if(index==0)day=LocalDate.now();tab=index }}
+     if(vm.running==null)Box(Modifier.navigationBarsPadding().padding(end=16.dp,bottom=10.dp)){FocusOrb(false,0L){focusOpen=true}}
+    }
    }
   }
  ){insets->
@@ -120,12 +123,12 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
    if(tab in 1..3)CalendarChoice(day,grid){day=it}
    when(tab){
     0,1->{
-     if(tab==0){TodayFocus(vm,now){focusOpen=true}}
+     if(tab==0){TodayFocus(vm,now,{id->selected=id;vm.toggle(id);focusOpen=true}){focusOpen=true}}
      if(tab==0 && music.player?.isPaused==false)MusicRow(music,false,now)
-     Plans(vm, if(tab==0)LocalDate.now() else day, tab==0){plan->selected=plan.subject;vm.startPlan(plan);focusOpen=true}
+     if(tab==0)TodayTimeline(vm,(events+tomorrow).distinct(),cal.label,now,{tab=1;day=LocalDate.now()}){plan->selected=plan.subject;vm.startPlan(plan);focusOpen=true}
+     else Plans(vm,day,false){plan->selected=plan.subject;vm.startPlan(plan);focusOpen=true}
      if(tab==0 && events.any{studySubject(it.title,grid.subjects)!=null})Glass{SectionTitle("캘린더 공부 계획");events.filter{studySubject(it.title,grid.subjects)!=null}.forEach{Text(agendaTime(it)+" · "+it.title.drop(3))}}
      if(tab==1)CalendarPlanner(vm,cal,day,connect)
-     if(tab==0 && cal.enabled)Glass{SectionTitle("오늘의 일정");Text(cal.label,color=muted);events.filter{it.end>now}.take(3).forEach{Text(agendaTime(it)+" · "+it.title)}}
      if(tab==0 && vm.dailyTarget>0)Goals(vm,LocalDate.now())
      if(tab==0){val recent=grid.cells.values.filter{it.subject!=null && it.day<=LocalDate.now().toString()}.maxWithOrNull(compareBy<Cell>{it.day}.thenBy{it.slot});if(recent!=null){SectionTitle("최근 학습");Text("${recent.day}   %02d:%02d".format(recent.slot/12,recent.slot%12*5)+"   "+grid.subjects.find{it.id==recent.subject}?.name.orEmpty(),color=muted)}}
     }
@@ -176,5 +179,7 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
 
   }
   }}
+ }
+ if(focusOpen)FocusSheet({focusOpen=false}){FocusScreen(vm,now,selected,{selected=it},music,{focusOpen=false},{ambient=true})}
  }
 }

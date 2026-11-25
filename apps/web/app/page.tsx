@@ -1,6 +1,6 @@
 'use client';
 import {DockSettings,useDockOptions} from './DockSettings';
-import {useCalendar,CalendarPanel,AgendaSummary,StudyAgenda,plannedSlots} from './Calendar';
+import {useCalendar,CalendarPanel,StudyAgenda,plannedSlots} from './Calendar';
 import {BackupPanel} from './BackupPanel';
 import {readLocal,writeLocal,snapshot,project,commit} from '../lib/backup';
 import {SpotifyPlayer} from './SpotifyPlayer';
@@ -10,9 +10,10 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {cellKey,dayKey,defaults,duration,emptyStore,paint,Running,stopTimer,Store,totals} from '../lib/model';
 import {Planner,GoalSummary,emptyPlanner,Plan,PlannerData,ambientDefaults,ambientItems,AmbientSettings} from './planner';
 import {JumpToHour} from './controls';
-import {Ambient} from './ambient';
+import {Ambient,stopwatch} from './ambient';
 import {FocusView,Icon,PlayGlyph,TodayRing,hm} from './views';
 import {announce,decide,deviceId,latest,type Presence} from '../lib/presence';
+import {MiniFocus,TodayTimeline} from './dashboard';
 import {googleAuth} from '../lib/google-auth';
 import {exchangeChanges} from '../lib/sync';
 import {GoogleAccount} from './GoogleAccount';
@@ -139,32 +140,34 @@ export default function Home(){
  const shiftDay=(n:number)=>{const d=new Date(date);d.setDate(d.getDate()+n);setDay(dayKey(d))};
  const addSubject=<form className="add-subject" onSubmit={e=>{e.preventDefault();if(!subjectName.trim())return;const id=crypto.randomUUID();setStore(s=>({...s,subjects:[...s.subjects,{id,name:subjectName.trim().slice(0,40),color:['#A78BFA','#60A5FA','#F5B44A','#5EEAD4','#F472B6','#A3E635'][s.subjects.length%6]}]}));setSelected(id);setSubjectName('');}}><input aria-label="새 과목 이름" placeholder="새 과목 이름" value={subjectName} maxLength={40} onChange={e=>setSubjectName(e.target.value)}/><button className="glass-button round" aria-label="과목 추가"><Icon name="plus"/></button></form>;
  return <main className="studio-shell"><Sidebar tab={tab} choose={chooseTab} focus={openFocus} running={!!running}/><LiquidDock options={dockOptions.options} tab={tab} choose={chooseTab}/>
- <button className={running?'focus-orb tinted live':'focus-orb tinted'} aria-label={running?'집중 화면 열기':'집중 시작'} onClick={openFocus}>{running?<span className="orb-time">{String(Math.floor(elapsed/60)).padStart(2,'0')}</span>:<PlayGlyph size={22}/>}</button>
+ {!running&&<button className='focus-orb tinted' aria-label={running?'집중 화면 열기':'집중 시작'} onClick={openFocus}>{running?<span className="orb-time">{String(Math.floor(elapsed/60)).padStart(2,'0')}</span>:<PlayGlyph size={22}/>}</button>}
  <section className="workspace" data-tab={tab}>
  <header className="mast">
   <div className="title">{tab==='today'?<><p className="caption">{ready?new Date(now).toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'}):' '}</p><h1>{ready?greeting:'오늘'}</h1></>:<h1>{titles[tab]}</h1>}</div>
-  <div className="mast-actions"><button className="status glass-button" onClick={()=>setTab('account')}><i data-state={/오류|오프라인/.test(syncing)?'warn':user?'ok':'local'}/>{syncing}</button>{tab==='today'&&<button className="glass-button round ambient-entry" aria-label="Ambient Mode" onClick={openAmbient}><Icon name="ambient"/></button>}</div>
+  <div className="mast-actions">{tab==='today'&&remote&&!running&&<p className="remote-chip chip"><i aria-hidden="true"/>다른 기기에서 {store.subjects.find(s=>s.id===remote.subject)?.name||'공부'} 집중 중 · {new Date(remote.start||remote.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false})}부터</p>}<button className="status glass-button" onClick={()=>setTab('account')}><i data-state={/오류|오프라인/.test(syncing)?'warn':user?'ok':'local'}/>{syncing}</button>{tab==='today'&&<button className="glass-button round ambient-entry" aria-label="Ambient Mode" onClick={openAmbient}><Icon name="ambient"/></button>}</div>
  </header>
  {notice&&<div role="status" className="notice">{notice}<button className="text" aria-label="알림 닫기" onClick={()=>setNotice('')}>확인</button></div>}
  {error&&<div role="alert" className="alert">{error}<button className="text" aria-label="알림 닫기" onClick={()=>setError('')}>닫기</button></div>}
  {tab!=='today'&&tab!=='account'&&<div className="datebar"><div className="glass-group"><button className="round" aria-label="이전 날" onClick={()=>shiftDay(-1)}><Icon name="left" size={18}/></button><input aria-label="기록 날짜" type="date" value={day} onChange={e=>e.target.value&&setDay(e.target.value)}/><button className="round" aria-label="다음 날" onClick={()=>shiftDay(1)}><Icon name="right" size={18}/></button></div>{day!==dayKey()&&<button className="glass-button" onClick={()=>setDay(dayKey())}>오늘</button>}</div>}
 
  {tab==='today'&&<>
-  <section className="today-hero">
+  <section className="glass today-hero dash-hero" aria-label="지금">
    <TodayRing subjects={store.subjects} minutes={todayMinutes} goal={goal} label={studied>=60?Math.floor(studied/60)+':'+String(Math.floor(studied)%60).padStart(2,'0'):Math.floor(studied)+'분'} caption={goal?`목표 ${hm(goal)} · ${rate}%`:'목표 미설정'}/>
    <div className="hero-side">
-    <div className="chips">{store.subjects.filter(s=>todayMinutes[s.id]>=1).map(s=><span className="chip" key={s.id}><i style={{background:s.color}}/>{s.name} {hm(todayMinutes[s.id])}</span>)}{studied<1&&<span className="muted">아직 오늘 기록이 없어요</span>}</div>
-    {remote&&!running&&<p className="remote-chip chip"><i aria-hidden="true"/>다른 기기에서 {store.subjects.find(s=>s.id===remote.subject)?.name||'공부'} 집중 중 · {new Date(remote.start||remote.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false})}부터</p>}
-    <p className="hero-next">{active?<>집중 중 · <strong>{active.title}</strong></>:next?<>다음 계획 · <strong>{next.title}</strong></>:todayPlans.length?'오늘 계획을 모두 마쳤어요':'오늘 계획을 추가해 보세요'}</p>
-    <div className="hero-actions"><button className="tinted big" onClick={()=>{if(!running&&next)startPlan(next);else openFocus()}}><PlayGlyph/>{running?'집중 화면 열기':next?'다음 계획 시작':'집중 시작'}</button></div>
+    <p className="hero-kicker">{running?`집중 중 · ${store.subjects.find(s=>s.id===running.subject)?.name||''}`:next?`다음 계획${next.startTime?' · '+next.startTime:''}`:todayPlans.length?'오늘 계획을 모두 마쳤어요':'자유 집중'}</p>
+    <p className="hero-title">{active?.title||(running?'자유 집중':next?.title||'무엇을 공부할까요?')}</p>
+    <p className="hero-meta">{running?<>{stopwatch(elapsed)} 경과{active?` · 계획 ${active.estimate}분`:''}</>:next?<><i style={{background:store.subjects.find(s=>s.id===next.subject)?.color}}/>{store.subjects.find(s=>s.id===next.subject)?.name} · 예상 {next.estimate}분</>:<>과목을 고르면 바로 시작돼요</>}</p>
+    <div className="hero-actions">
+     {running?<button className="tinted big" onClick={openFocus}><PlayGlyph/>집중 화면 열기</button>:next&&<button className="tinted big" onClick={()=>startPlan(next)}><PlayGlyph/>이 계획 시작</button>}
+     {!running&&<>{next&&<span className="hero-or">또는 바로</span>}{courses.map(s=><button key={s.id} className="chip quick" onClick={()=>{setSelected(s.id);beginRunning(s.id);openFocus()}}><i style={{background:s.color}}/>{s.name}</button>)}</>}
+    </div>
    </div>
   </section>
-  <div className="today-grid">
-   <Planner sessions={rawStore.sessions} key={'today'+plannerKey} data={planner} save={savePlan} subjects={courses} day={dayKey()} today={true} focus={startPlan} running={false}/>
+  <div className="today-grid dash-grid">
+   <TodayTimeline planner={planner} rows={cal.rows} now={now} today={dayKey()} subjects={store.subjects} next={next} activePlan={running?.planId} start={startPlan} toggle={p=>savePlan({...planner,plans:planner.plans.map(x=>x.id===p.id?{...x,done:!x.done}:x)})} add={()=>setTab('plan')} calendarStatus={cal.status}/>
    <div className="stack">
-    <section className="glass group-card"><h2>다음 일정</h2><AgendaSummary cal={cal} now={now} plans={planner.plans.filter(p=>!planner.calendarLinks?.some(l=>l.plan===p.id))}/></section>
-    <DayActivity store={store} day={today}/>
-    <section className="glass group-card"><div className="panel-heading"><h2>과목별 목표</h2><button className="text" onClick={()=>setTab('plan')}>목표 설정</button></div>{!goal&&<p className="muted">과목별 시간을 정하면 진행률이 표시돼요.</p>}<GoalSummary data={planner} store={store} day={dayKey()}/></section>
+    <section className="glass dash-card"><div className="dash-head"><h2>과목별 목표</h2><button className="text" onClick={()=>setTab('plan')}>목표 설정</button></div>{!goal&&<p className="muted">과목별 시간을 정하면 진행률이 표시돼요.</p>}<GoalSummary data={planner} store={store} day={dayKey()}/></section>
+    <div className="glass dash-card dash-activity"><DayActivity store={store} day={today}/></div>
    </div>
   </div>
  </>}
@@ -188,6 +191,7 @@ export default function Home(){
   <p className="version">StudyGrid 3.0</p>
  </div>
  <footer className="page-footer">© 2026 Hyunseung Yu. All rights reserved.</footer></section>
- {focusOpen&&<FocusView running={!!running} elapsed={elapsed} subjects={courses} selected={running?running.subject:selected} choose={id=>{setSelected(id);if(running&&running.subject!==id)beginRunning(id)}} toggle={toggleTimer} remote={remote&&!running?`다른 기기에서 ${store.subjects.find(s=>s.id===remote.subject)?.name||'공부'} 집중 중이에요. 여기서 시작하면 그쪽은 자동으로 종료돼요.`:''} plan={active} next={running?undefined:next} startNext={()=>next&&startPlan(next)} today={duration(studied)} close={closeFocus} ambient={openAmbient}/>}
+ {running&&!focusOpen&&!ambientOpen&&<MiniFocus subject={store.subjects.find(s=>s.id===running.subject)?.name||'공부'} color={store.subjects.find(s=>s.id===running.subject)?.color||'#A78BFA'} title={active?.title||'자유 집중'} elapsed={stopwatch(elapsed)} open={openFocus} stop={toggleTimer}/>}
+ {focusOpen&&<FocusView running={!!running} elapsed={elapsed} subjects={courses} selected={running?running.subject:selected} choose={id=>{setSelected(id);if(running?.subject!==id)beginRunning(id)}} toggle={toggleTimer} remote={remote&&!running?`다른 기기에서 ${store.subjects.find(s=>s.id===remote.subject)?.name||'공부'} 집중 중이에요. 여기서 시작하면 그쪽은 자동으로 종료돼요.`:''} plan={active} next={running?undefined:next} startNext={()=>next&&startPlan(next)} today={duration(studied)} close={closeFocus} ambient={openAmbient}/>}
  </main>
 }

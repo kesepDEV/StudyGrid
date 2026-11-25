@@ -48,6 +48,8 @@ class UiShotTest{
   tab("설정");shot("settings")
   tab("오늘")
   rule.onAllNodesWithContentDescription("집중 시작").onFirst().performClick();shot("focus")
-  rule.onNodeWithText("집중 시작").performClick();rule.mainClock.advanceTimeBy(3000);shot("focus-running")
+  // Picking a subject in the sheet starts right away; closing the sheet leaves the mini bar.
+  rule.onAllNodesWithText("영어").onLast().performClick();rule.mainClock.advanceTimeBy(3000);shot("focus-running")
+  rule.onNodeWithContentDescription("닫기").performClick();rule.mainClock.advanceTimeBy(1000);shot("mini-bar")
  }
 }
