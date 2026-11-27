@@ -12,9 +12,9 @@ const minutesOf=(t?:string)=>{if(!t)return null;const [h,m]=t.split(':').map(Num
 type Item={key:string;at:number|null;kind:'plan'|'event';plan?:Plan;row?:Row;tomorrow?:boolean};
 
 /** Today's plans and Calendar events on one time line, with a marker at the current time. */
-export function TodayTimeline({planner,rows,now,today,subjects,next,activePlan,start,toggle,add,calendarStatus}:{
+export function TodayTimeline({planner,rows,now,today,subjects,next,activePlan,start,toggle,add,calendarStatus,readOnly}:{
  planner:PlannerData;rows:Row[];now:number;today:string;subjects:Subject[];next?:Plan;activePlan?:string;
- start:(p:Plan)=>void;toggle:(p:Plan)=>void;add:()=>void;calendarStatus:string}){
+ start:(p:Plan)=>void;toggle:(p:Plan)=>void;add:()=>void;calendarStatus:string;readOnly?:boolean}){
  const midnight=new Date(today+'T00:00:00').getTime(),tomorrowEnd=midnight+2*86400000;
  const linked=new Set((planner.calendarLinks||[]).filter(l=>l.state!=='deleted').map(l=>l.event));
  const plans=planner.plans.filter(p=>p.day===today);
@@ -38,14 +38,14 @@ export function TodayTimeline({planner,rows,now,today,subjects,next,activePlan,s
   const p=i.plan!,isNext=p.id===next?.id&&!activePlan,isActive=p.id===activePlan;
   return <div className="tl-row" data-done={p.done||undefined} data-next={isNext||isActive||undefined} key={i.key}>
    <span className="tl-time">{p.startTime||'–'}</span>
-   <button className="tl-check" aria-pressed={p.done} aria-label={p.done?p.title+' 미완료로 변경':p.title+' 완료'} style={{['--c' as string]:color(p.subject)}} onClick={()=>toggle(p)}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+   <button className="tl-check" aria-pressed={p.done} aria-label={p.done?p.title+' 미완료로 변경':p.title+' 완료'} style={{['--c' as string]:color(p.subject)}} onClick={()=>toggle(p)} disabled={readOnly}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
    <div className="tl-body"><strong>{p.title}</strong><small><i style={{background:color(p.subject)}}/>{name(p.subject)} · {p.estimate}분{p.target>0?` · ${p.progress}/${p.target}`:''}{isActive?' · 집중 중':isNext?' · 다음 계획':p.done?' · 완료':''}</small></div>
-   {!p.done&&!isActive&&<button className={isNext?'tinted round tl-play':'glass-button round tl-play'} aria-label={p.title+' 집중 시작'} onClick={()=>start(p)}><PlayGlyph size={15}/></button>}
+   {!readOnly&&!p.done&&!isActive&&<button className={isNext?'tinted round tl-play':'glass-button round tl-play'} aria-label={p.title+' 집중 시작'} onClick={()=>start(p)}><PlayGlyph size={15}/></button>}
   </div>});
  if(items.length)rowsOut.splice(at<0?rowsOut.length:at,0,nowLine);
  const left=plans.filter(p=>!p.done).length;
  return <section className="glass dash-card timeline" aria-label="오늘 할 일">
-  <div className="dash-head"><h2>오늘 할 일</h2><button className="text" onClick={add}>계획 추가</button></div>
+  <div className="dash-head"><h2>오늘 할 일</h2>{!readOnly&&<button className="text" onClick={add}>계획 추가</button>}</div>
   <p className="dash-sub">{plans.length?`계획 ${plans.length - left}/${plans.length} 완료`:'오늘 계획이 없어요'}{calendarStatus==='연결됨'?` · 일정 ${todayEvents.length}`:calendarStatus==='미연결'?'':' · '+calendarStatus}</p>
   {items.length?<div className="tl-list">{rowsOut}</div>:<p className="empty">계획을 추가하거나 Google Calendar를 연결하면 여기 시간순으로 모여요.</p>}
  </section>;

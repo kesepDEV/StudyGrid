@@ -14,12 +14,15 @@ import {Ambient,stopwatch} from './ambient';
 import {FocusView,Icon,PlayGlyph,TodayRing,hm} from './views';
 import {announce,decide,deviceId,latest,type Presence} from '../lib/presence';
 import {DashGoals,DashHours,MiniFocus,TodayTimeline} from './dashboard';
+import {GuardianSettings,ParentHome,useGuardian} from './Guardian';
 import {googleAuth} from '../lib/google-auth';
 import {exchangeChanges} from '../lib/sync';
 import {GoogleAccount} from './GoogleAccount';
 
+const parentTabs:[string,string][]=[['today','자녀'],['account','설정']];
 export default function Home(){
  const dockOptions=useDockOptions();
+ const [guardianCode,setGuardianCode]=useState<string|null>(null);
  useEffect(()=>{if(location.hash==="#connections"){setTab("account");history.replaceState(null,"",location.pathname)}},[]);
  const [rawStore,setStore]=useState<Store>(emptyStore),[ready,setReady]=useState(false),[day,setDay]=useState(dayKey()),[selected,setSelected]=useState<string|null>('math');
  const store=useMemo(()=>project(rawStore),[rawStore]);
@@ -32,6 +35,10 @@ export default function Home(){
  function startPlan(plan:Plan){if(plan.done||runningRef.current?.planId===plan.id)return;setSelected(plan.subject);beginRunning(plan.subject,plan.id);if(location.hash!=='#focus')history.pushState({focus:true},'','#focus');setFocusOpen(true);}
  const [lowPower,setLowPower]=useState(false),[ambientOpen,setAmbientOpen]=useState(false),[focusOpen,setFocusOpen]=useState(false),[remote,setRemote]=useState<Presence|null>(null),[notice,setNotice]=useState('');
  const slow=useRef(false);slow.current=ambientOpen&&lowPower;
+ const g=useGuardian(user),parentMode=g.parent;
+ // A guardian QR opens the app with ?guardian=CODE: jump to settings with the code filled in.
+ useEffect(()=>{const c=new URLSearchParams(location.search).get('guardian');if(c){setGuardianCode(c);setTab('account');history.replaceState(null,'',location.pathname+location.hash)}},[]);
+ useEffect(()=>{if(parentMode&&tab!=='today'&&tab!=='account')setTab('today')},[parentMode,tab]);
  const runningRef=useRef(running);runningRef.current=running;const storeRef=useRef(rawStore);storeRef.current=rawStore;
  const ambientWas=useRef(false);ambientWas.current=ambientOpen;
  useEffect(()=>{if(new URLSearchParams(location.search).has('account')){setTab('account');history.replaceState(null,'',location.pathname)}},[]);
@@ -139,18 +146,19 @@ export default function Home(){
  const titles:Record<string,string>={plan:'계획',grid:'기록',stats:'분석',account:'설정'};
  const shiftDay=(n:number)=>{const d=new Date(date);d.setDate(d.getDate()+n);setDay(dayKey(d))};
  const addSubject=<form className="add-subject" onSubmit={e=>{e.preventDefault();if(!subjectName.trim())return;const id=crypto.randomUUID();setStore(s=>({...s,subjects:[...s.subjects,{id,name:subjectName.trim().slice(0,40),color:['#A78BFA','#60A5FA','#F5B44A','#5EEAD4','#F472B6','#A3E635'][s.subjects.length%6]}]}));setSelected(id);setSubjectName('');}}><input aria-label="새 과목 이름" placeholder="새 과목 이름" value={subjectName} maxLength={40} onChange={e=>setSubjectName(e.target.value)}/><button className="glass-button round" aria-label="과목 추가"><Icon name="plus"/></button></form>;
- return <main className="studio-shell"><Sidebar tab={tab} choose={chooseTab} subjects={courses}/><LiquidDock options={dockOptions.options} tab={tab} choose={chooseTab}/>
- {!running&&<button className='focus-orb tinted' aria-label={running?'집중 화면 열기':'집중 시작'} onClick={openFocus}>{running?<span className="orb-time">{String(Math.floor(elapsed/60)).padStart(2,'0')}</span>:<PlayGlyph size={22}/>}</button>}
+ return <main className="studio-shell"><Sidebar tab={tab} choose={chooseTab} subjects={parentMode?[]:courses} tabs={parentMode?parentTabs:undefined}/><LiquidDock key={parentMode?'parent':'study'} options={dockOptions.options} tab={tab} choose={chooseTab} tabs={parentMode?parentTabs:undefined}/>
+ {!running&&!parentMode&&<button className='focus-orb tinted' aria-label={running?'집중 화면 열기':'집중 시작'} onClick={openFocus}>{running?<span className="orb-time">{String(Math.floor(elapsed/60)).padStart(2,'0')}</span>:<PlayGlyph size={22}/>}</button>}
  <section className="workspace" data-tab={tab}>
  <header className="mast">
-  <div className="title">{tab==='today'?<><p className="caption">{ready?new Date(now).toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'}):' '}</p><h1>{!ready?'오늘':!running&&goal>0&&studied<goal?`목표까지 ${hm(goal-studied)}`:greeting}</h1></>:<h1>{titles[tab]}</h1>}</div>
-  <div className="mast-actions">{tab==='today'&&remote&&!running&&<p className="remote-chip chip"><i aria-hidden="true"/>다른 기기에서 {store.subjects.find(s=>s.id===remote.subject)?.name||'공부'} 집중 중 · {new Date(remote.start||remote.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false})}부터</p>}{syncing!=='동기화됨'&&<button className="status glass-button" onClick={()=>setTab('account')}><i data-state={/오류|오프라인/.test(syncing)?'warn':user?'ok':'local'}/>{syncing}</button>}{tab==='today'&&<button className="glass-button round ambient-entry" aria-label="Ambient Mode" onClick={openAmbient}><Icon name="ambient"/></button>}{tab==='today'&&<button className="glass-button ambient-pill" onClick={openAmbient}>Ambient</button>}</div>
+  <div className="title">{tab==='today'&&parentMode?<><p className="caption">부모 모드</p><h1>자녀</h1></>:tab==='today'?<><p className="caption">{ready?new Date(now).toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'}):' '}</p><h1>{!ready?'오늘':!running&&goal>0&&studied<goal?`목표까지 ${hm(goal-studied)}`:greeting}</h1></>:<h1>{titles[tab]}</h1>}</div>
+  <div className="mast-actions">{tab==='today'&&remote&&!running&&<p className="remote-chip chip"><i aria-hidden="true"/>다른 기기에서 {store.subjects.find(s=>s.id===remote.subject)?.name||'공부'} 집중 중 · {new Date(remote.start||remote.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false})}부터</p>}{syncing!=='동기화됨'&&<button className="status glass-button" onClick={()=>setTab('account')}><i data-state={/오류|오프라인/.test(syncing)?'warn':user?'ok':'local'}/>{syncing}</button>}{tab==='today'&&!parentMode&&<button className="glass-button round ambient-entry" aria-label="Ambient Mode" onClick={openAmbient}><Icon name="ambient"/></button>}{tab==='today'&&!parentMode&&<button className="glass-button ambient-pill" onClick={openAmbient}>Ambient</button>}</div>
  </header>
  {notice&&<div role="status" className="notice">{notice}<button className="text" aria-label="알림 닫기" onClick={()=>setNotice('')}>확인</button></div>}
  {error&&<div role="alert" className="alert">{error}<button className="text" aria-label="알림 닫기" onClick={()=>setError('')}>닫기</button></div>}
  {tab!=='today'&&tab!=='account'&&<div className="datebar"><div className="glass-group"><button className="round" aria-label="이전 날" onClick={()=>shiftDay(-1)}><Icon name="left" size={18}/></button><input aria-label="기록 날짜" type="date" value={day} onChange={e=>e.target.value&&setDay(e.target.value)}/><button className="round" aria-label="다음 날" onClick={()=>shiftDay(1)}><Icon name="right" size={18}/></button></div>{day!==dayKey()&&<button className="glass-button" onClick={()=>setDay(dayKey())}>오늘</button>}</div>}
 
- {tab==='today'&&<>
+ {tab==='today'&&parentMode&&<ParentHome g={g} now={now}/>}
+ {tab==='today'&&!parentMode&&<>
   <section className="glass today-hero dash-hero" aria-label="지금">
    <TodayRing subjects={store.subjects} minutes={todayMinutes} goal={goal} label={studied>=60?Math.floor(studied/60)+':'+String(Math.floor(studied)%60).padStart(2,'0'):Math.floor(studied)+'분'} caption={goal?`목표 ${hm(goal)} · ${rate}%`:'목표 미설정'}/>
    <div className="hero-side">
@@ -183,6 +191,7 @@ export default function Home(){
 
  <div className="settings" style={{display:tab==='account'?undefined:'none'}}>
   <section className="settings-group"><h2>계정</h2><div className="glass account">{<GoogleAccount/>}{user&&<div className="row"><span>동기화</span><span className="muted">{status}</span><button className="text" onClick={()=>retry.current()}>다시 시도</button></div>}</div></section>
+  <GuardianSettings user={user} g={g} initialCode={guardianCode}/>
   <section className="settings-group"><h2>연결</h2>{tab==='account'&&<CalendarPanel cal={cal} day={day} range={calRange} setRange={setCalRange} planner={planner} save={savePlan} subjects={store.subjects}/>}<div className="glass account">{tab==="account"&&<SpotifyPlayer/>}</div></section>
   <section className="settings-group"><h2>과목</h2><div className="glass list">{courses.map(s=><div className="row" key={s.id}><i className="dot" style={{background:s.color}}/><span className="grow">{s.name}</span>{planner.goals[s.id]?<span className="muted">하루 {hm(planner.goals[s.id])}</span>:null}<button className="text danger" onClick={()=>{if(window.confirm(s.name+" 과목을 목록에서 삭제할까요? 기존 계획과 기록은 보존됩니다."))setStore(prev=>({...prev,subjects:prev.subjects.map(x=>x.id===s.id?{...x,archived:true}:x)}))}}>삭제</button></div>)}<div className="row">{addSubject}</div></div></section>
   <section className="settings-group"><h2>Ambient Mode</h2><div className="glass list"><label className="row">텍스트 밝기 <span className="muted">{ambient.brightness}%</span><input type="range" min="5" max="100" value={ambient.brightness} onChange={e=>{const v={...ambient,brightness:Number(e.target.value)};writeLocal(plannerKey+'-ambient',v,user);setAmbient(v)}}/></label>{Object.entries(ambientItems).map(([id,label])=>{const key=id as keyof typeof ambientItems;return <label className="row ambient-row" key={id}><span className="grow">{label}</span><input type="checkbox" checked={ambient.visible[key]} onChange={e=>{const v={...ambient,visible:{...ambient.visible,[key]:e.target.checked}};writeLocal(plannerKey+'-ambient',v,user);setAmbient(v)}}/></label>})}<label className="row ambient-row"><span className="grow">저전력 모드<small className="muted block">1분마다 갱신 · 위치 이동과 애니메이션 끔 · 이 기기에만 적용</small></span><input type="checkbox" checked={lowPower} onChange={e=>{setLowPower(e.target.checked);localStorage.setItem('studygrid-ambient-low',String(e.target.checked))}}/></label><button className="row link" onClick={openAmbient}><span className="grow">Ambient 열기</span><Icon name="chevron" size={16}/></button></div></section>
