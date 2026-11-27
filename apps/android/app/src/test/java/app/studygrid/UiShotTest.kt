@@ -46,7 +46,8 @@ class UiShotTest{
   tab("기록");shot("record")
   tab("분석");shot("stats")
   tab("설정");shot("settings")
-  rule.onNodeWithText("튜토리얼 다시 보기").performScrollTo().performClick();rule.mainClock.advanceTimeBy(800);shot("tutorial-role")
+  // Settings sits in the tab pager; performScrollTo would swipe the pager, so trigger the row by its click action.
+  rule.onNodeWithText("튜토리얼 다시 보기").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick);rule.mainClock.advanceTimeBy(800);shot("tutorial-role")
   rule.onAllNodesWithText("학생").onLast().performClick();rule.mainClock.advanceTimeBy(800);shot("tutorial-student-1")
   rule.onNodeWithText("다음").performClick();rule.mainClock.advanceTimeBy(800);shot("tutorial-student-2")
   rule.onNodeWithText("다음").performClick();rule.mainClock.advanceTimeBy(800);shot("tutorial-student-3")
