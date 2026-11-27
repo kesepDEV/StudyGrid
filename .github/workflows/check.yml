@@ -46,7 +46,10 @@ jobs:
       if [ -f ~/.android/debug.keystore ]; then
        sign="-Pandroid.injected.signing.store.file=$HOME/.android/debug.keystore -Pandroid.injected.signing.store.password=android -Pandroid.injected.signing.key.alias=androiddebugkey -Pandroid.injected.signing.key.password=android"
       fi
-      ./gradlew testDebugUnitTest assembleDebug $sign
+      # With the StudyGrid key, ship a release build (not debuggable, the build Android Developer Console registration expects).
+      # It is signed with the same key as before, so it installs over the existing app and Google sign-in keeps working.
+      if [ -n "$sign" ]; then ./gradlew testDebugUnitTest assembleRelease $sign; mkdir -p app/build/dist; cp app/build/outputs/apk/release/*.apk app/build/dist/
+      else ./gradlew testDebugUnitTest assembleDebug; mkdir -p app/build/dist; cp app/build/outputs/apk/debug/*.apk app/build/dist/; fi
    - name: Render UI screenshots
      continue-on-error: true
      run: ./gradlew testDebugUnitTest --tests app.studygrid.UiShotTest -PuiShots=true
@@ -70,8 +73,8 @@ jobs:
    - name: Show APK signer and version
      run: |
       tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-      "$tools/apksigner" verify --verbose --print-certs app/build/outputs/apk/debug/*.apk | grep -E "Verified using v2|certificate SHA-1|Number of signers"
-      "$tools/aapt2" dump badging app/build/outputs/apk/debug/*.apk | head -1
+      "$tools/apksigner" verify --verbose --print-certs app/build/dist/*.apk | grep -E "Verified using v2|certificate SHA-1|Number of signers"
+      "$tools/aapt2" dump badging app/build/dist/*.apk | head -1
    - name: Publish the main APK to the apk-builds branch
      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
      env:
@@ -79,7 +82,7 @@ jobs:
      run: |
       version=$(grep -oE 'versionName="[^"]+"' app/build.gradle.kts | cut -d'"' -f2)
       out=$(mktemp -d)
-      cp app/build/outputs/apk/debug/*.apk "$out/StudyGrid-$version.apk"
+      cp app/build/dist/*.apk "$out/StudyGrid-$version.apk"
       echo "$GITHUB_SHA" > "$out/COMMIT"
       cd "$out"
       git init -q -b apk-builds
@@ -89,4 +92,4 @@ jobs:
    - uses: actions/upload-artifact@v4
      with:
       name: studygrid-android-debug
-      path: apps/android/app/build/outputs/apk/debug/*.apk
+      path: apps/android/app/build/dist/*.apk
