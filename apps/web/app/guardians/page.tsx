@@ -4,8 +4,8 @@ import {LiveStory} from './LiveStory';
 import './guardians.css';
 
 /** /guardians: public intro page for parents, ending with the latest APK download. */
-const title='StudyGrid 보호자 안내 · 불신에서 신뢰로',description='감시가 아닌, 관심. 자녀가 허락한 만큼만 보여 주는 StudyGrid 보호자 모드와 LIVE를 소개해요.';
-const image={url:'/og-guardians.jpg',width:1200,height:630,alt:'불신에서 신뢰로. StudyGrid 보호자 모드'};
+const title='StudyGrid 보호자 안내',description='감시가 아닌, 관심. 자녀가 허락한 만큼만 보여 주는 StudyGrid 보호자 모드와 LIVE를 소개해요.';
+const image={url:'/og-studygrid.jpg',width:1200,height:630,alt:'StudyGrid'};
 export const metadata: Metadata = {
  metadataBase:new URL('https://stdgrid.vercel.app'),
  title,description,
