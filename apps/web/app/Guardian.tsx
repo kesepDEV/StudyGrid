@@ -1,0 +1,135 @@
+'use client';
+import {useEffect,useMemo,useRef,useState} from 'react';
+import qrcode from 'qrcode-generator';
+import {accept,childData,codeFrom,invite,inviteUrl,links as loadLinks,preview,unlink,type Guardian,type Link} from '../lib/guardian';
+import type {Data} from '../../../shared/backup';
+import type {Presence} from '../lib/presence';
+import {project} from '../lib/backup';
+import {cellKey,dayKey,totals} from '../lib/model';
+import {DashGoals,DashHours,TodayTimeline} from './dashboard';
+import {RecordList} from './Workspace';
+import {TodayRing,hm} from './views';
+
+/** Guardian links for the signed-in account, refreshed on demand. The account is in parent mode while it has a child. */
+export function useGuardian(user:string|null){
+ const [list,setList]=useState<Link[]>([]),[ready,setReady]=useState(false);
+ const reload=useMemo(()=>async()=>{if(!user){setList([]);setReady(true);return}try{setList(await loadLinks())}catch{}finally{setReady(true)}},[user]);
+ useEffect(()=>{void reload()},[reload]);
+ const children=list.filter(l=>l.guardian_id===user),guardians=list.filter(l=>l.child_id===user);
+ return {ready,children,guardians,parent:children.length>0,reload};
+}
+type G=ReturnType<typeof useGuardian>;
+
+function Qr({text}:{text:string}){
+ const svg=useMemo(()=>{const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag({cellSize:6,margin:2,scalable:true})},[text]);
+ return <div className="qr" role="img" aria-label="자녀 연결 QR" dangerouslySetInnerHTML={{__html:svg}}/>;
+}
+
+/** Camera QR reader using the browser's BarcodeDetector; falls back to typing the code. */
+function Scanner({found,close}:{found:(code:string)=>void;close:()=>void}){
+ const video=useRef<HTMLVideoElement>(null),[error,setError]=useState('');
+ useEffect(()=>{
+  const Detector=(window as unknown as {BarcodeDetector?:new(o:{formats:string[]})=>{detect(v:HTMLVideoElement):Promise<{rawValue:string}[]>}}).BarcodeDetector;
+  if(!Detector){setError('이 브라우저는 QR 읽기를 지원하지 않아요. 6자리 코드를 입력해 주세요.');return}
+  let stream:MediaStream|null=null,live=true;const detector=new Detector({formats:['qr_code']});
+  navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}).then(async s=>{
+   stream=s;if(!video.current)return;video.current.srcObject=s;await video.current.play();
+   while(live){const codes=await detector.detect(video.current).catch(()=>[]);const code=codes.map(c=>codeFrom(c.rawValue)).find(Boolean);if(code){found(code);return}await new Promise(r=>setTimeout(r,300))}
+  }).catch(()=>setError('카메라를 열 수 없어요. 6자리 코드를 입력해 주세요.'));
+  return()=>{live=false;stream?.getTracks().forEach(t=>t.stop())};
+ },[found]);
+ return <div className="scanner">{error?<p className="muted">{error}</p>:<video ref={video} playsInline muted/>}<button className="glass-button" onClick={close}>닫기</button></div>;
+}
+
+/** Settings section: add a child (parent side) and connect a guardian (child side). */
+export function GuardianSettings({user,g,initialCode}:{user:string|null;g:G;initialCode:string|null}){
+ const [code,setCode]=useState(initialCode||''),[asking,setAsking]=useState<Guardian|null>(null),[message,setMessage]=useState('');
+ const [own,setOwn]=useState<{code:string;expires:number}|null>(null),[now,setNow]=useState(Date.now()),[scan,setScan]=useState(false);
+ useEffect(()=>{if(!own)return;const t=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(t)},[own]);
+ useEffect(()=>{if(own&&now>own.expires)setOwn(null)},[own,now]);
+ // While a code is on screen, watch for the child accepting it.
+ useEffect(()=>{if(!own)return;const t=setInterval(()=>void g.reload(),4000);return()=>clearInterval(t)},[own,g]);
+ const known=useRef(g.children.length);
+ useEffect(()=>{if(g.children.length>known.current&&own){setOwn(null);setMessage(g.children[g.children.length-1].child_name+' 님이 자녀로 연결됐어요.')}known.current=g.children.length},[g.children,own]);
+ async function check(value=code){
+  const c=codeFrom(value);if(!c){setMessage('6자리 코드를 확인해 주세요.');return}
+  setMessage('');try{setAsking((await preview(c)).guardian);setCode(c)}catch(e){setMessage(String((e as Error).message)==='self'?'내가 만든 코드예요. 자녀 기기에서 입력해 주세요.':'코드가 만료됐거나 올바르지 않아요.')}
+ }
+ useEffect(()=>{if(initialCode&&user)void check(initialCode)},[initialCode,user]);// eslint-disable-line react-hooks/exhaustive-deps
+ if(!user)return <section className="settings-group"><h2>보호자</h2><div className="glass account"><p className="muted">Google로 로그인하면 보호자·자녀를 연결할 수 있어요.</p></div></section>;
+ const left=own?Math.max(0,own.expires-now):0;
+ return <section className="settings-group" aria-label="보호자"><h2>보호자</h2>
+  {message&&<p role="status" className="notice">{message}<button className="text" onClick={()=>setMessage('')}>확인</button></p>}
+  <div className="glass account guardian-card">
+   <div className="dash-head"><h3>자녀 추가</h3>{g.parent&&<small>부모 모드 · 자녀 {g.children.length}명</small>}</div>
+   <p className="muted">자녀를 추가하면 이 계정은 부모 모드로 바뀌어, 홈에서 자녀의 공부 상태와 통계를 보여줘요. 자녀 기록은 보기만 할 수 있어요.</p>
+   {own?<div className="guardian-invite"><Qr text={inviteUrl(own.code)}/><p className="invite-code">{own.code.slice(0,3)} {own.code.slice(3)}</p><span className="chip">{Math.floor(left/60000)}:{String(Math.floor(left/1000)%60).padStart(2,'0')} 후 만료 · 한 번만 쓸 수 있어요</span><p className="muted">자녀 기기 StudyGrid 설정 → 보호자 연결에서 QR을 찍거나 코드를 입력해요.</p><button className="glass-button" onClick={()=>setOwn(null)}>닫기</button></div>
+    :<button className="tinted" onClick={async()=>{try{const r=await invite();setOwn({code:r.code,expires:Date.parse(r.expires_at)});setNow(Date.now())}catch{setMessage('코드를 만들지 못했어요. 잠시 후 다시 시도해 주세요.')}}}>＋ 자녀 추가</button>}
+   {g.children.map(l=><div className="guardian-row" key={l.child_id}><span><b>{l.child_name||'자녀'}</b><small>자녀</small></span><button className="text" onClick={async()=>{if(confirm(`${l.child_name} 님과의 연결을 해제할까요?`)){await unlink(l);await g.reload()}}}>해제</button></div>)}
+  </div>
+  <div className="glass account guardian-card">
+   <div className="dash-head"><h3>보호자 연결</h3></div>
+   {asking?<div className="guardian-ask">
+     <p><b>{asking.name||'보호자'}</b> <span className="muted">{asking.email}</span></p>
+     <p className="muted">이 계정이 내 공부 상태, 오늘·주간 공부 시간과 목표, 계획 완료 여부와 기록을 볼 수 있게 돼요. 카메라·소리·음악·캘린더 일정·설정은 보이지 않아요.</p>
+     <div className="row-actions"><button className="glass-button" onClick={()=>{setAsking(null);setCode('')}}>거절</button><button className="tinted" onClick={async()=>{try{await accept(code);setAsking(null);setCode('');setMessage('보호자와 연결됐어요.');await g.reload()}catch{setMessage('연결하지 못했어요. 코드가 만료됐을 수 있어요.')}}}>연결하기</button></div>
+    </div>
+   :<><div className="code-entry"><input inputMode="numeric" autoComplete="one-time-code" placeholder="6자리 코드" value={code} maxLength={7} onChange={e=>setCode(e.target.value)} aria-label="보호자 연결 코드"/><button className="glass-button" onClick={()=>void check()}>확인</button><button className="glass-button" onClick={()=>setScan(true)}>QR 찍기</button></div>
+    {scan&&<Scanner found={c=>{setScan(false);void check(c)}} close={()=>setScan(false)}/>}</>}
+   {g.guardians.map(l=><div className="guardian-row" key={l.guardian_id}><span><b>{l.guardian_name||'보호자'}</b><small>보호자 · 내 기록을 볼 수 있어요</small></span><button className="text" onClick={async()=>{if(confirm(`${l.guardian_name} 님과의 연결을 해제할까요? 보호자에게서 내 기록이 더 이상 보이지 않아요.`)){await unlink(l);await g.reload()}}}>해제</button></div>)}
+  </div>
+ </section>;
+}
+
+type Child={link:Link;data:Data|null;presence:Presence|null;error?:string};
+/** Parent-mode home: each linked child's live status and today, with a read-only detail view. */
+export function ParentHome({g,now}:{g:G;now:number}){
+ const [kids,setKids]=useState<Record<string,Child>>({}),[open,setOpen]=useState<string|null>(null);
+ useEffect(()=>{
+  let live=true;
+  async function load(){for(const link of g.children){try{const r=await childData(link.child_id);if(live)setKids(k=>({...k,[link.child_id]:{link,...r}}))}catch(e){if(live)setKids(k=>({...k,[link.child_id]:{link,data:k[link.child_id]?.data??null,presence:null,error:String(e)}}))}}}
+  void load();const t=setInterval(()=>{if(!document.hidden)void load()},15000);
+  return()=>{live=false;clearInterval(t)};
+ },[g.children]);
+ const today=dayKey();
+ const view=(c:Child)=>{
+  const d=c.data!;const store=project({subjects:d.subjects,sessions:d.sessions,cells:Object.fromEntries(d.manualRecords.map(x=>[cellKey(x.day,x.slot),x]))});
+  const minutes=totals(store,today),studied=Object.values(minutes).reduce((a,b)=>a+b,0);
+  const goal=Object.values(d.goals||{}).reduce((a,b)=>a+b,0),plans=d.plans.filter(p=>p.day===today);
+  const running=c.presence?.state==='running'&&now-(c.presence.at||0)<12*3600000?c.presence:null;
+  const subject=(id?:string)=>d.subjects.find(s=>s.id===id)?.name||'공부';
+  const last=Math.max(0,...d.sessions.flatMap(s=>s.spans.map(([a,ms])=>a+ms)));
+  return {store,minutes,studied,goal,plans,running,subject,last};
+ };
+ if(!g.children.length)return null;
+ const sel=open?kids[open]:null;
+ if(sel?.data){
+  const v=view(sel);
+  return <div className="parent-home">
+   <button className="text back" onClick={()=>setOpen(null)}>‹ 자녀 목록</button>
+   <section className="glass today-hero dash-hero" aria-label="지금">
+    <TodayRing subjects={v.store.subjects} minutes={v.minutes} goal={v.goal} label={v.studied>=60?Math.floor(v.studied/60)+':'+String(Math.floor(v.studied)%60).padStart(2,'0'):Math.floor(v.studied)+'분'} caption={v.goal?`목표 ${hm(v.goal)} · ${Math.round(v.studied/v.goal*100)}%`:'목표 미설정'}/>
+    <div className="hero-side">
+     <p className="hero-kicker">{sel.link.child_name||'자녀'}</p>
+     <p className="hero-title">{v.running?`${v.subject(v.running.subject)} 집중 중`:'지금은 쉬는 중'}</p>
+     <p className="hero-meta">{v.running?<><i className="live-dot"/>{new Date(v.running.start||v.running.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false})}부터 · {hm(Math.floor((now-(v.running.start||now))/60000))} 째</>:v.last?<>마지막 공부 {new Date(v.last).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}</>:'아직 기록이 없어요'}</p>
+    </div>
+   </section>
+   <div className="today-grid dash-grid">
+    <TodayTimeline planner={{plans:sel.data.plans,goals:sel.data.goals,calendarLinks:[]}} rows={[]} now={now} today={today} subjects={v.store.subjects} next={v.plans.find(p=>!p.done)} activePlan={v.running?.plan||undefined} start={()=>{}} toggle={()=>{}} add={()=>{}} calendarStatus="미연결" readOnly/>
+    <div className="stack"><DashGoals subjects={v.store.subjects.filter(s=>!s.archived)} goals={sel.data.goals} minutes={v.minutes} edit={()=>{}}/><DashHours cells={v.store.cells} day={today} subjects={v.store.subjects} now={now}/></div>
+   </div>
+   <section className="glass dash-card"><div className="dash-head"><h2>시간순 학습 기록</h2></div><RecordList store={v.store} day={today}/></section>
+  </div>;
+ }
+ return <div className="parent-home">
+  {g.children.map(link=>{const c=kids[link.child_id];
+   if(!c?.data)return <section key={link.child_id} className="glass dash-card"><b>{link.child_name}</b><p className="muted">{c?.error?'불러오지 못했어요 · 다시 시도 중':'불러오는 중'}</p></section>;
+   const v=view(c);
+   return <button key={link.child_id} className="glass dash-card child-card" onClick={()=>setOpen(link.child_id)}>
+    <div className="child-top"><span className="avatar">{(link.child_name||'자')[0]}</span><span className="grow"><b>{link.child_name||'자녀'}</b><small data-live={!!v.running||undefined}>{v.running?<><i className="live-dot"/>{v.subject(v.running.subject)} 집중 중 · {new Date(v.running.start||v.running.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false})}부터</>:v.last?'마지막 공부 '+hm(Math.max(0,Math.floor((now-v.last)/60000)))+' 전':'아직 기록이 없어요'}</small></span><span className="chev" aria-hidden="true">›</span></div>
+    <div className="child-stats">{([['오늘',hm(Math.floor(v.studied))],['목표',v.goal?Math.round(v.studied/v.goal*100)+'%':'–'],['계획',`${v.plans.filter(p=>p.done).length} / ${v.plans.length}`]] as const).map(([k,val])=><span key={k}><small>{k}</small><b>{val}</b></span>)}</div>
+   </button>})}
+  <p className="muted center">자녀 기록은 보기만 할 수 있어요 · 자녀 추가와 해제는 설정에서</p>
+ </div>;
+}
