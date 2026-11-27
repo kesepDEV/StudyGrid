@@ -74,6 +74,7 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
  LaunchedEffect(parentMode){if(parentMode)while(true){if(activity.hasWindowFocus())runCatching{guardians.loadChildren()};kotlinx.coroutines.delay(15000)}}
  DisposableEffect(sync){onDispose{sync.close()}}
  LaunchedEffect(sync){if(backgroundLoops)sync.loop()}
+ LaunchedEffect(Unit){if(backgroundLoops)Updater.schedule(activity)}
  LaunchedEffect(vm.grid.subjects){kotlinx.coroutines.delay(450);sync.retry()}
  val visible=foreground(activity)
  val permission=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()){vm.refreshNotification()}
@@ -186,7 +187,11 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
      Glass{MenuRow("계정",""){settingsPage="계정"};HorizontalDivider();MenuRow("연동 서비스","Spotify · Calendar"){settingsPage="연동 서비스"}}
      Glass{MenuRow("데이터 관리","JSON 백업 · 복원"){settingsPage="데이터 관리"}}
      if(settingsPage=="데이터 관리")StudioSheet("데이터 관리",{settingsPage=""}){BackupMenu(vm)}
-     Text("StudyGrid 3.5",style=MaterialTheme.typography.bodySmall,color=muted)
+     // Silent updates need "allow installs from StudyGrid" once; re-read when the user comes back from Settings.
+     val canInstall=remember(visible){activity.packageManager.canRequestPackageInstalls()}
+     Glass{MenuRow("자동 업데이트",if(canInstall)"켜짐" else "설치 권한 허용 필요"){
+      if(canInstall)Updater.schedule(activity) else activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,android.net.Uri.parse("package:"+activity.packageName)))}}
+     Text("StudyGrid "+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.bodySmall,color=muted)
      if(settingsPage=="연동 서비스")StudioSheet("연동 서비스",{settingsPage=""}){LinksMenu(activity,music,cal,connect,vm)}
      if(settingsPage=="과목 관리")SubjectManager(vm){settingsPage=""}
      if(settingsPage=="Ambient Mode")StudioSheet("Ambient Mode",{settingsPage=""}){Button(onClick={settingsPage="";ambient=true}){Text("Ambient 열기")};AmbientPreferences(vm)}

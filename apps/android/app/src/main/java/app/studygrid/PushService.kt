@@ -22,6 +22,8 @@ class PushService:FirebaseMessagingService(){
  override fun onNewToken(token:String){getSharedPreferences("studygrid-push",0).edit().putString("pending",token).apply()}
  override fun onMessageReceived(message:RemoteMessage){
   val data=message.data
+  // A new APK was published: update quietly in the background, no notification.
+  if(data["type"]=="update"){Updater.schedule(this);return}
   Push.notify(this,data["title"]?:"StudyGrid",data["body"]?:return,data["type"]?:"message")
  }
 }
@@ -31,6 +33,8 @@ internal object Push{
  fun channel(context:Context){
   context.getSystemService(NotificationManager::class.java).createNotificationChannel(
    NotificationChannel("guardian","보호자 알림",NotificationManager.IMPORTANCE_HIGH).apply{description="보호자 요청과 확인 알림"})
+  context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+   NotificationChannel("update","앱 업데이트",NotificationManager.IMPORTANCE_DEFAULT).apply{description="처음 한 번 업데이트 설치 확인"})
  }
  fun notify(context:Context,title:String,body:String,type:String){
   channel(context)
