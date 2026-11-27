@@ -10,6 +10,7 @@ import {DashGoals,DashHours,TodayTimeline} from './dashboard';
 import {RecordList} from './Workspace';
 import {TodayRing,hm} from './views';
 import {enablePush,pushSupported,testPush} from '../lib/push';
+import {LiveGuardian} from './Live';
 
 /** Guardian links for the signed-in account, refreshed on demand. The account is in parent mode while it has a child. */
 export function useGuardian(user:string|null){
@@ -86,7 +87,7 @@ export function GuardianSettings({user,g,initialCode}:{user:string|null;g:G;init
 type Child={link:Link;data:Data|null;presence:Presence|null;error?:string};
 /** Parent-mode home: each linked child's live status and today, with a read-only detail view. */
 export function ParentHome({g,now}:{g:G;now:number}){
- const [kids,setKids]=useState<Record<string,Child>>({}),[open,setOpen]=useState<string|null>(null);
+ const [kids,setKids]=useState<Record<string,Child>>({}),[open,setOpen]=useState<string|null>(null),[calling,setCalling]=useState<{child:string;name:string;status:string}|null>(null);
  useEffect(()=>{
   let live=true;
   async function load(){for(const link of g.children){try{const r=await childData(link.child_id);if(live)setKids(k=>({...k,[link.child_id]:{link,...r}}))}catch(e){if(live)setKids(k=>({...k,[link.child_id]:{link,data:k[link.child_id]?.data??null,presence:null,error:String(e)}}))}}}
@@ -101,14 +102,16 @@ export function ParentHome({g,now}:{g:G;now:number}){
   const running=c.presence?.state==='running'&&now-(c.presence.at||0)<12*3600000?c.presence:null;
   const subject=(id?:string)=>d.subjects.find(s=>s.id===id)?.name||'공부';
   const last=Math.max(0,...d.sessions.flatMap(s=>s.spans.map(([a,ms])=>a+ms)));
-  return {store,minutes,studied,goal,plans,running,subject,last};
+  const status=running?`${subject(running.subject)} 집중 중 · ${hm(Math.max(0,Math.floor((now-(running.start||now))/60000)))} 째 · 오늘 ${hm(Math.floor(studied))}`:`오늘 ${hm(Math.floor(studied))}`;
+  return {store,minutes,studied,goal,plans,running,subject,last,status};
  };
  if(!g.children.length)return null;
  const sel=open?kids[open]:null;
  if(sel?.data){
   const v=view(sel);
   return <div className="parent-home">
-   <button className="text back" onClick={()=>setOpen(null)}>‹ 자녀 목록</button>
+   {calling&&<LiveGuardian {...calling} close={()=>setCalling(null)}/>}
+   <div className="row-actions" style={{justifyContent:'space-between'}}><button className="text back" onClick={()=>setOpen(null)}>‹ 자녀 목록</button><button className="tinted live-ask" onClick={()=>setCalling({child:sel.link.child_id,name:sel.link.child_name||'자녀',status:v.status})}>LIVE로 확인</button></div>
    <section className="glass today-hero dash-hero" aria-label="지금">
     <TodayRing subjects={v.store.subjects} minutes={v.minutes} goal={v.goal} label={v.studied>=60?Math.floor(v.studied/60)+':'+String(Math.floor(v.studied)%60).padStart(2,'0'):Math.floor(v.studied)+'분'} caption={v.goal?`목표 ${hm(v.goal)} · ${Math.round(v.studied/v.goal*100)}%`:'목표 미설정'}/>
     <div className="hero-side">
@@ -125,13 +128,15 @@ export function ParentHome({g,now}:{g:G;now:number}){
   </div>;
  }
  return <div className="parent-home">
+  {calling&&<LiveGuardian {...calling} close={()=>setCalling(null)}/>}
   {g.children.map(link=>{const c=kids[link.child_id];
    if(!c?.data)return <section key={link.child_id} className="glass dash-card"><b>{link.child_name}</b><p className="muted">{c?.error?'불러오지 못했어요 · 다시 시도 중':'불러오는 중'}</p></section>;
    const v=view(c);
-   return <button key={link.child_id} className="glass dash-card child-card" onClick={()=>setOpen(link.child_id)}>
+   return <div key={link.child_id} className="glass dash-card child-card" role="button" tabIndex={0} onClick={()=>setOpen(link.child_id)} onKeyDown={e=>{if(e.key==='Enter')setOpen(link.child_id)}}>
     <div className="child-top"><span className="avatar">{(link.child_name||'자')[0]}</span><span className="grow"><b>{link.child_name||'자녀'}</b><small data-live={!!v.running||undefined}>{v.running?<><i className="live-dot"/>{v.subject(v.running.subject)} 집중 중 · {new Date(v.running.start||v.running.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false})}부터</>:v.last?'마지막 공부 '+hm(Math.max(0,Math.floor((now-v.last)/60000)))+' 전':'아직 기록이 없어요'}</small></span><span className="chev" aria-hidden="true">›</span></div>
     <div className="child-stats">{([['오늘',hm(Math.floor(v.studied))],['목표',v.goal?Math.round(v.studied/v.goal*100)+'%':'–'],['계획',`${v.plans.filter(p=>p.done).length} / ${v.plans.length}`]] as const).map(([k,val])=><span key={k}><small>{k}</small><b>{val}</b></span>)}</div>
-   </button>})}
+    <button className="tinted live-ask" onClick={e=>{e.stopPropagation();setCalling({child:link.child_id,name:link.child_name||'자녀',status:v.status})}}>LIVE로 확인</button>
+   </div>})}
   <p className="muted center">자녀 기록은 보기만 할 수 있어요 · 자녀 추가와 해제는 설정에서</p>
  </div>;
 }

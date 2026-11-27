@@ -56,7 +56,7 @@ internal class Guardians(private val google:GoogleSession,private val sync:Devic
  val guardianLinks get()=links.filter{it.child==me}
  val parent get()=childLinks.isNotEmpty()
 
- private fun token()=google.saved()?.takeIf{it.optLong("expires_at")>System.currentTimeMillis()/1000+30}?.getString("access_token")?:error("signin")
+ internal fun token()=google.saved()?.takeIf{it.optLong("expires_at")>System.currentTimeMillis()/1000+30}?.getString("access_token")?:error("signin")
  private suspend fun send(path:String,method:String="GET",body:String?=null)=withContext(Dispatchers.IO){
   val r=Request.Builder().url(base+path).header("apikey",BuildConfig.GOOGLE_SUPABASE_KEY).header("Authorization","Bearer "+token())
   when(method){"POST"->r.post((body?:"{}").toRequestBody("application/json".toMediaType()));"DELETE"->r.delete()}
@@ -74,6 +74,16 @@ internal class Guardians(private val google:GoogleSession,private val sync:Devic
  suspend fun invite():Pair<String,Long>{val r=call(JSONObject().put("action","invite"));return r.getString("code") to Instant.parse(r.getString("expires_at")).toEpochMilli()}
  suspend fun preview(code:String)=call(JSONObject().put("action","preview").put("code",code)).getJSONObject("guardian").let{it.optString("name") to it.optString("email")}
  suspend fun accept(code:String){call(JSONObject().put("action","accept").put("code",code));refresh()}
+ /** LIVE (supabase/functions/live): the newest request still ringing or waiting for me, and my answer to it. */
+ suspend fun pendingLive():JSONObject?{
+  val since=java.time.Instant.now().minusSeconds(150).toString()
+  val rows=JSONArray(send("/rest/v1/live_requests?select=*&child_id=eq.$me&state=in.(ringing,wait)&created_at=gt.$since&order=created_at.desc&limit=1"))
+  val r=rows.optJSONObject(0)?:return null
+  val now=System.currentTimeMillis()
+  val expired=r.optString("state")=="ringing"&&now-Instant.parse(r.getString("created_at")).toEpochMilli()>30_000||r.optString("state")=="wait"&&now>runCatching{Instant.parse(r.getString("wait_until")).toEpochMilli()}.getOrDefault(0L)
+  return if(expired)null else r
+ }
+ suspend fun respondLive(id:String,answer:String)=JSONObject(send("/functions/v1/live","POST",JSONObject().put("action","respond").put("id",id).put("answer",answer).toString()))
  suspend fun unlink(l:GuardianLink){send("/rest/v1/guardian_links?guardian_id=eq.${l.guardian}&child_id=eq.${l.child}","DELETE");refresh()}
 
  /** Rebuilds each child's data from their change log with the same reconcile() the sync engine uses. */
@@ -150,7 +160,7 @@ private fun codeOf(text:String)=Regex("guardian=(\\d{6})").find(text)?.groupValu
 private fun clock(ms:Long)=Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalTime().let{"%02d:%02d".format(it.hour,it.minute)}
 
 /** Parent-mode home: each child's live status and today; tapping opens a read-only detail. */
-@Composable internal fun ParentHome(g:Guardians,now:Long){
+@Composable internal fun ParentHome(g:Guardians,now:Long,live:(GuardianLink,String)->Unit){
  var open by remember{mutableStateOf<String?>(null)}
  val today=LocalDate.now().toString()
  val sel=open?.let{g.children[it]}
@@ -158,7 +168,10 @@ private fun clock(ms:Long)=Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault(
   val ms=sel.grid.millis(today);val total=ms.values.sum()/60000;val goal=sel.goals.values.sum()
   val running=sel.presence?.takeIf{it.optString("state")=="running"&&now-it.optLong("at")<12*3_600_000}
   val name={id:String?->sel.grid.subjects.find{it.id==id}?.name?:"공부"}
-  TextButton(onClick={open=null}){Text("‹ 자녀 목록")}
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+   TextButton(onClick={open=null}){Text("‹ 자녀 목록")}
+   GlassButton("LIVE로 확인",tinted=true){live(sel.link,(if(running!=null)name(running.optString("subject"))+" 집중 중 · "+hm((now-running.optLong("start"))/60000)+" 째 · " else "")+"오늘 "+hm(total))}
+  }
   Glass{
    Text(sel.link.childName.ifBlank{"자녀"},fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=violetInk)
    Text(if(running!=null)name(running.optString("subject"))+" 집중 중" else "지금은 쉬는 중",fontSize=22.sp,fontWeight=FontWeight.Bold,color=ink)
@@ -197,7 +210,8 @@ private fun clock(ms:Long)=Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault(
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
      listOf("오늘" to hm(total),"목표" to (if(goal>0)"${total*100/goal}%" else "–"),"계획" to "${plans.count{it.done}} / ${plans.size}").forEach{(k,v)->
       Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(.05f)).border(1.dp,Color.White.copy(.08f),RoundedCornerShape(16.dp)).padding(horizontal=12.dp,vertical=10.dp)){Text(k,fontSize=12.sp,color=muted);Text(v,fontSize=17.sp,fontWeight=FontWeight.SemiBold,color=ink)}}
-    }}
+    }
+    GlassButton("LIVE로 확인",Modifier.fillMaxWidth(),tinted=true){live(link,"오늘 "+hm(total))}}
   }
  }
  Text("자녀 기록은 보기만 할 수 있어요 · 자녀 추가와 해제는 설정에서",fontSize=13.sp,color=muted,modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Center)
