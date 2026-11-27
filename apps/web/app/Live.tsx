@@ -58,7 +58,7 @@ export function LiveInbox({user,enabled}:{user:string|null;enabled:boolean}){
  useEffect(()=>{
   if(!user||!enabled)return;let live=true;
   const look=async()=>{if(document.hidden||active)return;const p=await pending(user).catch(()=>null);if(live)setReq(r=>p??(r&&!expired(r)&&r.state!=='ringing'?r:null))};
-  void look();const t=setInterval(look,4000);
+  void look();const t=setInterval(look,3000);
   const onMessage=(e:MessageEvent)=>{if(e.data?.push?.type==='live')void look()};
   navigator.serviceWorker?.addEventListener('message',onMessage);document.addEventListener('visibilitychange',look);
   return()=>{live=false;clearInterval(t);navigator.serviceWorker?.removeEventListener('message',onMessage);document.removeEventListener('visibilitychange',look)};

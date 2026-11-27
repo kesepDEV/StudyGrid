@@ -68,9 +68,9 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
  var liveScreen by remember{mutableStateOf<String?>(null)}
  val parentMode=guardians.parent
  // Links follow the signed-in account; a parent's children refresh every 15 s while the app is visible.
- LaunchedEffect(google.user?.optString("id")){runCatching{guardians.refresh()}
+ LaunchedEffect(google.user?.optString("id")){if(backgroundLoops)launch{while(true){delay(60_000);runCatching{guardians.refresh()}}};runCatching{guardians.refresh()}
   // This device receives pushes (guardian requests) for whoever is signed in.
-  if(backgroundLoops)google.saved()?.optString("access_token")?.takeIf{it.isNotBlank()}?.let{runCatching{Push.register(it)}}}
+  if(backgroundLoops)google.fresh()?.let{runCatching{Push.register(it)}}}
  LaunchedEffect(parentMode){if(parentMode)while(true){if(activity.hasWindowFocus())runCatching{guardians.loadChildren()};kotlinx.coroutines.delay(15000)}}
  DisposableEffect(sync){onDispose{sync.close()}}
  LaunchedEffect(sync){if(backgroundLoops)sync.loop()}

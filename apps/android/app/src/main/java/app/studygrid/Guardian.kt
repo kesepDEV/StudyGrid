@@ -57,12 +57,14 @@ internal class Guardians(private val google:GoogleSession,private val sync:Devic
  val parent get()=childLinks.isNotEmpty()
 
  internal fun token()=google.saved()?.takeIf{it.optLong("expires_at")>System.currentTimeMillis()/1000+30}?.getString("access_token")?:error("signin")
- private suspend fun send(path:String,method:String="GET",body:String?=null)=withContext(Dispatchers.IO){
-  val r=Request.Builder().url(base+path).header("apikey",BuildConfig.GOOGLE_SUPABASE_KEY).header("Authorization","Bearer "+token())
+ /** Refreshes an expired session first: the app may have been closed for hours. */
+ private suspend fun access()=google.fresh()?:error("signin")
+ private suspend fun send(path:String,method:String="GET",body:String?=null):String{val bearer=access();return withContext(Dispatchers.IO){
+  val r=Request.Builder().url(base+path).header("apikey",BuildConfig.GOOGLE_SUPABASE_KEY).header("Authorization","Bearer "+bearer)
   when(method){"POST"->r.post((body?:"{}").toRequestBody("application/json".toMediaType()));"DELETE"->r.delete()}
   http.newCall(r.build()).execute().use{res->val text=res.body?.string().orEmpty()
    if(!res.isSuccessful)error(runCatching{JSONObject(text).optString("error")}.getOrNull()?.ifBlank{null}?:("HTTP "+res.code));text}
- }
+ }}
  private suspend fun call(body:JSONObject)=JSONObject(send("/functions/v1/guardian","POST",body.toString()))
 
  suspend fun refresh(){

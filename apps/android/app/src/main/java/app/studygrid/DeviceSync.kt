@@ -53,7 +53,7 @@ internal class DeviceSync(val activity:Activity,val vm:GridViewModel,val google:
   vm.selectGoogle(id)
   if(id==null){status="기기에 저장";return}
   val session=google.saved()?:return
-  if(session.optLong("expires_at")<=System.currentTimeMillis()/1000+60){google.restore();return}
+  if(session.optLong("expires_at")<=System.currentTimeMillis()/1000+60){google.fresh();return}
   val token=session.getString("access_token")
   val local=vm.backup().getJSONObject("data").toString()
   val journal=prefs.getString(id,"{}")
