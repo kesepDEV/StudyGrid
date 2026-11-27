@@ -75,6 +75,8 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
  DisposableEffect(sync){onDispose{sync.close()}}
  LaunchedEffect(sync){if(backgroundLoops)sync.loop()}
  LaunchedEffect(Unit){if(backgroundLoops)Updater.schedule(activity)}
+ // First-run tutorial (학생/보호자); tests (backgroundLoops=false) skip it.
+ var tutorial by remember{mutableStateOf(backgroundLoops&&!Onboarding.done(activity))}
  LaunchedEffect(vm.grid.subjects){kotlinx.coroutines.delay(450);sync.retry()}
  val visible=foreground(activity)
  val permission=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()){vm.refreshNotification()}
@@ -191,6 +193,7 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
      val canInstall=remember(visible){activity.packageManager.canRequestPackageInstalls()}
      Glass{MenuRow("자동 업데이트",if(canInstall)"켜짐" else "설치 권한 허용 필요"){
       if(canInstall)Updater.schedule(activity) else activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,android.net.Uri.parse("package:"+activity.packageName)))}}
+     Glass{MenuRow("튜토리얼 다시 보기",""){tutorial=true}}
      Text("StudyGrid "+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.bodySmall,color=muted)
      if(settingsPage=="연동 서비스")StudioSheet("연동 서비스",{settingsPage=""}){LinksMenu(activity,music,cal,connect,vm)}
      if(settingsPage=="과목 관리")SubjectManager(vm){settingsPage=""}
@@ -207,6 +210,7 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
   }}
  }
  if(focusOpen)FocusSheet({focusOpen=false}){FocusScreen(vm,now,selected,{selected=it},music,{focusOpen=false},{ambient=true})}
+ if(tutorial)OnboardingScreen(activity,google,music,guardians,visible){tutorial=false}
  liveOverlay()
  }
 }

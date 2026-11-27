@@ -16,6 +16,7 @@ import {announce,decide,deviceId,latest,type Presence} from '../lib/presence';
 import {DashGoals,DashHours,MiniFocus,TodayTimeline} from './dashboard';
 import {GuardianSettings,ParentHome,useGuardian} from './Guardian';
 import {LiveInbox} from './Live';
+import {Onboarding,onboarded} from './Onboarding';
 import {googleAuth} from '../lib/google-auth';
 import {exchangeChanges} from '../lib/sync';
 import {GoogleAccount} from './GoogleAccount';
@@ -37,6 +38,9 @@ export default function Home(){
  const [lowPower,setLowPower]=useState(false),[ambientOpen,setAmbientOpen]=useState(false),[focusOpen,setFocusOpen]=useState(false),[remote,setRemote]=useState<Presence|null>(null),[notice,setNotice]=useState('');
  const slow=useRef(false);slow.current=ambientOpen&&lowPower;
  const g=useGuardian(user),parentMode=g.parent;
+ // First-run tutorial (학생/보호자); reopened from settings.
+ const [tutorial,setTutorial]=useState(false);
+ useEffect(()=>{if(!onboarded())setTutorial(true)},[]);
  // A guardian QR opens the app with ?guardian=CODE: jump to settings with the code filled in.
  useEffect(()=>{const c=new URLSearchParams(location.search).get('guardian');if(c){setGuardianCode(c);setTab('account');history.replaceState(null,'',location.pathname+location.hash)}},[]);
  useEffect(()=>{if(parentMode&&tab!=='today'&&tab!=='account')setTab('today')},[parentMode,tab]);
@@ -158,6 +162,7 @@ export default function Home(){
   <div className="mast-actions">{tab==='today'&&remote&&!running&&<p className="remote-chip chip"><i aria-hidden="true"/>다른 기기에서 {store.subjects.find(s=>s.id===remote.subject)?.name||'공부'} 집중 중 · {new Date(remote.start||remote.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false})}부터</p>}{syncing!=='동기화됨'&&<button className="status glass-button" onClick={()=>setTab('account')}><i data-state={/오류|오프라인/.test(syncing)?'warn':user?'ok':'local'}/>{syncing}</button>}{tab==='today'&&!parentMode&&<button className="glass-button round ambient-entry" aria-label="Ambient Mode" onClick={openAmbient}><Icon name="ambient"/></button>}{tab==='today'&&!parentMode&&<button className="glass-button ambient-pill" onClick={openAmbient}>Ambient</button>}</div>
  </header>
  <LiveInbox user={user} enabled={!!user&&!parentMode}/>
+ {tutorial&&<Onboarding user={user} g={g} close={()=>setTutorial(false)}/>}
  {notice&&<div role="status" className="notice">{notice}<button className="text" aria-label="알림 닫기" onClick={()=>setNotice('')}>확인</button></div>}
  {error&&<div role="alert" className="alert">{error}<button className="text" aria-label="알림 닫기" onClick={()=>setError('')}>닫기</button></div>}
  {tab!=='today'&&tab!=='account'&&<div className="datebar"><div className="glass-group"><button className="round" aria-label="이전 날" onClick={()=>shiftDay(-1)}><Icon name="left" size={18}/></button><input aria-label="기록 날짜" type="date" value={day} onChange={e=>e.target.value&&setDay(e.target.value)}/><button className="round" aria-label="다음 날" onClick={()=>shiftDay(1)}><Icon name="right" size={18}/></button></div>{day!==dayKey()&&<button className="glass-button" onClick={()=>setDay(dayKey())}>오늘</button>}</div>}
@@ -202,7 +207,8 @@ export default function Home(){
   <section className="settings-group"><h2>Ambient Mode</h2><div className="glass list"><label className="row">텍스트 밝기 <span className="muted">{ambient.brightness}%</span><input type="range" min="5" max="100" value={ambient.brightness} onChange={e=>{const v={...ambient,brightness:Number(e.target.value)};writeLocal(plannerKey+'-ambient',v,user);setAmbient(v)}}/></label>{Object.entries(ambientItems).map(([id,label])=>{const key=id as keyof typeof ambientItems;return <label className="row ambient-row" key={id}><span className="grow">{label}</span><input type="checkbox" checked={ambient.visible[key]} onChange={e=>{const v={...ambient,visible:{...ambient.visible,[key]:e.target.checked}};writeLocal(plannerKey+'-ambient',v,user);setAmbient(v)}}/></label>})}<label className="row ambient-row"><span className="grow">저전력 모드<small className="muted block">1분마다 갱신 · 위치 이동과 애니메이션 끔 · 이 기기에만 적용</small></span><input type="checkbox" checked={lowPower} onChange={e=>{setLowPower(e.target.checked);localStorage.setItem('studygrid-ambient-low',String(e.target.checked))}}/></label><button className="row link" onClick={openAmbient}><span className="grow">Ambient 열기</span><Icon name="chevron" size={16}/></button></div></section>
   <section className="settings-group"><h2>데이터</h2><div className="glass account"><BackupPanel key={user||"guest"} current={()=>snapshot(rawStore,planner,ambient)} owner={user} running={!!running}/></div></section>
   {tab==='account'&&<section className="settings-group"><h2>고급</h2><DockSettings {...dockOptions}/></section>}
-  <p className="version">StudyGrid 3.0</p>
+  <button className="glass-button" onClick={()=>setTutorial(true)}>튜토리얼 다시 보기</button>
+  <p className="version">StudyGrid 3.6</p>
  </div>
  <footer className="page-footer">© 2026 Hyunseung Yu. All rights reserved.</footer></section>
  {running&&!focusOpen&&!ambientOpen&&<MiniFocus subject={store.subjects.find(s=>s.id===running.subject)?.name||'공부'} color={store.subjects.find(s=>s.id===running.subject)?.color||'#A78BFA'} title={active?.title||'자유 집중'} elapsed={stopwatch(elapsed)} open={openFocus} stop={toggleTimer}/>}

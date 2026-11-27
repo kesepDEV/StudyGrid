@@ -52,4 +52,18 @@ class UiShotTest{
   rule.onAllNodesWithText("영어").onLast().performClick();rule.mainClock.advanceTimeBy(3000);shot("focus-running")
   rule.onNodeWithContentDescription("닫기").performClick();rule.mainClock.advanceTimeBy(1000);shot("mini-bar")
  }
+ @Test fun tutorial(){
+  tab("설정")
+  rule.onNodeWithText("튜토리얼 다시 보기").performScrollTo().performClick();rule.mainClock.advanceTimeBy(800);shot("tutorial-role")
+  rule.onAllNodesWithText("학생").onLast().performClick();rule.mainClock.advanceTimeBy(800);shot("tutorial-student-1")
+  rule.onNodeWithText("다음").performClick();rule.mainClock.advanceTimeBy(800);shot("tutorial-student-2")
+  rule.onNodeWithText("다음").performClick();rule.mainClock.advanceTimeBy(800);shot("tutorial-student-3")
+  rule.onNodeWithText("이전").performClick();rule.mainClock.advanceTimeBy(800)
+  rule.onNodeWithText("이전").performClick();rule.mainClock.advanceTimeBy(800)
+  rule.onNodeWithText("이전").performClick();rule.mainClock.advanceTimeBy(800)
+  rule.onAllNodesWithText("보호자").onLast().performClick();rule.mainClock.advanceTimeBy(800);shot("tutorial-parent-1")
+  rule.onNodeWithText("다음").performClick();rule.mainClock.advanceTimeBy(800);shot("tutorial-parent-2")
+  rule.onNodeWithText("다음").performClick();rule.mainClock.advanceTimeBy(800);shot("tutorial-parent-3")
+  rule.onNodeWithText("다음").performClick();rule.mainClock.advanceTimeBy(800);shot("tutorial-parent-4")
+ }
 }
