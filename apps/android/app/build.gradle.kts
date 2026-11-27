@@ -13,7 +13,7 @@ android {
    buildConfigField("String",name,"\"$value\"")
   }
   testInstrumentationRunner="app.studygrid.ReliabilityProbe"
-  applicationId="app.studygrid";minSdk=26;targetSdk=35;versionCode=22;versionName="3.5"
+  applicationId="app.studygrid";minSdk=26;targetSdk=35;versionCode=23;versionName="3.5.1"
   buildConfigField("String","SPOTIFY_CLIENT_ID","\"${local.getProperty("spotify.clientId","").ifBlank { "a0692352b3fa41a9beca1814d42f6aee" }}\"")
   buildConfigField("String","SUPABASE_URL","\"${local.getProperty("supabase.url","")}\"")
   buildConfigField("String","SUPABASE_KEY","\"${local.getProperty("supabase.key","")}\"")
@@ -43,6 +43,7 @@ dependencies {
  implementation("com.google.firebase:firebase-messaging")
  implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
  implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+ implementation("androidx.work:work-runtime-ktx:2.10.0")
  testImplementation("junit:junit:4.13.2")
  testImplementation("org.robolectric:robolectric:4.14.1")
  testImplementation(platform("androidx.compose:compose-bom:2025.04.01"))

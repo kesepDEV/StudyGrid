@@ -16,10 +16,11 @@ async function access(account:Account){
  cached={token:j.access_token,until:Date.now()+j.expires_in*1000};return cached.token;
 }
 /** Data-only message to every device of a user; tokens FCM reports as gone are removed. */
-export async function send(admin:SupabaseClient,user:string,data:Record<string,string>){
+export async function send(admin:SupabaseClient,user:string,data:Record<string,string>,platform?:'android'|'web'){
  const raw=Deno.env.get('FCM_SERVICE_ACCOUNT');if(!raw)return {sent:0,error:'unconfigured'};
  const account=JSON.parse(raw) as Account,token=await access(account);
- const {data:rows}=await admin.from('push_tokens').select('token').eq('user_id',user);
+ let query=admin.from('push_tokens').select('token').eq('user_id',user);if(platform)query=query.eq('platform',platform);
+ const {data:rows}=await query;
  let sent=0;
  for(const {token:device} of rows||[]){
   const r=await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
