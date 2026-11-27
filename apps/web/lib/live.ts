@@ -31,8 +31,9 @@ export async function pending(child:string):Promise<Live|null>{
 }
 export const expired=(l:Live,now=Date.now())=>l.state==='ringing'&&now-Date.parse(l.created_at)>RING||l.state==='wait'&&now>Date.parse(l.wait_until||'');
 
-const ice:RTCIceServer[]=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']},
- ...(process.env.NEXT_PUBLIC_TURN_URL?[{urls:process.env.NEXT_PUBLIC_TURN_URL,username:process.env.NEXT_PUBLIC_TURN_USERNAME,credential:process.env.NEXT_PUBLIC_TURN_CREDENTIAL}]:[])];
+const stun:RTCIceServer[]=[{urls:['stun:stun.cloudflare.com:3478','stun:stun.l.google.com:19302']}];
+/** STUN plus short-lived TURN from the live function, so the video also crosses different networks. */
+async function iceServers():Promise<RTCIceServer[]>{try{const r=await call<{iceServers:RTCIceServer[]}>({action:'ice'});return [...stun,...r.iceServers]}catch{return stun}}
 /** Non-trickle ICE: wait (up to 3 s) for candidates so one SDP carries everything. */
 function gathered(pc:RTCPeerConnection){return new Promise<void>(done=>{if(pc.iceGatheringState==='complete')return done();const t=setTimeout(done,3000);pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);done()}})})}
 const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
@@ -40,7 +41,7 @@ const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
 /** Child: front camera, video only (no microphone is ever opened). Resolves once the guardian answered. */
 export async function startCamera(){return navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false})}
 export async function childConnect(id:string,stream:MediaStream,alive:()=>boolean){
- const pc=new RTCPeerConnection({iceServers:ice});
+ const pc=new RTCPeerConnection({iceServers:await iceServers()});
  for(const track of stream.getVideoTracks())pc.addTrack(track,stream);
  await pc.setLocalDescription(await pc.createOffer());await gathered(pc);
  await call({action:'offer',id,sdp:pc.localDescription!.sdp});
@@ -52,7 +53,7 @@ export async function guardianConnect(id:string,show:(s:MediaStream)=>void,alive
  while(alive()){
   const l=await read(id);if(!l||['ended','declined','missed'].includes(l.state))return null;
   if(l.offer){
-   const pc=new RTCPeerConnection({iceServers:ice});
+   const pc=new RTCPeerConnection({iceServers:await iceServers()});
    pc.ontrack=e=>show(e.streams[0]??new MediaStream([e.track]));
    await pc.setRemoteDescription({type:'offer',sdp:l.offer});
    await pc.setLocalDescription(await pc.createAnswer());await gathered(pc);

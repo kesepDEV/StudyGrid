@@ -4,6 +4,7 @@
 // offer {id,sdp}             child: camera offer after accepting
 // answer {id,sdp}            guardian: answer; the LIVE is on
 // end {id,reason}            either side: 'confirmed' (guardian checked) or 'ended'
+// ice {}                     either side: TURN servers (Cloudflare Realtime) when configured
 import {createClient} from 'npm:@supabase/supabase-js@2';
 import {send} from '../_shared/fcm.ts';
 
@@ -27,6 +28,16 @@ Deno.serve(async req=>{
  if(!user)return reply(req,401,{error:'signin'});
  const body=await req.json().catch(()=>({})) as {action?:string;child?:string;id?:string;answer?:string;sdp?:string;reason?:string};
  const table=admin.from('live_requests'),stamp=()=>new Date().toISOString();
+ // Short-lived Cloudflare TURN credentials so a LIVE also connects across different networks (phone data, school Wi-Fi).
+ if(body.action==='ice'){
+  const id=Deno.env.get('CF_TURN_KEY_ID'),token=Deno.env.get('CF_TURN_API_TOKEN');
+  if(!id||!token)return reply(req,200,{iceServers:[]});
+  const r=await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${id}/credentials/generate-ice-servers`,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({ttl:3600})});
+  if(!r.ok)return reply(req,200,{iceServers:[]});
+  const j=await r.json() as {iceServers:{urls:string|string[];username?:string;credential?:string}[]};
+  // Port 53 entries can stall browsers when ICE is not trickled.
+  return reply(req,200,{iceServers:j.iceServers.map(s=>({...s,urls:([] as string[]).concat(s.urls).filter(u=>!/:53\b/.test(u))}))});
+ }
 
  if(body.action==='request'){
   const {data:link}=await admin.from('guardian_links').select('guardian_name').eq('guardian_id',user.id).eq('child_id',body.child||'').maybeSingle();
