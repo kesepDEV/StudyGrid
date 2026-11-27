@@ -9,6 +9,7 @@ import {cellKey,dayKey,totals} from '../lib/model';
 import {DashGoals,DashHours,TodayTimeline} from './dashboard';
 import {RecordList} from './Workspace';
 import {TodayRing,hm} from './views';
+import {enablePush,pushSupported,testPush} from '../lib/push';
 
 /** Guardian links for the signed-in account, refreshed on demand. The account is in parent mode while it has a child. */
 export function useGuardian(user:string|null){
@@ -67,6 +68,7 @@ export function GuardianSettings({user,g,initialCode}:{user:string|null;g:G;init
     :<button className="tinted" onClick={async()=>{try{const r=await invite();setOwn({code:r.code,expires:Date.parse(r.expires_at)});setNow(Date.now())}catch{setMessage('코드를 만들지 못했어요. 잠시 후 다시 시도해 주세요.')}}}>＋ 자녀 추가</button>}
    {g.children.map(l=><div className="guardian-row" key={l.child_id}><span><b>{l.child_name||'자녀'}</b><small>자녀</small></span><button className="text" onClick={async()=>{if(confirm(`${l.child_name} 님과의 연결을 해제할까요?`)){await unlink(l);await g.reload()}}}>해제</button></div>)}
   </div>
+  <PushRow/>
   <div className="glass account guardian-card">
    <div className="dash-head"><h3>보호자 연결</h3></div>
    {asking?<div className="guardian-ask">
@@ -131,5 +133,21 @@ export function ParentHome({g,now}:{g:G;now:number}){
     <div className="child-stats">{([['오늘',hm(Math.floor(v.studied))],['목표',v.goal?Math.round(v.studied/v.goal*100)+'%':'–'],['계획',`${v.plans.filter(p=>p.done).length} / ${v.plans.length}`]] as const).map(([k,val])=><span key={k}><small>{k}</small><b>{val}</b></span>)}</div>
    </button>})}
   <p className="muted center">자녀 기록은 보기만 할 수 있어요 · 자녀 추가와 해제는 설정에서</p>
+ </div>;
+}
+
+/** Turns on browser notifications for guardian requests (LIVE) and sends a test. */
+function PushRow(){
+ const [state,setState]=useState<string>(''),[note,setNote]=useState('');
+ useEffect(()=>{setState(!pushSupported()?'unsupported':Notification.permission==='granted'?'on':Notification.permission==='denied'?'denied':'off')},[]);
+ const label:Record<string,string>={on:'켜짐',off:'꺼짐',denied:'브라우저에서 차단됨',unsupported:'이 브라우저는 지원하지 않아요 (iPhone은 홈 화면에 추가한 앱에서만)'};
+ return <div className="glass account guardian-card">
+  <div className="dash-head"><h3>알림</h3><small>{label[state]||''}</small></div>
+  <p className="muted">보호자의 LIVE 요청 같은 알림을 이 기기로 받아요.</p>
+  <div className="row-actions" style={{justifyContent:'flex-start'}}>
+   {state!=='unsupported'&&<button className={state==='on'?'glass-button':'tinted'} onClick={async()=>{try{const r=await enablePush(true);setState(r);setNote(r==='on'?'이 기기에서 알림을 받아요.':r==='denied'?'주소창 왼쪽 사이트 설정에서 알림을 허용해 주세요.':'')}catch(e){setNote('알림을 켜지 못했어요 · '+String((e as Error).message))}}}>{state==='on'?'다시 등록':'알림 켜기'}</button>}
+   {state==='on'&&<button className="glass-button" onClick={async()=>{const r=await testPush().catch(e=>({sent:0,error:String(e)}));setNote(r.sent?'테스트 알림을 보냈어요.':'보내지 못했어요 · '+(r.error||'알 수 없음'))}}>테스트</button>}
+  </div>
+  {note&&<p className="muted">{note}</p>}
  </div>;
 }

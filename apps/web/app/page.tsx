@@ -39,6 +39,8 @@ export default function Home(){
  // A guardian QR opens the app with ?guardian=CODE: jump to settings with the code filled in.
  useEffect(()=>{const c=new URLSearchParams(location.search).get('guardian');if(c){setGuardianCode(c);setTab('account');history.replaceState(null,'',location.pathname+location.hash)}},[]);
  useEffect(()=>{if(parentMode&&tab!=='today'&&tab!=='account')setTab('today')},[parentMode,tab]);
+ // Keep this browser's push registration tied to whoever is signed in (no prompt here).
+ useEffect(()=>{if(user)void import('../lib/push').then(m=>m.enablePush(false)).catch(()=>{})},[user]);
  const runningRef=useRef(running);runningRef.current=running;const storeRef=useRef(rawStore);storeRef.current=rawStore;
  const ambientWas=useRef(false);ambientWas.current=ambientOpen;
  useEffect(()=>{if(new URLSearchParams(location.search).has('account')){setTab('account');history.replaceState(null,'',location.pathname)}},[]);
