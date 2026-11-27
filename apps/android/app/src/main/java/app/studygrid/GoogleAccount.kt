@@ -1,5 +1,7 @@
 package app.studygrid
 
+import kotlinx.coroutines.sync.withLock
+
 import android.app.Activity
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -43,6 +45,14 @@ internal class GoogleSession(activity: Activity) {
     }
 
     fun saved()=prefs.getString("session",null)?.let(::JSONObject)
+    private val refreshing=kotlinx.coroutines.sync.Mutex()
+    /** A usable access token, refreshing an expired session once even when several callers ask at the same time. */
+    suspend fun fresh():String?=refreshing.withLock{
+        val s=saved()?:return@withLock null
+        if(s.optLong("expires_at")>System.currentTimeMillis()/1000+60)return@withLock s.optString("access_token")
+        runCatching{restore()}
+        saved()?.takeIf{it.optLong("expires_at")>System.currentTimeMillis()/1000+60}?.optString("access_token")
+    }
     suspend fun restore() {
         val existing = prefs.getString("session", null)?.let(::JSONObject) ?: return
         user = existing.getJSONObject("user")

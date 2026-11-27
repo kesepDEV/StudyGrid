@@ -72,9 +72,10 @@ private fun mmss(ms:Long)=(ms.coerceAtLeast(0)/1000).let{"%d:%02d".format(it/60,
  var req by remember{mutableStateOf<JSONObject?>(null)};var now by remember{mutableLongStateOf(System.currentTimeMillis())};var accepting by remember{mutableStateOf<String?>(null)}
  val camera=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->val id=accepting;accepting=null
   if(id!=null&&granted)scope.launch{runCatching{g.respondLive(id,"accept")}.onSuccess{req=null;open(id)}.onFailure{req=null}}}
- LaunchedEffect(visible,g.guardianLinks.size){
-  if(!visible||g.guardianLinks.isEmpty())return@LaunchedEffect
-  while(true){runCatching{g.pendingLive()}.onSuccess{p->req=p?:req?.takeIf{it.optString("state")=="wait"&&System.currentTimeMillis()<runCatching{Instant.parse(it.getString("wait_until")).toEpochMilli()}.getOrDefault(0L)}};repeat(4){now=System.currentTimeMillis();delay(1000)}}
+ // Polls whenever the app is in front and signed in, so a request shows here as well as in the notification.
+ LaunchedEffect(visible,g.me){
+  if(!visible||g.me==null)return@LaunchedEffect
+  while(true){runCatching{g.pendingLive()}.onSuccess{p->req=p?:req?.takeIf{it.optString("state")=="wait"&&System.currentTimeMillis()<runCatching{Instant.parse(it.getString("wait_until")).toEpochMilli()}.getOrDefault(0L)}};repeat(3){now=System.currentTimeMillis();delay(1000)}}
  }
  val r=req?:return
  val id=r.getString("id");val name=r.optString("guardian_name").ifBlank{"보호자"}
