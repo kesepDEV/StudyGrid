@@ -1,5 +1,6 @@
 import type {Metadata} from 'next';
 import {Download,Reveal} from './Download';
+import {LiveStory} from './LiveStory';
 import './guardians.css';
 
 /** /guardians: public intro page for parents, ending with the latest APK download. */
@@ -35,21 +36,6 @@ function ParentScreen(){
   <div className="gd-app-card">
    <p className="gd-app-h">시간순 학습 기록</p>
    {[['20:10','수학','1시간 12분'],['18:40','영어','55분'],['15:00','국어','40분']].map(([t,s,d])=><div key={t} className="gd-rec"><span>{t}</span><b>{s}</b><small>{d}</small></div>)}
-  </div>
- </div>;
-}
-
-/** The child's side of a LIVE request: nothing opens until they answer. */
-function LiveScreen(){
- return <div className="gd-app gd-app-live-req">
-  <div className="gd-sheet">
-   <span className="gd-avatar">엄</span>
-   <p className="gd-sheet-t">엄마님이 LIVE를 요청했어요</p>
-   <p className="gd-sheet-s">영상만 · 소리 없음 · 녹화 안 함</p>
-   <div className="gd-answers">
-    <span><i className="no">✕</i>거절</span><span><i className="wait">✋</i>잠시만요</span><span><i className="yes">●</i>수락</span>
-   </div>
-   <small>0:24 안에 응답이 없으면 자동으로 끝나요</small>
   </div>
  </div>;
 }
@@ -109,19 +95,7 @@ export default function Guardians(){
    <Phone label="보호자 화면 예시"><ParentScreen/></Phone>
   </Reveal>
 
-  <Reveal className="gd-block gd-split gd-flip">
-   <div>
-    <p className="gd-eyebrow">LIVE</p>
-    <h2>No mic. No record.<br/><em>Only yes.</em></h2>
-    <ul className="gd-list">
-     <li><span>아이가 <b>수락</b>해야만 열려요. 거절하거나 “잠시만요”를 누를 수 있어요.</span></li>
-     <li>영상만 보여요. 마이크는 아예 쓰지 않아요.</li>
-     <li>녹화하거나 저장하지 않아요.</li>
-     <li>요청은 아이마다 10분에 한 번만 보낼 수 있어요.</li>
-    </ul>
-   </div>
-   <Phone label="LIVE 요청 화면 예시"><LiveScreen/></Phone>
-  </Reveal>
+  <LiveStory/>
 
   <Reveal className="gd-block">
    <h2>연결은 3단계.</h2>
