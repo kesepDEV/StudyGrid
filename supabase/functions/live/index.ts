@@ -17,7 +17,8 @@ function reply(req:Request,status:number,body:unknown){
   ...(allowed.has(origin)||origin.endsWith('-hsdylanyu.vercel.app')?{'Access-Control-Allow-Origin':origin}:{}),
   'Access-Control-Allow-Headers':'authorization, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'}});
 }
-const RING=30_000,WAIT=120_000,COOLDOWN=10*60_000;
+// TESTING: the 10-minute limit between requests is off while LIVE is being tested; set back to 10*60_000 afterwards.
+const RING=30_000,WAIT=120_000,COOLDOWN=0;
 type Row={id:string;guardian_id:string;child_id:string;guardian_name:string;state:string;created_at:string;wait_until:string|null};
 /** Ringing or waiting requests that ran out of time are missed. */
 function expired(r:Row,now=Date.now()){return r.state==='ringing'&&now-Date.parse(r.created_at)>RING||r.state==='wait'&&now>Date.parse(r.wait_until||'')}
@@ -43,7 +44,7 @@ Deno.serve(async req=>{
   const {data:link}=await admin.from('guardian_links').select('guardian_name').eq('guardian_id',user.id).eq('child_id',body.child||'').maybeSingle();
   if(!link)return reply(req,403,{error:'link'});
   const {data:last}=await table.select('created_at').eq('guardian_id',user.id).eq('child_id',body.child!).order('created_at',{ascending:false}).limit(1).maybeSingle();
-  if(last&&Date.now()-Date.parse(last.created_at)<COOLDOWN)return reply(req,429,{error:'cooldown',next_at:new Date(Date.parse(last.created_at)+COOLDOWN).toISOString()});
+  if(COOLDOWN&&last&&Date.now()-Date.parse(last.created_at)<COOLDOWN)return reply(req,429,{error:'cooldown',next_at:new Date(Date.parse(last.created_at)+COOLDOWN).toISOString()});
   const {data:row,error}=await table.insert({guardian_id:user.id,child_id:body.child,guardian_name:link.guardian_name}).select().single();
   if(error)return reply(req,500,{error:'store'});
   const pushed=await send(admin,body.child!,{type:'live',live:row.id,title:'LIVE 요청',body:(link.guardian_name||'보호자')+'님이 LIVE를 요청했어요 · 영상만, 소리 없음'}).catch(()=>({sent:0}));
