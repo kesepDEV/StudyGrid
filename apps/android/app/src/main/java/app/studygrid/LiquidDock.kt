@@ -87,21 +87,23 @@ private fun refraction(width:Float,height:Float):RenderEffect{
  }
 }
 
-@Composable internal fun LiquidNavigation(tab:Int,scene:GraphicsLayer,origin:Offset,select:(Int)->Unit){
- val pick by rememberUpdatedState(select)
+/** [tabs] are the screen indexes shown, in order (parent mode shows 자녀 and 설정 only); [titles] overrides labels by screen index. */
+@Composable internal fun LiquidNavigation(screen:Int,scene:GraphicsLayer,origin:Offset,tabs:List<Int> = listOf(0,1,2,3,4),titles:Map<Int,String> = emptyMap(),select:(Int)->Unit){
+ val count=tabs.size;val tab=tabs.indexOf(screen).coerceAtLeast(0)
+ val choose by rememberUpdatedState(select);val pick={i:Int->choose(tabs[i])}
  val accent=Color(0xFFA78BFA)
  Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=18.dp,vertical=10.dp),contentAlignment=Alignment.Center){
  BoxWithConstraints(Modifier.widthIn(max=456.dp).fillMaxWidth().height(64.dp).shadow(12.dp,CircleShape).clip(CircleShape)){
   SceneSample(scene,origin,1f,true)
-  Box(Modifier.matchParentSize().background(Color.Black.copy(if(tab==2).38f else .18f)).background(polish).border(1.dp,highlight,CircleShape))
-  val pitch=(maxWidth-8.dp)/5
+  Box(Modifier.matchParentSize().background(Color.Black.copy(if(screen==2).38f else .18f)).background(polish).border(1.dp,highlight,CircleShape))
+  val pitch=(maxWidth-8.dp)/count
   val density=androidx.compose.ui.platform.LocalDensity.current
   val px=with(density){pitch.toPx()}
   var drag by remember {mutableStateOf<Float?>(null)}
   var finger by remember {mutableFloatStateOf(0f)}
   val motion=remember {Animatable(tab.toFloat())}
   LaunchedEffect(drag,tab){motion.animateTo(drag?:tab.toFloat(),spring(dampingRatio=if(drag!=null).88f else .65f,stiffness=if(drag!=null)900f else 460f))}
-  val sources=remember {List(5){MutableInteractionSource()}}
+  val sources=remember(count){List(count){MutableInteractionSource()}}
   val pressed by sources[tab].collectIsPressedAsState()
   val pressure by animateFloatAsState(if(pressed||drag!=null)1f else 0f,spring(dampingRatio=.72f,stiffness=720f),label="pressure")
   val stretch=min(abs(motion.velocity)*px/3000f,.17f)
@@ -109,18 +111,19 @@ private fun refraction(width:Float,height:Float):RenderEffect{
   val height=56.dp*(1+.18f*pressure)*(1-stretch*.5f)
   Box(Modifier.offset(x=4.dp+pitch*(motion.value+.5f)-width/2,y=(64.dp-height)/2).size(width,height).clip(CircleShape).background(Color.Black)){
    SceneSample(scene,origin,1.18f+.16f*pressure,false)
-   Box(Modifier.matchParentSize().background(Color.Black.copy(if(tab==2).40f else .19f)).background(polish)
+   Box(Modifier.matchParentSize().background(Color.Black.copy(if(screen==2).40f else .19f)).background(polish)
     .border(1.5.dp,Brush.linearGradient(listOf(Color.White,Color(0x88FFFFFF),Color.White.copy(.12f),Color(0x99FFFFFF),Color.White)),CircleShape))
   }
   Row(Modifier.fillMaxSize().padding(4.dp).selectableGroup().pointerInput(px){
-   detectHorizontalDragGestures(onDragStart={finger=(it.x/px-.5f).coerceIn(0f,4f);drag=finger},
-    onHorizontalDrag={event,dx->event.consume();finger=(finger+dx/px).coerceIn(0f,4f);drag=finger},
-    onDragEnd={pick(finger.roundToInt().coerceIn(0,4));drag=null},onDragCancel={drag=null})
+   detectHorizontalDragGestures(onDragStart={finger=(it.x/px-.5f).coerceIn(0f,count-1f);drag=finger},
+    onHorizontalDrag={event,dx->event.consume();finger=(finger+dx/px).coerceIn(0f,count-1f);drag=finger},
+    onDragEnd={pick(finger.roundToInt().coerceIn(0,count-1));drag=null},onDragCancel={drag=null})
   }){
-   listOf("◉" to "오늘","▤" to "계획","▦" to "기록","◷" to "분석","⚙" to "설정").forEachIndexed {i,(icon,title)->
+   val names=listOf("오늘","계획","기록","분석","설정")
+   tabs.forEachIndexed {i,screenIndex->val title=titles[screenIndex]?:names[screenIndex]
     val ink=if(i==tab)accent else Color(0xFFCECDD6)
     Column(Modifier.weight(1f).fillMaxHeight().selectable(tab==i,interactionSource=sources[i],indication=null,role=Role.Tab,onClick={pick(i)}),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
-     DockIcon(i,ink);Text(title,color=ink,style=MaterialTheme.typography.labelSmall)
+     DockIcon(screenIndex,ink);Text(title,color=ink,style=MaterialTheme.typography.labelSmall)
     }
    }
   }

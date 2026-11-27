@@ -25,6 +25,9 @@ internal class DeviceSync(val activity:Activity,val vm:GridViewModel,val google:
   val raw=suspendCancellableCoroutine<String>{c->engine.evaluateJavascript("JSON.stringify((function(){"+script+";return "+expr+"})())"){if(c.isActive)c.resume(it)}}
   return JSONObject(JSONTokener(raw).nextValue() as String)
  }
+ /** A read-only rebuild of another account's data (a guardian's linked child) from its change log. */
+ internal suspend fun reconcileEvents(events:JSONArray):JSONObject=
+  eval("reconcile({subjects:[],plans:[],goals:{},sessions:[],manualRecords:[],calendarLinks:[],settings:{}},"+events+").data")
  private suspend fun request(token:String,query:String,body:JSONArray?=null)=withContext(Dispatchers.IO){
   val r=Request.Builder().url("https://qexmwbgaeoheojtwdqwc.supabase.co/rest/v1/studygrid_changes?"+query)
    .header("apikey",BuildConfig.GOOGLE_SUPABASE_KEY).header("Authorization","Bearer "+token)

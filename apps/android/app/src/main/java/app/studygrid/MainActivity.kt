@@ -62,6 +62,11 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
  val activity=context as androidx.activity.ComponentActivity
  val google=remember(activity){GoogleSession(activity)}
  val sync=remember(activity,vm){DeviceSync(activity,vm,google)}
+ val guardians=remember(google,sync){Guardians(google,sync)}
+ val parentMode=guardians.parent
+ // Links follow the signed-in account; a parent's children refresh every 15 s while the app is visible.
+ LaunchedEffect(google.user?.optString("id")){runCatching{guardians.refresh()}}
+ LaunchedEffect(parentMode){if(parentMode)while(true){if(activity.hasWindowFocus())runCatching{guardians.loadChildren()};kotlinx.coroutines.delay(15000)}}
  DisposableEffect(sync){onDispose{sync.close()}}
  LaunchedEffect(sync){if(backgroundLoops)sync.loop()}
  LaunchedEffect(vm.grid.subjects){kotlinx.coroutines.delay(450);sync.retry()}
@@ -105,10 +110,10 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
   modifier=Modifier.imePadding(),
   bottomBar={
    Column{
-    if(vm.running!=null&&!focusOpen)MiniFocus(vm,now){focusOpen=true}
+    if(!parentMode&&vm.running!=null&&!focusOpen)MiniFocus(vm,now){focusOpen=true}
     Row(verticalAlignment=Alignment.Bottom){
-     Box(Modifier.weight(1f)){LiquidNavigation(tab,scene,origin){ index -> if(index==0)day=LocalDate.now();tab=index }}
-     if(vm.running==null)Box(Modifier.navigationBarsPadding().padding(end=16.dp,bottom=10.dp)){FocusOrb(false,0L){focusOpen=true}}
+     Box(Modifier.weight(1f)){LiquidNavigation(tab,scene,origin,if(parentMode)listOf(0,4) else listOf(0,1,2,3,4),if(parentMode)mapOf(0 to "자녀") else emptyMap()){ index -> if(index==0)day=LocalDate.now();tab=index }}
+     if(!parentMode&&vm.running==null)Box(Modifier.navigationBarsPadding().padding(end=16.dp,bottom=10.dp)){FocusOrb(false,0L){focusOpen=true}}
     }
    }
   }
@@ -116,13 +121,14 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
   CompositionLocalProvider(LocalHaze provides haze){Box(Modifier.fillMaxSize().onGloballyPositioned{origin=it.positionInRoot()}.drawWithContent{scene.record{this@drawWithContent.drawContent()};drawLayer(scene)}){
   LightField(Modifier.matchParentSize().hazeSource(haze))
   Column(Modifier.fillMaxSize().padding(top=insets.calculateTopPadding()).verticalScroll(key(tab){ rememberScrollState() }).padding(bottom=insets.calculateBottomPadding()).padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
-   ScreenHeader(if(tab==0)todayCaption() else null,if(tab==0)greeting(vm) else listOf("오늘","계획","기록","분석","설정")[tab],if(vm.user==null)"기기에 저장" else sync.status,{tab=4;settingsPage="계정"}){if(tab==0)GlassCircle("Ambient Mode",onClick={ambient=true}){LineGlyph("moon")}}
+   LaunchedEffect(parentMode,tab){if(parentMode&&tab in 1..3)tab=0}
+   ScreenHeader(if(tab==0)(if(parentMode)"부모 모드" else todayCaption()) else null,if(tab==0)(if(parentMode)"자녀" else greeting(vm)) else listOf("오늘","계획","기록","분석","설정")[tab],if(vm.user==null)"기기에 저장" else sync.status,{tab=4;settingsPage="계정"}){if(tab==0&&!parentMode)GlassCircle("Ambient Mode",onClick={ambient=true}){LineGlyph("moon")}}
    if(vm.serviceIssue.isNotEmpty())TextButton(onClick=vm::refreshNotification){Text(vm.serviceIssue)}
    if(vm.phase==FocusPhase.RecoveryRequired && vm.failure.isEmpty())Text("집중 세션을 일시정지 상태로 복구했어요. 기록에서 시간을 확인한 뒤 재개하거나 종료해 주세요.")
    if((tab==4 && vm.message!="기기에 저장") || vm.busy) Text(vm.message,fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
    if(tab in 1..3)CalendarChoice(day,grid){day=it}
    when(tab){
-    0,1->{
+    0,1->if(tab==0&&parentMode)ParentHome(guardians,now) else {
      if(tab==0){TodayFocus(vm,now,{id->selected=id;vm.toggle(id);focusOpen=true}){focusOpen=true}}
      if(tab==0 && music.player?.isPaused==false)MusicRow(music,false,now)
      if(tab==0)TodayTimeline(vm,(events+tomorrow).distinct(),cal.label,now,{tab=1;day=LocalDate.now()}){plan->selected=plan.subject;vm.startPlan(plan);focusOpen=true}
@@ -162,10 +168,12 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
      GroupLabel("학습 환경")
      Glass{MenuRow("과목 관리",(courses.size.toString()+"개")){settingsPage="과목 관리"};HorizontalDivider();MenuRow("Ambient Mode",""){settingsPage="Ambient Mode"}}
      GroupLabel("계정 및 연결")
+     Glass{MenuRow("보호자",if(parentMode)"부모 모드 · 자녀 ${guardians.childLinks.size}명" else if(guardians.guardianLinks.isNotEmpty())"보호자 ${guardians.guardianLinks.size}명" else ""){settingsPage="보호자"}}
+     if(settingsPage=="보호자")StudioSheet("보호자",{settingsPage=""}){GuardianSettings(activity,guardians)}
      Glass{MenuRow("계정",""){settingsPage="계정"};HorizontalDivider();MenuRow("연동 서비스","Spotify · Calendar"){settingsPage="연동 서비스"}}
      Glass{MenuRow("데이터 관리","JSON 백업 · 복원"){settingsPage="데이터 관리"}}
      if(settingsPage=="데이터 관리")StudioSheet("데이터 관리",{settingsPage=""}){BackupMenu(vm)}
-     Text("StudyGrid 3.0",style=MaterialTheme.typography.bodySmall,color=muted)
+     Text("StudyGrid 3.5",style=MaterialTheme.typography.bodySmall,color=muted)
      if(settingsPage=="연동 서비스")StudioSheet("연동 서비스",{settingsPage=""}){LinksMenu(activity,music,cal,connect,vm)}
      if(settingsPage=="과목 관리")SubjectManager(vm){settingsPage=""}
      if(settingsPage=="Ambient Mode")StudioSheet("Ambient Mode",{settingsPage=""}){Button(onClick={settingsPage="";ambient=true}){Text("Ambient 열기")};AmbientPreferences(vm)}
