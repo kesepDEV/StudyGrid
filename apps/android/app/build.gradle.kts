@@ -1,5 +1,5 @@
 import java.util.Properties
-plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id("org.jetbrains.kotlin.plugin.compose") }
+plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id("org.jetbrains.kotlin.plugin.compose"); id("com.google.gms.google-services") }
 val local = Properties().apply { val f=rootProject.file("local.properties");if(f.exists())f.inputStream().use { load(it) } }
 android {
  namespace="app.studygrid"
@@ -39,6 +39,9 @@ dependencies {
  implementation("com.squareup.okhttp3:okhttp:4.12.0")
  implementation("dev.chrisbanes.haze:haze:1.6.4")
  implementation("com.google.zxing:core:3.5.3")
+ implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+ implementation("com.google.firebase:firebase-messaging")
+ implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
  implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
  testImplementation("junit:junit:4.13.2")
  testImplementation("org.robolectric:robolectric:4.14.1")

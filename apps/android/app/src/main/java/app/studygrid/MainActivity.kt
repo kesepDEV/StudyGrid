@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 class MainActivity:ComponentActivity(){
@@ -63,9 +64,12 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
  val google=remember(activity){GoogleSession(activity)}
  val sync=remember(activity,vm){DeviceSync(activity,vm,google)}
  val guardians=remember(google,sync){Guardians(google,sync)}
+ val scope=rememberCoroutineScope()
  val parentMode=guardians.parent
  // Links follow the signed-in account; a parent's children refresh every 15 s while the app is visible.
- LaunchedEffect(google.user?.optString("id")){runCatching{guardians.refresh()}}
+ LaunchedEffect(google.user?.optString("id")){runCatching{guardians.refresh()}
+  // This device receives pushes (guardian requests) for whoever is signed in.
+  if(backgroundLoops)google.saved()?.optString("access_token")?.takeIf{it.isNotBlank()}?.let{runCatching{Push.register(it)}}}
  LaunchedEffect(parentMode){if(parentMode)while(true){if(activity.hasWindowFocus())runCatching{guardians.loadChildren()};kotlinx.coroutines.delay(15000)}}
  DisposableEffect(sync){onDispose{sync.close()}}
  LaunchedEffect(sync){if(backgroundLoops)sync.loop()}
@@ -169,7 +173,10 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
      Glass{MenuRow("과목 관리",(courses.size.toString()+"개")){settingsPage="과목 관리"};HorizontalDivider();MenuRow("Ambient Mode",""){settingsPage="Ambient Mode"}}
      GroupLabel("계정 및 연결")
      Glass{MenuRow("보호자",if(parentMode)"부모 모드 · 자녀 ${guardians.childLinks.size}명" else if(guardians.guardianLinks.isNotEmpty())"보호자 ${guardians.guardianLinks.size}명" else ""){settingsPage="보호자"}}
-     if(settingsPage=="보호자")StudioSheet("보호자",{settingsPage=""}){GuardianSettings(activity,guardians)}
+     if(settingsPage=="보호자")StudioSheet("보호자",{settingsPage=""}){GuardianSettings(activity,guardians)
+      HorizontalDivider();var pushResult by remember{mutableStateOf("")}
+      TextButton(onClick={if(android.os.Build.VERSION.SDK_INT>=33&&activity.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),7);scope.launch{pushResult=runCatching{val token=google.saved()!!.getString("access_token");Push.register(token);val r=Push.test(token);if(r.optInt("sent")>0)"이 기기로 테스트 알림을 보냈어요" else "보내지 못했어요 · "+r.optString("error","알 수 없음")}.getOrElse{"보내지 못했어요 · "+it.message}}}){Text("푸시 알림 테스트")}
+      if(pushResult.isNotEmpty())Text(pushResult,fontSize=13.sp,color=muted)}
      Glass{MenuRow("계정",""){settingsPage="계정"};HorizontalDivider();MenuRow("연동 서비스","Spotify · Calendar"){settingsPage="연동 서비스"}}
      Glass{MenuRow("데이터 관리","JSON 백업 · 복원"){settingsPage="데이터 관리"}}
      if(settingsPage=="데이터 관리")StudioSheet("데이터 관리",{settingsPage=""}){BackupMenu(vm)}
