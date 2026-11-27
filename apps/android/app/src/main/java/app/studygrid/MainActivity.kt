@@ -105,7 +105,12 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
  if(detail.isNotEmpty())AgendaDetail(detail){detail=emptyList()}
  if(vm.failure.isNotBlank())AlertDialog(onDismissRequest={},title={Text("저장 확인")},text={Text(vm.failure)},confirmButton={TextButton(onClick=vm::retry){Text("재시도")}})
  if(vm.handoff.isNotEmpty())AlertDialog(onDismissRequest=vm::clearHandoff,title={Text("집중 전환")},text={Text(vm.handoff)},confirmButton={TextButton(onClick=vm::clearHandoff){Text("확인")}})
- if(ambient){AmbientDisplay(vm,now,music,(events+tomorrow).distinct(),cal.label){ambient=false};return}
+ // LIVE requests and the LIVE screen sit above everything, Ambient Mode included.
+ val liveOverlay=@Composable{
+  if(backgroundLoops)LiveInbox(guardians,visible&&liveScreen==null){id->liveScreen=liveUrl("role" to "child","id" to id)}
+  liveScreen?.let{url->LiveWebView(url,{runCatching{guardians.token()}.getOrNull()}){liveScreen=null}}
+ }
+ if(ambient){Box(Modifier.fillMaxSize()){AmbientDisplay(vm,now,music,(events+tomorrow).distinct(),cal.label){ambient=false};liveOverlay()};return}
  val scene=rememberGraphicsLayer()
  var origin by remember {mutableStateOf(Offset.Zero)}
  Box(Modifier.fillMaxSize()){
@@ -197,7 +202,6 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
   }}
  }
  if(focusOpen)FocusSheet({focusOpen=false}){FocusScreen(vm,now,selected,{selected=it},music,{focusOpen=false},{ambient=true})}
- if(backgroundLoops)LiveInbox(guardians,visible&&liveScreen==null){id->liveScreen=liveUrl("role" to "child","id" to id)}
- liveScreen?.let{url->LiveWebView(url,{runCatching{guardians.token()}.getOrNull()}){liveScreen=null}}
+ liveOverlay()
  }
 }
