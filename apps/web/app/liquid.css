@@ -485,3 +485,36 @@ main.studio-shell{position:relative;z-index:1;min-height:100dvh;padding:max(20px
 .live-bottom small{font-size:12px;color:#D4D4D8}
 .live-end{width:72px;height:72px;min-height:72px;border-radius:50%;border:0;background:#dc2626;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 30px rgba(220,38,38,.5);padding:0}
 .live-host{min-height:100dvh;background:#000}
+/* 3.6 Onboarding (first run: 학생 / 보호자) */
+.onb{position:fixed;inset:0;z-index:57;display:flex;flex-direction:column;background:linear-gradient(180deg,#1D1830,#07060C);padding:max(14px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left));overflow:hidden}
+.onb-top{display:flex;align-items:center;justify-content:space-between;max-width:560px;width:100%;margin:0 auto;min-height:44px}
+.onb-dots{display:flex;gap:6px}
+.onb-dots i{width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.18);transition:width .3s,background .3s}
+.onb-dots i.done{background:var(--accent)}
+.onb-dots i.on{width:22px;background:var(--accent)}
+.onb-skip{margin-left:auto;color:var(--muted)!important}
+.onb-body{flex:1;overflow-y:auto;max-width:560px;width:100%;margin:0 auto;padding:32px 0 16px;display:flex;flex-direction:column;gap:14px;animation:onb-in .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes onb-in{from{opacity:0;transform:translateX(24px)}}
+.onb h1{font-size:30px;line-height:1.2;letter-spacing:-.03em;font-weight:750}
+.onb-kicker{color:var(--accent-ink);font-weight:600;font-size:15px}
+.onb-lede{color:var(--ink-2);font-size:15px;line-height:1.6;white-space:pre-line}
+.onb-icon{display:grid;place-items:center;width:56px;height:56px;border-radius:18px;background:rgba(167,139,250,.18);font-size:26px;flex:none}
+.onb-icon.big{width:64px;height:64px;border-radius:20px;font-size:30px;color:var(--accent-ink)}
+.onb-role{display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:20px;border-radius:26px;background:var(--glass-bg);border:1px solid var(--edge);box-shadow:var(--glass-shadow);color:var(--ink);min-height:0}
+.onb-role>span:nth-child(2){flex:1;display:flex;flex-direction:column;gap:2px}
+.onb-role b{font-size:20px}
+.onb-role small{color:var(--muted);font-size:14px;font-weight:400}
+.onb-role>span:last-child{color:var(--muted);font-size:26px}
+.onb-content{display:flex;flex-direction:column;gap:12px;margin-top:6px}
+.onb-card{border-radius:24px}
+.onb-embed .settings-group{margin:0}
+.onb-embed .settings-group>h2{display:none}
+.onb-tip{display:flex;gap:14px;align-items:center}
+.onb-tip>span{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--fill);color:var(--accent-ink);flex:none}
+.onb-tip div{display:flex;flex-direction:column}
+.onb-tip small{color:var(--muted);font-size:13px}
+.onb-done{display:flex;align-items:center;gap:8px;color:#86EFAC;font-weight:600;font-size:14px}
+.onb-done i{font-style:normal;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#15803d;color:#fff;font-size:12px}
+.onb-nav{display:grid;grid-template-columns:1fr 2fr;gap:10px;max-width:560px;width:100%;margin:0 auto}
+.onb-nav button{min-height:52px;border-radius:26px;font-weight:700}
+@media (prefers-reduced-motion:reduce){.onb-body{animation:none}}

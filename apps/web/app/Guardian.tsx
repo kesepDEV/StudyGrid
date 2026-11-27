@@ -44,7 +44,7 @@ function Scanner({found,close}:{found:(code:string)=>void;close:()=>void}){
 }
 
 /** Settings section: add a child (parent side) and connect a guardian (child side). */
-export function GuardianSettings({user,g,initialCode}:{user:string|null;g:G;initialCode:string|null}){
+export function GuardianSettings({user,g,initialCode,inviteOnly=false}:{user:string|null;g:G;initialCode:string|null;inviteOnly?:boolean}){
  const [code,setCode]=useState(initialCode||''),[asking,setAsking]=useState<Guardian|null>(null),[message,setMessage]=useState('');
  const [own,setOwn]=useState<{code:string;expires:number}|null>(null),[now,setNow]=useState(Date.now()),[scan,setScan]=useState(false);
  useEffect(()=>{if(!own)return;const t=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(t)},[own]);
@@ -69,7 +69,7 @@ export function GuardianSettings({user,g,initialCode}:{user:string|null;g:G;init
     :<button className="tinted" onClick={async()=>{try{const r=await invite();setOwn({code:r.code,expires:Date.parse(r.expires_at)});setNow(Date.now())}catch{setMessage('코드를 만들지 못했어요. 잠시 후 다시 시도해 주세요.')}}}>＋ 자녀 추가</button>}
    {g.children.map(l=><div className="guardian-row" key={l.child_id}><span><b>{l.child_name||'자녀'}</b><small>자녀</small></span><button className="text" onClick={async()=>{if(confirm(`${l.child_name} 님과의 연결을 해제할까요?`)){await unlink(l);await g.reload()}}}>해제</button></div>)}
   </div>
-  <PushRow/>
+  {!inviteOnly&&<><PushRow/>
   <div className="glass account guardian-card">
    <div className="dash-head"><h3>보호자 연결</h3></div>
    {asking?<div className="guardian-ask">
@@ -80,7 +80,7 @@ export function GuardianSettings({user,g,initialCode}:{user:string|null;g:G;init
    :<><div className="code-entry"><input inputMode="numeric" autoComplete="one-time-code" placeholder="6자리 코드" value={code} maxLength={7} onChange={e=>setCode(e.target.value)} aria-label="보호자 연결 코드"/><button className="glass-button" onClick={()=>void check()}>확인</button><button className="glass-button" onClick={()=>setScan(true)}>QR 찍기</button></div>
     {scan&&<Scanner found={c=>{setScan(false);void check(c)}} close={()=>setScan(false)}/>}</>}
    {g.guardians.map(l=><div className="guardian-row" key={l.guardian_id}><span><b>{l.guardian_name||'보호자'}</b><small>보호자 · 내 기록을 볼 수 있어요</small></span><button className="text" onClick={async()=>{if(confirm(`${l.guardian_name} 님과의 연결을 해제할까요? 보호자에게서 내 기록이 더 이상 보이지 않아요.`)){await unlink(l);await g.reload()}}}>해제</button></div>)}
-  </div>
+  </div></>}
  </section>;
 }
 
@@ -142,7 +142,7 @@ export function ParentHome({g,now}:{g:G;now:number}){
 }
 
 /** Turns on browser notifications for guardian requests (LIVE) and sends a test. */
-function PushRow(){
+export function PushRow(){
  const [state,setState]=useState<string>(''),[note,setNote]=useState('');
  useEffect(()=>{setState(!pushSupported()?'unsupported':Notification.permission==='granted'?'on':Notification.permission==='denied'?'denied':'off')},[]);
  const label:Record<string,string>={on:'켜짐',off:'꺼짐',denied:'브라우저에서 차단됨',unsupported:'이 브라우저는 지원하지 않아요 (iPhone은 홈 화면에 추가한 앱에서만)'};

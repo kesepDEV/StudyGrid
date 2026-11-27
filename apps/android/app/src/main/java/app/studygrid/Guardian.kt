@@ -117,7 +117,7 @@ private fun qr(text:String):Bitmap{
 private fun codeOf(text:String)=Regex("guardian=(\\d{6})").find(text)?.groupValues?.get(1)?:text.filter(Char::isDigit).takeIf{it.length==6}
 
 /** Settings sheet: add a child (parent side) and connect a guardian (child side). */
-@Composable internal fun GuardianSettings(activity:Activity,g:Guardians){
+@Composable internal fun GuardianSettings(activity:Activity,g:Guardians,inviteOnly:Boolean=false){
  val scope=rememberCoroutineScope()
  var message by remember{mutableStateOf("")};var code by remember{mutableStateOf("")};var asking by remember{mutableStateOf<Pair<String,String>?>(null)}
  var own by remember{mutableStateOf<Pair<String,Long>?>(null)};var now by remember{mutableLongStateOf(System.currentTimeMillis())}
@@ -142,6 +142,7 @@ private fun codeOf(text:String)=Regex("guardian=(\\d{6})").find(text)?.groupValu
   TextButton(onClick={own=null}){Text("닫기")}
  } else GlassButton("＋ 자녀 추가",tinted=true){scope.launch{runCatching{g.invite()}.onSuccess{own=it;now=System.currentTimeMillis()}.onFailure{message="코드를 만들지 못했어요. 잠시 후 다시 시도해 주세요."}}}
  g.childLinks.forEach{l->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(l.childName.ifBlank{"자녀"},fontWeight=FontWeight.SemiBold);Text("자녀",fontSize=12.sp,color=muted)};TextButton(onClick={scope.launch{runCatching{g.unlink(l)}}}){Text("해제")}}}
+ if(inviteOnly)return
  HorizontalDivider()
  SectionTitle("보호자 연결")
  val a=asking
