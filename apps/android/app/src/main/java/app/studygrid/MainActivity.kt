@@ -65,6 +65,7 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
  val sync=remember(activity,vm){DeviceSync(activity,vm,google)}
  val guardians=remember(google,sync){Guardians(google,sync)}
  val scope=rememberCoroutineScope()
+ var liveScreen by remember{mutableStateOf<String?>(null)}
  val parentMode=guardians.parent
  // Links follow the signed-in account; a parent's children refresh every 15 s while the app is visible.
  LaunchedEffect(google.user?.optString("id")){runCatching{guardians.refresh()}
@@ -132,7 +133,7 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
    if((tab==4 && vm.message!="기기에 저장") || vm.busy) Text(vm.message,fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
    if(tab in 1..3)CalendarChoice(day,grid){day=it}
    when(tab){
-    0,1->if(tab==0&&parentMode)ParentHome(guardians,now) else {
+    0,1->if(tab==0&&parentMode)ParentHome(guardians,now){link,status->liveScreen=liveUrl("role" to "guardian","child" to link.child,"name" to link.childName.ifBlank{"자녀"},"status" to status)} else {
      if(tab==0){TodayFocus(vm,now,{id->selected=id;vm.toggle(id);focusOpen=true}){focusOpen=true}}
      if(tab==0 && music.player?.isPaused==false)MusicRow(music,false,now)
      if(tab==0)TodayTimeline(vm,(events+tomorrow).distinct(),cal.label,now,{tab=1;day=LocalDate.now()}){plan->selected=plan.subject;vm.startPlan(plan);focusOpen=true}
@@ -196,5 +197,7 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
   }}
  }
  if(focusOpen)FocusSheet({focusOpen=false}){FocusScreen(vm,now,selected,{selected=it},music,{focusOpen=false},{ambient=true})}
+ if(backgroundLoops)LiveInbox(guardians,visible&&liveScreen==null){id->liveScreen=liveUrl("role" to "child","id" to id)}
+ liveScreen?.let{url->LiveWebView(url,{runCatching{guardians.token()}.getOrNull()}){liveScreen=null}}
  }
 }
