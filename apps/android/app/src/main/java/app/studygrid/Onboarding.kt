@@ -138,3 +138,25 @@ private val parent=listOf(Step.ParentSync,Step.Invite,Step.Updates,Step.ParentDo
   Text(text,color=Color(0xFF86EFAC),fontWeight=FontWeight.SemiBold,fontSize=14.sp)
  }
 }
+
+/**
+ * Settings row for the lock-screen Live Update (Android 16+). Galaxy keeps third-party Live Updates out of the
+ * Now Bar unless Developer options > "Live notifications for all apps" is on; other phones have a per-app switch.
+ */
+@Composable internal fun NowBarRow(activity:Activity,visible:Boolean){
+ if(android.os.Build.VERSION.SDK_INT<36)return
+ val samsung=android.os.Build.MANUFACTURER.equals("samsung",true)
+ val allowed=remember(visible){activity.getSystemService(android.app.NotificationManager::class.java).canPostPromotedNotifications()}
+ var help by remember{mutableStateOf(false)}
+ MenuRow(if(samsung)"나우바에 집중 표시" else "실시간 알림(Live Update)",when{!allowed->"꺼짐";samsung->"설정 방법";else->"켜짐"}){
+  if(!allowed)runCatching{activity.startActivity(Intent("android.settings.MANAGE_APP_PROMOTED_NOTIFICATIONS").putExtra(Settings.EXTRA_APP_PACKAGE,activity.packageName))}
+  else if(samsung)help=!help
+ }
+ if(samsung&&help)Column(Modifier.padding(top=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+  Text("갤럭시는 허용된 앱만 나우바에 보여줘요. 한 번만 켜두면 집중할 때 잠금화면 나우바와 상단 칩에 타이머가 떠요.",color=ink2,fontSize=14.sp,lineHeight=21.sp)
+  Text("① 설정 › 휴대전화 정보 › 소프트웨어 정보 › 빌드번호 7번 누르기\n② 설정 › 개발자 옵션 › ‘모든 앱의 실시간 알림(Live notifications for all apps)’ 켜기\n③ 설정 › 잠금화면 › 나우바에서 실시간 알림 켜기",color=muted,fontSize=13.sp,lineHeight=20.sp)
+  GlassButton("개발자 옵션 열기",tinted=true){
+   runCatching{activity.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))}.onFailure{activity.startActivity(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS))}
+  }
+ }
+}

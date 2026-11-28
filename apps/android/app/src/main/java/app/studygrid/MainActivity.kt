@@ -193,6 +193,7 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
      val canInstall=remember(visible){activity.packageManager.canRequestPackageInstalls()}
      Glass{MenuRow("자동 업데이트",if(canInstall)"켜짐" else "설치 권한 허용 필요"){
       if(canInstall)Updater.schedule(activity) else activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,android.net.Uri.parse("package:"+activity.packageName)))}}
+     if(android.os.Build.VERSION.SDK_INT>=36)Glass{NowBarRow(activity,visible)}
      Glass{MenuRow("튜토리얼 다시 보기",""){tutorial=true}}
      Text("StudyGrid "+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.bodySmall,color=muted)
      if(settingsPage=="연동 서비스")StudioSheet("연동 서비스",{settingsPage=""}){LinksMenu(activity,music,cal,connect,vm)}
