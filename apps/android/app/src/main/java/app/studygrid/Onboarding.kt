@@ -149,7 +149,7 @@ private val parent=listOf(Step.ParentSync,Step.Invite,Step.Updates,Step.ParentDo
  val allowed=remember(visible){activity.getSystemService(android.app.NotificationManager::class.java).canPostPromotedNotifications()}
  var help by remember{mutableStateOf(false)}
  MenuRow(if(samsung)"나우바에 집중 표시" else "실시간 알림(Live Update)",when{!allowed->"꺼짐";samsung->"설정 방법";else->"켜짐"}){
-  if(!allowed)runCatching{activity.startActivity(Intent(Settings.ACTION_MANAGE_APP_PROMOTED_NOTIFICATIONS).putExtra(Settings.EXTRA_APP_PACKAGE,activity.packageName))}
+  if(!allowed)runCatching{activity.startActivity(Intent("android.settings.MANAGE_APP_PROMOTED_NOTIFICATIONS").putExtra(Settings.EXTRA_APP_PACKAGE,activity.packageName))}
   else if(samsung)help=!help
  }
  if(samsung&&help)Column(Modifier.padding(top=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){

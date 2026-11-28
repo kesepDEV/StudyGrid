@@ -62,7 +62,8 @@ internal class FocusService:Service(){
    .setShowWhen(!r.paused).setWhen(System.currentTimeMillis()-elapsed).setUsesChronometer(!r.paused)
   if(Build.VERSION.SDK_INT>=31)n.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
   if(Build.VERSION.SDK_INT>=36){
-   n.setRequestPromotedOngoing(true)
+   // Notification.EXTRA_REQUEST_PROMOTED_ONGOING (its builder setter is API 36.1).
+   n.addExtras(Bundle().apply{putBoolean("android.requestPromotedOngoing",true)})
    if(r.paused)n.setShortCriticalText("정지")
    val studied=subjects.mapNotNull{s->((totals[s.id]?:0L)/60000L).takeIf{it>0}?.let{s to it.toInt()}}
    val max=maxOf(goal,today,1L).toInt()
