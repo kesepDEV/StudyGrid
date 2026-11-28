@@ -19,8 +19,8 @@ import java.util.UUID
 
 private class AccountRequestFailure(val status: Int): Exception()
 
-internal class GoogleSession(activity: Activity) {
-    private val prefs = activity.getSharedPreferences("studygrid-google-auth", 0)
+internal class GoogleSession(context: android.content.Context) {
+    private val prefs = context.getSharedPreferences("studygrid-google-auth", 0)
     private val client = OkHttpClient()
     private val key = BuildConfig.GOOGLE_SUPABASE_KEY
     val configured = key.startsWith("sb_publishable_") && BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()
@@ -45,9 +45,10 @@ internal class GoogleSession(activity: Activity) {
     }
 
     fun saved()=prefs.getString("session",null)?.let(::JSONObject)
-    private val refreshing=kotlinx.coroutines.sync.Mutex()
+    // Process-wide: the app and the LIVE notification buttons may refresh at once, and refresh tokens rotate.
+    companion object{private val refreshing=kotlinx.coroutines.sync.Mutex()}
     /** A usable access token, refreshing an expired session once even when several callers ask at the same time. */
-    suspend fun fresh():String?=refreshing.withLock{
+    suspend fun fresh():String?=Companion.refreshing.withLock{
         val s=saved()?:return@withLock null
         if(s.optLong("expires_at")>System.currentTimeMillis()/1000+60)return@withLock s.optString("access_token")
         runCatching{restore()}

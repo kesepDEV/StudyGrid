@@ -2,7 +2,7 @@ import {googleAuth} from './google-auth';
 
 /** A LIVE request row as both sides read it (RLS). SDP travels through it; video goes peer to peer. */
 export type Live={id:string;guardian_id:string;child_id:string;guardian_name:string;state:'ringing'|'wait'|'accepted'|'live'|'declined'|'missed'|'ended';created_at:string;wait_until:string|null;offer:string|null;answer:string|null;ended_by:string|null};
-export const RING=30_000,WAIT=120_000;
+export const RING=60_000,WAIT=120_000;
 
 /** The Android app hosts the LIVE screen in a WebView and lends it the signed-in session. */
 type Host={token():string;close():void};

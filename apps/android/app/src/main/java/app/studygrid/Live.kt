@@ -77,6 +77,13 @@ private fun mmss(ms:Long)=(ms.coerceAtLeast(0)/1000).let{"%d:%02d".format(it/60,
   if(!visible||g.me==null)return@LaunchedEffect
   while(true){runCatching{g.pendingLive()}.onSuccess{p->req=p?:req?.takeIf{it.optString("state")=="wait"&&System.currentTimeMillis()<runCatching{Instant.parse(it.getString("wait_until")).toEpochMilli()}.getOrDefault(0L)}};repeat(3){now=System.currentTimeMillis();delay(1000)}}
  }
+ // The sheet itself buzzes too, so a request is hard to miss while the screen is on (Ambient Mode).
+ val ringing=req?.takeIf{it.optString("state")=="ringing"}?.getString("id")
+ LaunchedEffect(ringing){
+  if(ringing==null){context.getSystemService(android.app.NotificationManager::class.java).cancel(Push.LIVE_NOTIFICATION);return@LaunchedEffect}
+  val vibrator=context.getSystemService(android.os.Vibrator::class.java)
+  repeat(3){runCatching{vibrator?.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0,500,250,500),-1))};delay(4000)}
+ }
  val r=req?:return
  val id=r.getString("id");val name=r.optString("guardian_name").ifBlank{"보호자"}
  fun accept(){if(context.checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)scope.launch{runCatching{g.respondLive(id,"accept")}.onSuccess{req=null;open(id)}.onFailure{req=null}} else {accepting=id;camera.launch(Manifest.permission.CAMERA)}}
@@ -106,7 +113,7 @@ private fun mmss(ms:Long)=(ms.coerceAtLeast(0)/1000).let{"%d:%02d".format(it/60,
      }
     }
    }
-   val left=30_000-(now-runCatching{Instant.parse(r.getString("created_at")).toEpochMilli()}.getOrDefault(now))
+   val left=60_000-(now-runCatching{Instant.parse(r.getString("created_at")).toEpochMilli()}.getOrDefault(now))
    Text("${mmss(left)} 안에 응답이 없으면 자동으로 끝나요",fontSize=12.sp,color=muted)
   }
  }
