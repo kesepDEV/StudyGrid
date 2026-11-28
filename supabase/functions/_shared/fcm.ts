@@ -24,7 +24,7 @@ export async function send(admin:SupabaseClient,user:string,data:Record<string,s
  let sent=0;
  for(const {token:device} of rows||[]){
   const r=await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
-   body:JSON.stringify({message:{token:device,data,android:{priority:'high',ttl:'30s'},webpush:{headers:{Urgency:'high',TTL:'30'}}}})});
+   body:JSON.stringify({message:{token:device,data,android:{priority:'high',ttl:'60s'},webpush:{headers:{Urgency:'high',TTL:'60'}}}})});
   if(r.ok)sent++;else if(r.status===404||r.status===400)await admin.from('push_tokens').delete().eq('token',device);
  }
  return {sent};

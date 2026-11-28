@@ -18,7 +18,7 @@ function reply(req:Request,status:number,body:unknown){
   'Access-Control-Allow-Headers':'authorization, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'}});
 }
 // TESTING: the 10-minute limit between requests is off while LIVE is being tested; set back to 10*60_000 afterwards.
-const RING=30_000,WAIT=120_000,COOLDOWN=0;
+const RING=60_000,WAIT=120_000,COOLDOWN=0;
 type Row={id:string;guardian_id:string;child_id:string;guardian_name:string;state:string;created_at:string;wait_until:string|null};
 /** Ringing or waiting requests that ran out of time are missed. */
 function expired(r:Row,now=Date.now()){return r.state==='ringing'&&now-Date.parse(r.created_at)>RING||r.state==='wait'&&now>Date.parse(r.wait_until||'')}
