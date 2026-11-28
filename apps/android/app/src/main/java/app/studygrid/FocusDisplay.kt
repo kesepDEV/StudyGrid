@@ -35,7 +35,7 @@ import java.time.format.DateTimeFormatter
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun TodayFocus(vm:GridViewModel, now:Long, quick:(String)->Unit, open:()->Unit){
  val today=LocalDate.now()
- val totals=vm.display.millis(today.toString())
+ val totals=vm.todayMillis()
  val ms=totals.values.sum();val minutes=ms/60000
  val goal=vm.dailyTarget
  val next=vm.plans.firstOrNull { it.day==today && !it.done }
@@ -47,7 +47,7 @@ import java.time.format.DateTimeFormatter
  // Same "now" card as the PWA: ring, what's next (or running), one start button and quick subjects.
  Glass{
   Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)){
-   TodayRing(vm.grid.subjects.filter{(totals[it.id]?:0L)>=60000L}.map{color(it.color) to (totals[it.id]?:0L)/60000L},goal.toLong(),if(minutes>=60)"%d:%02d".format(minutes/60,minutes%60) else "${minutes}분","",size=108.dp,width=9.dp)
+   TodayRing(vm.grid.subjects.filter{(totals[it.id]?:0L)>=60000L}.map{color(it.color) to (totals[it.id]?:0L)/60000L},goal.toLong(),hm(minutes),"",size=108.dp,width=9.dp)
    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){
     Text(when{run!=null->"집중 중 · "+(subject?.name?:"");next!=null->"다음 계획"+(next.startTime?.let{" · $it"}?:"");plans.isNotEmpty()->"오늘 계획을 모두 마쳤어요";else->"자유 집중"},fontSize=12.sp,fontWeight=FontWeight.SemiBold,color=violetInk,letterSpacing=0.04.em)
     Text(active?.title?:if(run!=null)"자유 집중" else next?.title?:"무엇을 공부할까요?",fontSize=18.sp,fontWeight=FontWeight.Bold,color=ink,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -110,7 +110,7 @@ import java.time.format.DateTimeFormatter
  }
  val today=LocalDate.now().toString()
  val goal=vm.dailyTarget
- val studied=vm.display.millis(today).values.sum()
+ val studied=vm.todayMillis(now/60000*60000).values.sum()
  val run=vm.running
  val v=vm.visible
  var drift by remember { mutableStateOf(prefs.getBoolean("drift",true)) }
@@ -150,17 +150,23 @@ import java.time.format.DateTimeFormatter
    }
    if(v["spotify"]==true)Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(half).offset(shift.dp,(-shift).dp)){AmbientMusic(music,controls,now,t,shade,narrow)}
    Column(Modifier.align(Alignment.BottomEnd).fillMaxWidth(half).offset((-shift).dp,(-shift).dp),horizontalAlignment=Alignment.End){
-    Text("오늘 공부",style=t.label())
     val minutes=studied/60000
-    Text(buildAnnotatedString{
-     val unit=SpanStyle(fontSize=(t.amount*.36f).sp,fontWeight=FontWeight.Normal,color=ink.copy(alpha=.62f),letterSpacing=0.em)
-     if(minutes>=60){append("${minutes/60}");withStyle(unit){append("시간 ")}}
-     append("${minutes%60}");withStyle(unit){append("분")}
-    },style=t.style(t.amount,FontWeight.Light,1f).copy(letterSpacing=(-.035).em,lineHeight=t.amount.sp),modifier=Modifier.padding(vertical=4.dp),maxLines=1)
-    if(v["focus"]==true)Row(verticalAlignment=Alignment.CenterVertically){
-     Box(Modifier.size((t.body*.46f).dp).clip(CircleShape).background(if(run!=null&&!run.paused)Color(0xFFA78BFA).copy(alpha=(.35f+shade).coerceAtMost(1f)) else ink.copy(alpha=.3f)))
-     Spacer(Modifier.width((t.body*.5f).dp))
-     Text(run?.let{(vm.grid.subjects.find{s->s.id==it.subject}?.name?:"공부")+" · "+(if(low)stopwatch(vm.elapsed(it)).substringBeforeLast(":")+(if(vm.elapsed(it)<3600000)"분" else "") else stopwatch(vm.elapsed(it)))+if(it.paused)" · 일시정지" else ""}?:"집중 대기",style=t.style(t.body,FontWeight.Medium,1f),maxLines=1,overflow=TextOverflow.Ellipsis)
+    val unit=SpanStyle(fontSize=(t.amount*.36f).sp,fontWeight=FontWeight.Normal,color=ink.copy(alpha=.62f),letterSpacing=0.em)
+    val amountStyle=t.style(t.amount,FontWeight.Light,1f).copy(letterSpacing=(-.035).em,lineHeight=t.amount.sp)
+    val dot=@Composable{on:Boolean->Box(Modifier.size((t.body*.46f).dp).clip(CircleShape).background(if(on)Color(0xFFA78BFA).copy(alpha=(.35f+shade).coerceAtMost(1f)) else ink.copy(alpha=.3f)));Spacer(Modifier.width((t.body*.5f).dp))}
+    if(run!=null&&v["focus"]==true){
+     // While focusing, the running timer is the headline (seconds; minutes in low power) and today's total sits below.
+     val ms=vm.elapsed(run)+0*now
+     Row(verticalAlignment=Alignment.CenterVertically){dot(!run.paused);Text("지금 집중 · "+(vm.grid.subjects.find{s->s.id==run.subject}?.name?:"공부")+if(run.paused)" · 일시정지" else "",style=t.label(),maxLines=1,overflow=TextOverflow.Ellipsis)}
+     Text(if(low)stopwatch(ms).substringBeforeLast(":")+(if(ms<3600000)"분" else "") else stopwatch(ms),style=amountStyle.copy(fontFeatureSettings="tnum"),modifier=Modifier.padding(vertical=4.dp),maxLines=1)
+     Text("오늘 공부  "+hm(minutes),style=t.style(t.body,FontWeight.Medium,.75f),maxLines=1)
+    }else{
+     Text("오늘 공부",style=t.label())
+     Text(buildAnnotatedString{
+      if(minutes>=60){append("${minutes/60}");withStyle(unit){append("시간 ")}}
+      append("${minutes%60}");withStyle(unit){append("분")}
+     },style=amountStyle,modifier=Modifier.padding(vertical=4.dp),maxLines=1)
+     if(v["focus"]==true)Row(verticalAlignment=Alignment.CenterVertically){dot(false);Text("집중 대기",style=t.style(t.body,FontWeight.Medium,1f),maxLines=1)}
     }
     if(!compact&&v["task"]==true&&run!=null)vm.plans.find{it.id==run.planId}?.title?.let{Text(it,style=t.meta(.46f),textAlign=TextAlign.End,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=4.dp))}
     if(v["goal"]==true)Text(if(goal>0)"목표 ${studied/600/goal}%" else "목표 미설정",style=t.meta(.46f),modifier=Modifier.padding(top=4.dp))

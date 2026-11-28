@@ -5,7 +5,7 @@ import {accept,childData,codeFrom,invite,inviteUrl,links as loadLinks,preview,un
 import type {Data} from '../../../shared/backup';
 import type {Presence} from '../lib/presence';
 import {project} from '../lib/backup';
-import {cellKey,dayKey,totals} from '../lib/model';
+import {cellKey,dayKey,totals,withRunning} from '../lib/model';
 import {DashGoals,DashHours,TodayTimeline} from './dashboard';
 import {RecordList} from './Workspace';
 import {TodayRing,hm} from './views';
@@ -97,9 +97,10 @@ export function ParentHome({g,now}:{g:G;now:number}){
  const today=dayKey();
  const view=(c:Child)=>{
   const d=c.data!;const store=project({subjects:d.subjects,sessions:d.sessions,cells:Object.fromEntries(d.manualRecords.map(x=>[cellKey(x.day,x.slot),x]))});
-  const minutes=totals(store,today),studied=Object.values(minutes).reduce((a,b)=>a+b,0);
-  const goal=Object.values(d.goals||{}).reduce((a,b)=>a+b,0),plans=d.plans.filter(p=>p.day===today);
   const running=c.presence?.state==='running'&&now-(c.presence.at||0)<12*3600000?c.presence:null;
+  const goal=Object.values(d.goals||{}).reduce((a,b)=>a+b,0),plans=d.plans.filter(p=>p.day===today);
+  // Like the child's own screen, today's total includes the session that is running now.
+  const minutes=withRunning(totals(store,today),today,running&&running.start?{start:running.start,subject:running.subject}:null,Math.floor(now/60000)*60000),studied=Object.values(minutes).reduce((a,b)=>a+b,0);
   const subject=(id?:string)=>d.subjects.find(s=>s.id===id)?.name||'공부';
   const last=Math.max(0,...d.sessions.flatMap(s=>s.spans.map(([a,ms])=>a+ms)));
   const status=running?`${subject(running.subject)} 집중 중 · ${hm(Math.max(0,Math.floor((now-(running.start||now))/60000)))} 째 · 오늘 ${hm(Math.floor(studied))}`:`오늘 ${hm(Math.floor(studied))}`;
@@ -113,7 +114,7 @@ export function ParentHome({g,now}:{g:G;now:number}){
    {calling&&<LiveGuardian {...calling} close={()=>setCalling(null)}/>}
    <div className="row-actions" style={{justifyContent:'space-between'}}><button className="text back" onClick={()=>setOpen(null)}>‹ 자녀 목록</button><button className="tinted live-ask" onClick={()=>setCalling({child:sel.link.child_id,name:sel.link.child_name||'자녀',status:v.status})}>LIVE로 확인</button></div>
    <section className="glass today-hero dash-hero" aria-label="지금">
-    <TodayRing subjects={v.store.subjects} minutes={v.minutes} goal={v.goal} label={v.studied>=60?Math.floor(v.studied/60)+':'+String(Math.floor(v.studied)%60).padStart(2,'0'):Math.floor(v.studied)+'분'} caption={v.goal?`목표 ${hm(v.goal)} · ${Math.round(v.studied/v.goal*100)}%`:'목표 미설정'}/>
+    <TodayRing subjects={v.store.subjects} minutes={v.minutes} goal={v.goal} label={hm(v.studied)} caption={v.goal?`목표 ${hm(v.goal)} · ${Math.round(v.studied/v.goal*100)}%`:'목표 미설정'}/>
     <div className="hero-side">
      <p className="hero-kicker">{sel.link.child_name||'자녀'}</p>
      <p className="hero-title">{v.running?`${v.subject(v.running.subject)} 집중 중`:'지금은 쉬는 중'}</p>

@@ -81,3 +81,6 @@
 
 /* Low-power mode: no motion between the once-a-minute redraws. */
 .amb[data-low="true"] *{animation:none!important;transition:none!important}
+/* 3.6.3: running timer as the headline, today's total underneath */
+.amb-label.amb-status{margin:0}
+.amb-today{opacity:.75}

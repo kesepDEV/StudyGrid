@@ -168,8 +168,9 @@ private fun clock(ms:Long)=Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault(
  val today=LocalDate.now().toString()
  val sel=open?.let{g.children[it]}
  if(sel!=null){
-  val ms=sel.grid.millis(today);val total=ms.values.sum()/60000;val goal=sel.goals.values.sum()
   val running=sel.presence?.takeIf{it.optString("state")=="running"&&now-it.optLong("at")<12*3_600_000}
+  // Like the child's own screen, today's total includes the session running now.
+  val ms=sel.grid.millis(today).plusSpan(running?.optString("subject"),LocalDate.now(),running?.optLong("start")?:0L,if(running!=null)now/60000*60000 else 0L);val total=ms.values.sum()/60000;val goal=sel.goals.values.sum()
   val name={id:String?->sel.grid.subjects.find{it.id==id}?.name?:"공부"}
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
    TextButton(onClick={open=null}){Text("‹ 자녀 목록")}
@@ -209,7 +210,7 @@ private fun clock(ms:Long)=Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault(
     }
     Text("›",fontSize=22.sp,color=faint)
    }
-   if(c!=null){val today2=LocalDate.now().toString();val total=c.grid.millis(today2).values.sum()/60000;val goal=c.goals.values.sum();val plans=c.plans.filter{it.day.toString()==today2}
+   if(c!=null){val today2=LocalDate.now().toString();val live=c.presence?.takeIf{it.optString("state")=="running"&&now-it.optLong("at")<12*3_600_000};val total=c.grid.millis(today2).plusSpan(live?.optString("subject"),LocalDate.now(),live?.optLong("start")?:0L,if(live!=null)now/60000*60000 else 0L).values.sum()/60000;val goal=c.goals.values.sum();val plans=c.plans.filter{it.day.toString()==today2}
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
      listOf("오늘" to hm(total),"목표" to (if(goal>0)"${total*100/goal}%" else "–"),"계획" to "${plans.count{it.done}} / ${plans.size}").forEach{(k,v)->
       Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(.05f)).border(1.dp,Color.White.copy(.08f),RoundedCornerShape(16.dp)).padding(horizontal=12.dp,vertical=10.dp)){Text(k,fontSize=12.sp,color=muted);Text(v,fontSize=17.sp,fontWeight=FontWeight.SemiBold,color=ink)}}

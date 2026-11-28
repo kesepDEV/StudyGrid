@@ -49,7 +49,7 @@ internal class FocusService:Service(){
   val subject=current?.name?:"공부"
   val plan=vm.plans.find{it.id==r.planId}?.title
   val elapsed=vm.elapsed(r)
-  val totals=vm.display.millis(java.time.LocalDate.now().toString())
+  val totals=vm.todayMillis()
   val today=totals.values.sum()/60000L
   val goal=vm.dailyTarget.toLong()
   val summary="오늘 "+hm(today)+if(goal>0)" · 목표 "+(today*100/goal).coerceAtMost(999)+"%" else ""

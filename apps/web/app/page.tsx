@@ -7,7 +7,7 @@ import {SpotifyPlayer} from './SpotifyPlayer';
 import {DayActivity, RecordList, Sidebar} from './Workspace';
 import {LiquidDock} from './LiquidDock';
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {cellKey,dayKey,defaults,duration,emptyStore,paint,Running,stopTimer,Store,totals} from '../lib/model';
+import {cellKey,dayKey,defaults,duration,emptyStore,paint,Running,stopTimer,Store,totals,withRunning} from '../lib/model';
 import {Planner,GoalSummary,emptyPlanner,Plan,PlannerData,ambientDefaults,ambientItems,AmbientSettings} from './planner';
 import {JumpToHour} from './controls';
 import {Ambient,stopwatch} from './ambient';
@@ -125,7 +125,9 @@ export default function Home(){
 
  const today=dayKey(), todayPlans=planner.plans.filter(p=>p.day===today), next=todayPlans.find(p=>!p.done);
  const active=planner.plans.find(p=>p.id===running?.planId);
- const studied=Object.values(totals(store,today)).reduce((a,b)=>a+b,0), goal=Object.values(planner.goals).reduce((a,b)=>a+b,0);
+ // Today's totals include the running session, refreshed once a minute.
+ const todayMinutes=withRunning(totals(store,today),today,running,Math.floor(now/60000)*60000);
+ const studied=Object.values(todayMinutes).reduce((a,b)=>a+b,0), goal=Object.values(planner.goals).reduce((a,b)=>a+b,0);
  const rate=goal?Math.round(studied/goal*100):0;
  const hour=new Date(now).getHours();
  const greeting=running?'집중하고 있어요':goal>0&&studied>=goal?'오늘 목표를 달성했어요':todayPlans.length&&!next?'계획을 모두 마쳤어요':studied>0?'잠시 숨을 고를 시간이에요':hour<5||hour>=23?'늦은 밤이에요':hour<12?'좋은 아침이에요':hour<18?'좋은 오후예요':'좋은 저녁이에요';
@@ -149,7 +151,6 @@ export default function Home(){
  const openFocus=()=>{if(location.hash!=='#focus')history.pushState({focus:true},'','#focus');setFocusOpen(true)};
  const closeFocus=()=>{if(history.state?.focus)history.back();else{history.replaceState(null,'',location.pathname);setFocusOpen(false)}};
  const openAmbient=()=>{history.pushState({ambient:true},'','#ambient');setAmbientOpen(true)};
- const todayMinutes=totals(store,today);
  const syncing=!user?'기기에 저장':status;
  const titles:Record<string,string>={plan:'계획',grid:'기록',stats:'분석',account:'설정'};
  const shiftDay=(n:number)=>{const d=new Date(date);d.setDate(d.getDate()+n);setDay(dayKey(d))};
@@ -170,7 +171,7 @@ export default function Home(){
  {tab==='today'&&parentMode&&<ParentHome g={g} now={now}/>}
  {tab==='today'&&!parentMode&&<>
   <section className="glass today-hero dash-hero" aria-label="지금">
-   <TodayRing subjects={store.subjects} minutes={todayMinutes} goal={goal} label={studied>=60?Math.floor(studied/60)+':'+String(Math.floor(studied)%60).padStart(2,'0'):Math.floor(studied)+'분'} caption={goal?`목표 ${hm(goal)} · ${rate}%`:'목표 미설정'}/>
+   <TodayRing subjects={store.subjects} minutes={todayMinutes} goal={goal} label={hm(studied)} caption={goal?`목표 ${hm(goal)} · ${rate}%`:'목표 미설정'}/>
    <div className="hero-side">
     <p className="hero-kicker">{running?`집중 중 · ${store.subjects.find(s=>s.id===running.subject)?.name||''}`:next?`다음 계획${next.startTime?' · '+next.startTime:''}`:todayPlans.length?'오늘 계획을 모두 마쳤어요':'자유 집중'}</p>
     <p className="hero-title">{active?.title||(running?'자유 집중':next?.title||'무엇을 공부할까요?')}</p>
@@ -208,7 +209,7 @@ export default function Home(){
   <section className="settings-group"><h2>데이터</h2><div className="glass account"><BackupPanel key={user||"guest"} current={()=>snapshot(rawStore,planner,ambient)} owner={user} running={!!running}/></div></section>
   {tab==='account'&&<section className="settings-group"><h2>고급</h2><DockSettings {...dockOptions}/></section>}
   <button className="glass-button" onClick={()=>setTutorial(true)}>튜토리얼 다시 보기</button>
-  <p className="version">StudyGrid 3.6</p>
+  <p className="version">StudyGrid 3.6.3</p>
  </div>
  <footer className="page-footer">© 2026 Hyunseung Yu. All rights reserved.</footer></section>
  {running&&!focusOpen&&!ambientOpen&&<MiniFocus subject={store.subjects.find(s=>s.id===running.subject)?.name||'공부'} color={store.subjects.find(s=>s.id===running.subject)?.color||'#A78BFA'} title={active?.title||'자유 집중'} elapsed={stopwatch(elapsed)} open={openFocus} stop={toggleTimer}/>}

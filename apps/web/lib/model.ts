@@ -24,4 +24,11 @@ export function stopTimer(store:Store,running:Running,end=Date.now()):Store {
  return result;
 }
 export function totals(store:Store,from:string,to=from) { const result:Record<string,number>={};for(const c of Object.values(store.cells)) if(c.subject&&c.day>=from&&c.day<=to){if(c.portions){for(const [id,ms] of Object.entries(c.portions))result[id]=(result[id]||0)+ms/60000}else result[c.subject]=(result[c.subject]||0)+5}return result; }
+/** Adds the part of a running session that falls on `day` (local), so today's totals grow while focusing. */
+export function withRunning(base:Record<string,number>,day:string,running:{start:number;subject?:string|null}|null,now:number){
+ if(!running?.subject)return base;
+ const from=new Date(day+'T00:00:00').getTime(),to=from+864e5;
+ const ms=Math.min(now,to)-Math.max(running.start,from);
+ return ms>0?{...base,[running.subject]:(base[running.subject]||0)+ms/60000}:base;
+}
 export const duration=(minutes:number)=>`${Math.floor(minutes/60)}시간 ${Math.floor(minutes)%60}분`;
