@@ -4,7 +4,7 @@ val local = Properties().apply { val f=rootProject.file("local.properties");if(f
 android {
  namespace="app.studygrid"
  sourceSets["main"].assets.srcDir("../../../shared")
- compileSdk=35
+ compileSdk=36
  defaultConfig {
   listOf("GOOGLE_WEB_CLIENT_ID" to "google.webClientId", "GOOGLE_SUPABASE_KEY" to "supabase.publishableKey").forEach { (name, property) ->
    val value=local.getProperty(property, "")
@@ -13,7 +13,7 @@ android {
    buildConfigField("String",name,"\"$value\"")
   }
   testInstrumentationRunner="app.studygrid.ReliabilityProbe"
-  applicationId="app.studygrid";minSdk=26;targetSdk=35;versionCode=24;versionName="3.6"
+  applicationId="app.studygrid";minSdk=26;targetSdk=35;versionCode=25;versionName="3.6.1"
   buildConfigField("String","SPOTIFY_CLIENT_ID","\"${local.getProperty("spotify.clientId","").ifBlank { "a0692352b3fa41a9beca1814d42f6aee" }}\"")
   buildConfigField("String","SUPABASE_URL","\"${local.getProperty("supabase.url","")}\"")
   buildConfigField("String","SUPABASE_KEY","\"${local.getProperty("supabase.key","")}\"")
