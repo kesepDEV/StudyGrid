@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -163,9 +164,21 @@ internal fun stopwatchText(ms:Long):String{val s=ms/1000;return if(s>=3600)"%d:%
   Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)){
    val small=size<160.dp
    if(!small)Text("오늘 공부",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
-   Text(label,fontSize=if(small)26.sp else 52.sp,lineHeight=if(small)30.sp else 56.sp,fontWeight=FontWeight.ExtraLight,letterSpacing=(-.045).em,color=ink)
+   // "1시간 49분": units at .45em, and the whole label shrinks to fit inside the ring (12시간 59분 too).
+   val max=if(small)26f else 52f
+   androidx.compose.foundation.text.BasicText(ringLabel(label),Modifier.widthIn(max=size*.72f),maxLines=1,
+    style=androidx.compose.ui.text.TextStyle(fontSize=max.sp,lineHeight=(max*1.08f).sp,fontWeight=FontWeight.ExtraLight,letterSpacing=(-.045).em,color=ink,fontFeatureSettings="tnum"),
+    autoSize=androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize=(max*.4f).sp,maxFontSize=max.sp,stepSize=1.sp))
    if(!small)Text(caption,fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
   }
+ }
+}
+
+/** Splits "1시간 49분" into large numbers and small units. */
+internal fun ringLabel(text:String)=androidx.compose.ui.text.buildAnnotatedString{
+ Regex("\\d+|[^\\d\\s]+").findAll(text).forEach{m->
+  if(m.value[0].isDigit())append(m.value)
+  else withStyle(androidx.compose.ui.text.SpanStyle(fontSize=.45.em,fontWeight=FontWeight.Normal,letterSpacing=0.em)){append("\u2009"+m.value+"\u2009")}
  }
 }
 

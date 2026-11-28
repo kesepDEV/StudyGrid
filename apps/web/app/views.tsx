@@ -40,8 +40,20 @@ export function TodayRing({subjects,minutes,goal,label,caption}:{subjects:Subjec
   <svg viewBox="0 0 228 228" aria-hidden="true"><circle cx="114" cy="114" r={r} className="ring-track"/>
    {parts.map(p=><circle key={p.id} cx="114" cy="114" r={r} className="ring-part" stroke={p.color} strokeDasharray={`${p.len} ${c}`} strokeDashoffset={-p.offset}/>)}
   </svg>
-  <div className="ring-center"><small>오늘 공부</small><strong>{label}</strong><small>{caption}</small></div>
+  <div className="ring-center"><small>오늘 공부</small><RingLabel text={label}/><small>{caption}</small></div>
  </div>;
+}
+
+/**
+ * "1시간 49분" with small units, sized to the ring: the width is estimated in em (digits ~.56, unit glyphs at
+ * .45em each) and the font shrinks with the ring's own width (container query units), never past its CSS size.
+ */
+function RingLabel({text}:{text:string}){
+ const parts=text.match(/\d+|[^\d\s]+/g)||[text];
+ const em=parts.reduce((w,p)=>w+(/\d/.test(p)?p.length*.56:p.length*.46+.12),0);
+ return <strong className="ring-label" style={{fontSize:`min(var(--ring-font),${(64/Math.max(em,1)).toFixed(1)}cqi)`}}>
+  {parts.map((p,i)=>/\d/.test(p)?<span key={i}>{p}</span>:<span key={i} className="ring-unit">{p}</span>)}
+ </strong>;
 }
 
 const clock=(s:number)=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60,p=(n:number)=>String(n).padStart(2,'0');return h?`${h}:${p(m)}:${p(x)}`:`${p(m)}:${p(x)}`};

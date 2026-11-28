@@ -209,7 +209,7 @@ export default function Home(){
   <section className="settings-group"><h2>데이터</h2><div className="glass account"><BackupPanel key={user||"guest"} current={()=>snapshot(rawStore,planner,ambient)} owner={user} running={!!running}/></div></section>
   {tab==='account'&&<section className="settings-group"><h2>고급</h2><DockSettings {...dockOptions}/></section>}
   <button className="glass-button" onClick={()=>setTutorial(true)}>튜토리얼 다시 보기</button>
-  <p className="version">StudyGrid 3.6.3</p>
+  <p className="version">StudyGrid 3.6.4</p>
  </div>
  <footer className="page-footer">© 2026 Hyunseung Yu. All rights reserved.</footer></section>
  {running&&!focusOpen&&!ambientOpen&&<MiniFocus subject={store.subjects.find(s=>s.id===running.subject)?.name||'공부'} color={store.subjects.find(s=>s.id===running.subject)?.color||'#A78BFA'} title={active?.title||'자유 집중'} elapsed={stopwatch(elapsed)} open={openFocus} stop={toggleTimer}/>}
