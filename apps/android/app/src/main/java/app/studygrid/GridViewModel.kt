@@ -40,6 +40,13 @@ class GridViewModel(app:Application):AndroidViewModel(app) {
  internal val recordedSessions:List<Session> get()=history
  val display by derivedStateOf {grid.project(history)}
  fun planSeconds(p:Plan)=p.actualSeconds+history.filter{it.plan==p.id}.sumOf{it.ms}/1000
+ /** Today's milliseconds per subject including the running session (its finished parts and the open span). */
+ fun todayMillis(wall:Long=System.currentTimeMillis()):Map<String,Long>{
+  val day=java.time.LocalDate.now();var m=display.millis(day.toString());val r=running?:return m
+  r.parts.forEach{m=m.plusSpan(r.subject,day,it.start,it.start+it.ms)}
+  val open=r.openMs(wall,android.os.SystemClock.elapsedRealtime(),boot)
+  return m.plusSpan(r.subject,day,wall-open,wall)
+ }
  fun elapsed(r:Running)=r.parts.sumOf{it.ms}+r.openMs(System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),boot)
  var failure by mutableStateOf("");private set
  private var pending:Pair<Running,Boolean>?=null

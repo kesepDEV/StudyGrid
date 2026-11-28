@@ -125,7 +125,7 @@ internal fun Modifier.liquidGlass(shape:Shape=RoundedCornerShape(24.dp),tinted:B
 }
 
 internal fun greeting(vm:GridViewModel):String{
- val today=LocalDate.now();val ms=vm.display.millis(today.toString()).values.sum();val goal=vm.dailyTarget
+ val today=LocalDate.now();val ms=vm.todayMillis().values.sum();val goal=vm.dailyTarget
  val plans=vm.plans.filter{it.day==today};val next=plans.firstOrNull{!it.done};val hour=LocalTime.now().hour
  return when{
   vm.running!=null->"집중하고 있어요"
@@ -190,7 +190,7 @@ internal fun stopwatchText(ms:Long):String{val s=ms/1000;return if(s>=3600)"%d:%
  val elapsed=run?.let{vm.elapsed(it)+0*now}?:0L
  val target=(plan?.estimate?:60)*60000L
  val progress=if(run==null)0f else ((if(plan!=null)elapsed else elapsed%3600000L).toFloat()/target).coerceIn(0f,1f)
- val today=vm.display.millis(LocalDate.now().toString()).values.sum()
+ val today=vm.todayMillis().values.sum()
  Box(Modifier.fillMaxSize()){
   LightField(Modifier.matchParentSize(),tint)
   Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=20.dp).padding(top=24.dp,bottom=12.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(20.dp)){

@@ -70,9 +70,16 @@ export function Ambient({cal,settings,task,elapsed,goal,subject,studied,focusing
   {(v.calendarNow||v.calendarNext)&&<div className="amb-corner amb-tr"><Agenda cal={cal} now={now} showNow={v.calendarNow} showNext={v.calendarNext} compact={compact}/></div>}
   {v.spotify&&<div className="amb-corner amb-bl"><SpotifyPlayer ambient controls={controls}/></div>}
   <div className="amb-corner amb-br">
-   <p className="amb-label">오늘 공부</p>
-   <Amount value={studied}/>
-   {v.focus&&<p className="amb-status" data-on={focusing}><i aria-hidden/><span>{focusing?<>{subject} · <span className="amb-num">{lowPower?stopwatch(elapsed).replace(/:\d\d$/,'')+(elapsed>=3600?'':'분'):stopwatch(elapsed)}</span></>:'집중 대기'}</span></p>}
+   {/* While focusing the running timer is the headline (seconds; minutes in low power) and today's total sits below it. */}
+   {focusing&&v.focus?<>
+    <p className="amb-label amb-status" data-on><i aria-hidden/><span>지금 집중 · {subject}</span></p>
+    <p className="amb-amount amb-num">{lowPower?stopwatch(elapsed).replace(/:\d\d$/,'')+(elapsed>=3600?'':'분'):stopwatch(elapsed)}</p>
+    <p className="amb-status amb-today">오늘 공부 <span className="amb-num">{studied.replace(/^0시간 /,'').replace(/ 0분$/,'')}</span></p>
+   </>:<>
+    <p className="amb-label">오늘 공부</p>
+    <Amount value={studied}/>
+    {v.focus&&<p className="amb-status" data-on={false}><i aria-hidden/><span>집중 대기</span></p>}
+   </>}
    {!compact&&v.task&&focusing&&<p className="amb-meta amb-faint amb-clamp">{task}</p>}
    {v.goal&&<p className="amb-meta amb-faint">{goal.endsWith('%')?'목표 '+goal:goal}</p>}
   </div>

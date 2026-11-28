@@ -76,3 +76,11 @@ internal fun elapsedText(ms:Long):String{
  return listOfNotNull((s/3600).takeIf{it>0}?.let{"${it}시간"},((s/60)%60).takeIf{it>0}?.let{"${it}분"},(s%60).takeIf{it>0||s==0L}?.let{"${it}초"}).joinToString(" ")
 }
 
+
+/** Adds the part of [start, end) that falls on [day] to [subject]'s total: a running session counts while it runs. */
+internal fun Map<String,Long>.plusSpan(subject:String?,day:java.time.LocalDate,start:Long,end:Long,zone:ZoneId=ZoneId.systemDefault()):Map<String,Long>{
+ if(subject.isNullOrBlank())return this
+ val from=day.atStartOfDay(zone).toInstant().toEpochMilli();val to=day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+ val ms=minOf(end,to)-maxOf(start,from)
+ return if(ms>0)this+(subject to (this[subject]?:0L)+ms) else this
+}
