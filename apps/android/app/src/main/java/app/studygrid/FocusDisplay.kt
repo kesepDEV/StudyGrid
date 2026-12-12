@@ -148,7 +148,7 @@ import java.time.format.DateTimeFormatter
   val minutes=studied/60000
   val on=run!=null&&v["focus"]==true
   val boxW=maxWidth.value
-  val hero=(if(short)(vmin*30f).coerceIn(72f,150f) else minOf(vmin*30f,boxW*.23f).coerceIn(96f,320f))
+  val hero=(if(short)(vmin*30f).coerceIn(72f,150f) else if(narrow)(boxW*.34f).coerceIn(96f,190f) else minOf(vmin*30f,boxW*.23f).coerceIn(96f,320f))
   val heroStyle=t.style(hero,FontWeight.ExtraLight,1f).copy(letterSpacing=(-.06).em,lineHeight=(hero*.9f).sp)
   val unit=SpanStyle(fontSize=(t.amount*.4f).sp,fontWeight=FontWeight.Normal,color=ink.copy(alpha=.6f),letterSpacing=0.em)
   val amountStyle=t.style(t.amount,FontWeight.Light,1f).copy(letterSpacing=(-.035).em,lineHeight=t.amount.sp)
@@ -185,12 +185,17 @@ import java.time.format.DateTimeFormatter
     val nt=AmbientType(red,family,t.cap,t.body,t.title,t.clock,t.amount,t.art)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(clockNow,style=nt.style(t.title,FontWeight.Light,1f));if(on)Text((vm.grid.subjects.find{it.id==run!!.subject}?.name?:"공부")+" 집중 중",style=nt.meta())}
     Column(Modifier.weight(1f).fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-     Text(if(on)stopwatch(vm.elapsed(run!!)).substringBeforeLast(":") else clockNow,style=heroStyle.copy(color=red),maxLines=1)
+     Text(if(on)(vm.elapsed(run!!)/60000).let{"%d:%02d".format(it/60,it%60)} else clockNow,style=heroStyle.copy(color=red),maxLines=1,softWrap=false)
      Text("오늘 "+hm(minutes),style=nt.meta(),modifier=Modifier.padding(top=12.dp))
     }
     LivingRibbon(cells,emptyList(),now,nt,night=true,showEvents=false)
    }else if(on){
     val r=run!!
+    val focusSide=@Composable{
+     Column(verticalArrangement=Arrangement.spacedBy(4.dp)){Text("오늘 공부",style=t.label());amount();if(v["goal"]==true)Text(goalText,style=t.meta())}
+     if(v["calendarNow"]==true||v["calendarNext"]==true)agenda()
+     if(v["spotify"]==true&&!short)AmbientMusic(music,controls,now,t,shade,true)
+    }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.Top){
      Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
       Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size((t.body*.55f).dp).clip(CircleShape).background(accent.copy(alpha=if(r.paused).4f else (.45f+shade).coerceAtMost(1f))));Spacer(Modifier.width((t.body*.6f).dp));Text((vm.grid.subjects.find{it.id==r.subject}?.name?:"공부")+(if(r.paused)" · 일시정지" else " 집중 중"),style=t.style(t.body,FontWeight.Medium,1f))}
@@ -200,27 +205,18 @@ import java.time.format.DateTimeFormatter
     }
     Row(Modifier.weight(1f).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
      Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(14.dp)){
-      val ms=vm.elapsed(r)+0*now;val sw=stopwatch(ms)
-      Text(buildAnnotatedString{append(sw.substringBeforeLast(":"));withStyle(SpanStyle(fontSize=(hero*.22f).sp,fontWeight=FontWeight.Light,color=accent.copy(alpha=(.45f+shade).coerceAtMost(1f)),baselineShift=androidx.compose.ui.text.style.BaselineShift(1.6f))){append(" "+sw.takeLast(2))}},style=heroStyle,maxLines=1)
+      val ms=vm.elapsed(r)+0*now;val sec=ms/1000
+      Text(buildAnnotatedString{append("%d:%02d".format(sec/3600,sec%3600/60));withStyle(SpanStyle(fontSize=(hero*.24f).sp,fontWeight=FontWeight.Light,color=accent.copy(alpha=(.45f+shade).coerceAtMost(1f)),baselineShift=androidx.compose.ui.text.style.BaselineShift.Superscript)){append(" %02d".format(sec%60))}},style=heroStyle,maxLines=1,softWrap=false)
       vm.plans.find{it.id==r.planId}?.let{p->val pct=(ms/60000f/p.estimate.coerceAtLeast(1)).coerceIn(0f,1f)
        Box(Modifier.fillMaxWidth(.7f).height(3.dp).clip(CircleShape).background(ink.copy(alpha=.18f))){Box(Modifier.fillMaxWidth(pct).fillMaxHeight().background(accent))}
        Text("계획 ${hm(p.estimate.toLong())} 중 ${(pct*100).toInt()}%",style=t.meta())}
      }
-     if(!short||!narrow)Column(Modifier.width((boxW*.26f).coerceIn(200f,340f).dp),verticalArrangement=Arrangement.spacedBy((vmin*3.6f).coerceIn(14f,40f).dp)){
-      Column(verticalArrangement=Arrangement.spacedBy(4.dp)){Text("오늘 공부",style=t.label());amount();if(v["goal"]==true)Text(goalText,style=t.meta())}
-      if(v["calendarNow"]==true||v["calendarNext"]==true)agenda()
-      if(v["spotify"]==true&&!short)AmbientMusic(music,controls,now,t,shade,true)
-     }
+     if(!narrow)Column(Modifier.width((boxW*.26f).coerceIn(200f,340f).dp),verticalArrangement=Arrangement.spacedBy((vmin*3.6f).coerceIn(14f,40f).dp)){focusSide()}
     }
+    if(narrow&&!short)Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(20.dp)){focusSide()}
     ribbon()
    }else{
-    Row(Modifier.weight(1f).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)){
-      Text(dateText,style=t.meta())
-      Text(clockNow,style=heroStyle,maxLines=1)
-      Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(28.dp)){Column(verticalArrangement=Arrangement.spacedBy(4.dp)){Text("오늘 공부",style=t.label());amount()};if(v["goal"]==true)Text(goalText,style=t.meta())}
-     }
-     if(!short||!narrow)Column(Modifier.width((boxW*.26f).coerceIn(200f,340f).dp),verticalArrangement=Arrangement.spacedBy((vmin*3.6f).coerceIn(14f,40f).dp)){
+    val idleSide=@Composable{
       val monday=day.minusDays((day.dayOfWeek.value-1).toLong())
       val week=(0..6).map{i->val d=monday.plusDays(i.toLong());if(d==day)studied else vm.display.millis(d.toString()).values.sum()}
       val top=maxOf(1L,week.max())
@@ -236,8 +232,16 @@ import java.time.format.DateTimeFormatter
       }
       if(v["calendarNow"]==true||v["calendarNext"]==true)agenda()
       if(v["spotify"]==true&&!short)AmbientMusic(music,controls,now,t,shade,true)
-     }
     }
+    Row(Modifier.weight(1f).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)){
+      Text(dateText,style=t.meta())
+      Text(clockNow,style=heroStyle,maxLines=1,softWrap=false)
+      Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(28.dp)){Column(verticalArrangement=Arrangement.spacedBy(4.dp)){Text("오늘 공부",style=t.label());amount()};if(v["goal"]==true)Text(goalText,style=t.meta())}
+     }
+     if(!narrow)Column(Modifier.width((boxW*.26f).coerceIn(200f,340f).dp),verticalArrangement=Arrangement.spacedBy((vmin*3.6f).coerceIn(14f,40f).dp)){idleSide()}
+    }
+    if(narrow&&!short)Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(20.dp)){idleSide()}
     ribbon()
    }
   }
