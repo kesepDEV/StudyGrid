@@ -147,7 +147,8 @@ import java.time.format.DateTimeFormatter
   val dayEvents=events.filter{!it.allDay&&it.end>day.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()&&it.start<day.plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()}
   val minutes=studied/60000
   val on=run!=null&&v["focus"]==true
-  val hero=(if(short)(vmin*30f).coerceIn(72f,150f) else minOf(vmin*30f,maxWidth.value*.23f).coerceIn(96f,320f))
+  val boxW=maxWidth.value
+  val hero=(if(short)(vmin*30f).coerceIn(72f,150f) else minOf(vmin*30f,boxW*.23f).coerceIn(96f,320f))
   val heroStyle=t.style(hero,FontWeight.ExtraLight,1f).copy(letterSpacing=(-.06).em,lineHeight=(hero*.9f).sp)
   val unit=SpanStyle(fontSize=(t.amount*.4f).sp,fontWeight=FontWeight.Normal,color=ink.copy(alpha=.6f),letterSpacing=0.em)
   val amountStyle=t.style(t.amount,FontWeight.Light,1f).copy(letterSpacing=(-.035).em,lineHeight=t.amount.sp)
@@ -205,7 +206,7 @@ import java.time.format.DateTimeFormatter
        Box(Modifier.fillMaxWidth(.7f).height(3.dp).clip(CircleShape).background(ink.copy(alpha=.18f))){Box(Modifier.fillMaxWidth(pct).fillMaxHeight().background(accent))}
        Text("계획 ${hm(p.estimate.toLong())} 중 ${(pct*100).toInt()}%",style=t.meta())}
      }
-     if(!short||!narrow)Column(Modifier.width((maxWidth.value*.26f).coerceIn(200f,340f).dp),verticalArrangement=Arrangement.spacedBy((vmin*3.6f).coerceIn(14f,40f).dp)){
+     if(!short||!narrow)Column(Modifier.width((boxW*.26f).coerceIn(200f,340f).dp),verticalArrangement=Arrangement.spacedBy((vmin*3.6f).coerceIn(14f,40f).dp)){
       Column(verticalArrangement=Arrangement.spacedBy(4.dp)){Text("오늘 공부",style=t.label());amount();if(v["goal"]==true)Text(goalText,style=t.meta())}
       if(v["calendarNow"]==true||v["calendarNext"]==true)agenda()
       if(v["spotify"]==true&&!short)AmbientMusic(music,controls,now,t,shade,true)
@@ -219,7 +220,7 @@ import java.time.format.DateTimeFormatter
       Text(clockNow,style=heroStyle,maxLines=1)
       Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(28.dp)){Column(verticalArrangement=Arrangement.spacedBy(4.dp)){Text("오늘 공부",style=t.label());amount()};if(v["goal"]==true)Text(goalText,style=t.meta())}
      }
-     if(!short||!narrow)Column(Modifier.width((maxWidth.value*.26f).coerceIn(200f,340f).dp),verticalArrangement=Arrangement.spacedBy((vmin*3.6f).coerceIn(14f,40f).dp)){
+     if(!short||!narrow)Column(Modifier.width((boxW*.26f).coerceIn(200f,340f).dp),verticalArrangement=Arrangement.spacedBy((vmin*3.6f).coerceIn(14f,40f).dp)){
       val monday=day.minusDays((day.dayOfWeek.value-1).toLong())
       val week=(0..6).map{i->val d=monday.plusDays(i.toLong());if(d==day)studied else vm.display.millis(d.toString()).values.sum()}
       val top=maxOf(1L,week.max())
