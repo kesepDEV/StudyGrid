@@ -2,6 +2,11 @@ package app.studygrid
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
@@ -129,48 +134,113 @@ import java.time.format.DateTimeFormatter
    art=if(short)(vmin*14).coerceIn(48f,64f) else (vmin*10.5f).coerceIn(56f,116f))
   val pad=(maxWidth.value*.042f).coerceIn(20f,56f).dp
   val half=if(narrow).47f else .45f
+  // Living Grid (mirrors apps/web/app/ambient.tsx): the day as 288 five-minute cells, a hero number, quiet text.
+  val day=LocalDate.now()
+  val accent=run?.let{r->vm.grid.subjects.find{it.id==r.subject}?.color}?.let(::color)?:Color(0xFFA78BFA)
+  val cells=remember(vm.display,run,now/300000){
+   val out=arrayOfNulls<Color>(288)
+   for(slot in 0 until 288){vm.display.cells[key(day.toString(),slot)]?.subject?.let{id->vm.grid.subjects.find{it.id==id}?.color?.let{out[slot]=color(it)}}}
+   if(run!=null){val from=day.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();val open=vm.elapsed(run);var t=maxOf(now-open,from)
+    while(t<now){val z=java.time.Instant.ofEpochMilli(t).atZone(java.time.ZoneId.systemDefault());if(z.toLocalDate()==day)out[z.hour*12+z.minute/5]=accent;t+=300000}}
+   out.toList()
+  }
+  val dayEvents=events.filter{!it.allDay&&it.end>day.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()&&it.start<day.plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()}
+  val minutes=studied/60000
+  val on=run!=null&&v["focus"]==true
+  val hero=(if(short)(vmin*30f).coerceIn(72f,150f) else minOf(vmin*30f,maxWidth.value*.23f).coerceIn(96f,320f))
+  val heroStyle=t.style(hero,FontWeight.ExtraLight,1f).copy(letterSpacing=(-.06).em,lineHeight=(hero*.9f).sp)
+  val unit=SpanStyle(fontSize=(t.amount*.4f).sp,fontWeight=FontWeight.Normal,color=ink.copy(alpha=.6f),letterSpacing=0.em)
+  val amountStyle=t.style(t.amount,FontWeight.Light,1f).copy(letterSpacing=(-.035).em,lineHeight=t.amount.sp)
+  val amount=@Composable{Text(buildAnnotatedString{if(minutes>=60){append("${minutes/60}");withStyle(unit){append("시간 ")}};append("${minutes%60}");withStyle(unit){append("분")}},style=amountStyle,maxLines=1)}
+  val goalText=if(goal>0)"목표의 ${studied/600/goal}%" else "목표 미설정"
+  val dateText=day.format(DateTimeFormatter.ofPattern("M월 d일 EEEE",java.util.Locale.KOREAN))
+  val clockNow=LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
+  val agenda=@Composable{
+   val upcoming=events.filter{it.end>now}
+   val current=if(v["calendarNow"]==true)upcoming.firstOrNull{it.start<=now} else null
+   val next=if(v["calendarNext"]==true)upcoming.firstOrNull{it.start>now} else null
+   val lead=next?:current
+   Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+    Text(if(lead!=null&&lead==current)"지금 일정" else "다음",style=t.label())
+    if(lead==null)Text(when{calendarStatus=="연결됨"->"예정된 일정이 없어요";calendarStatus=="미연결"->"Google Calendar 미연결";else->calendarStatus},style=t.meta())
+    else{Text(ambientTitle(lead),style=t.titleStyle(),maxLines=2,overflow=TextOverflow.Ellipsis);Text(if(lead==current)clockText(lead.end)+"까지" else ambientWhen(lead,now),style=t.meta())}
+   }
+  }
+  // A slow light in the subject's colour while focusing, a cool one otherwise; none in low power.
+  if(!low){
+   val breathe by rememberInfiniteTransition(label="aura").animateFloat(.75f,1f,infiniteRepeatable(tween(5000,easing=FastOutSlowInEasing),RepeatMode.Reverse),label="aura")
+   val glow=if(on)accent else Color(0xFF7888FF)
+   Box(Modifier.fillMaxSize().drawBehind{
+    val r=size.maxDimension*.62f*breathe
+    val c=if(on)Offset(size.width*.08f,size.height*1.05f) else Offset(size.width*.95f,-size.height*.1f)
+    drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(glow.copy(alpha=(.12f+shade*.32f)*breathe),glow.copy(alpha=.04f),Color.Transparent),center=c,radius=r),radius=r,center=c)
+   })
+  }
+  Column(Modifier.fillMaxSize().padding(pad).offset(shift.dp,shift.dp),verticalArrangement=Arrangement.spacedBy((vmin*3f).coerceIn(12f,36f).dp)){
+   val ribbon=@Composable{LivingRibbon(cells,dayEvents,now,t,night=low,showEvents=!short&&!narrow)}
+   if(low){
+    // Night: one dim red, the running time or the clock, the day as dots.
+    val red=Color(0xFFB3261E).copy(alpha=(.45f+shade*.55f).coerceAtMost(1f))
+    val nt=AmbientType(red,family,t.cap,t.body,t.title,t.clock,t.amount,t.art)
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(clockNow,style=nt.style(t.title,FontWeight.Light,1f));if(on)Text((vm.grid.subjects.find{it.id==run!!.subject}?.name?:"공부")+" 집중 중",style=nt.meta())}
+    Column(Modifier.weight(1f).fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+     Text(if(on)stopwatch(vm.elapsed(run!!)).substringBeforeLast(":") else clockNow,style=heroStyle.copy(color=red),maxLines=1)
+     Text("오늘 "+hm(minutes),style=nt.meta(),modifier=Modifier.padding(top=12.dp))
+    }
+    LivingRibbon(cells,emptyList(),now,nt,night=true,showEvents=false)
+   }else if(on){
+    val r=run!!
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.Top){
+     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+      Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size((t.body*.55f).dp).clip(CircleShape).background(accent.copy(alpha=if(r.paused).4f else (.45f+shade).coerceAtMost(1f))));Spacer(Modifier.width((t.body*.6f).dp));Text((vm.grid.subjects.find{it.id==r.subject}?.name?:"공부")+(if(r.paused)" · 일시정지" else " 집중 중"),style=t.style(t.body,FontWeight.Medium,1f))}
+      if(v["task"]==true)vm.plans.find{it.id==r.planId}?.title?.let{Text(it,style=t.meta(),maxLines=1,overflow=TextOverflow.Ellipsis)}
+     }
+     if(v["clock"]==true)Column(horizontalAlignment=Alignment.End){Text(clockNow,style=t.style((t.title*1.5f),FontWeight.Light,1f),maxLines=1);Text(dateText,style=t.meta())}
+    }
+    Row(Modifier.weight(1f).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(14.dp)){
+      val ms=vm.elapsed(r)+0*now;val sw=stopwatch(ms)
+      Text(buildAnnotatedString{append(sw.substringBeforeLast(":"));withStyle(SpanStyle(fontSize=(hero*.22f).sp,fontWeight=FontWeight.Light,color=accent.copy(alpha=(.45f+shade).coerceAtMost(1f)),baselineShift=androidx.compose.ui.text.style.BaselineShift(1.6f))){append(" "+sw.takeLast(2))}},style=heroStyle,maxLines=1)
+      vm.plans.find{it.id==r.planId}?.let{p->val pct=(ms/60000f/p.estimate.coerceAtLeast(1)).coerceIn(0f,1f)
+       Box(Modifier.fillMaxWidth(.7f).height(3.dp).clip(CircleShape).background(ink.copy(alpha=.18f))){Box(Modifier.fillMaxWidth(pct).fillMaxHeight().background(accent))}
+       Text("계획 ${hm(p.estimate.toLong())} 중 ${(pct*100).toInt()}%",style=t.meta())}
+     }
+     if(!short||!narrow)Column(Modifier.width((maxWidth.value*.26f).coerceIn(200f,340f).dp),verticalArrangement=Arrangement.spacedBy((vmin*3.6f).coerceIn(14f,40f).dp)){
+      Column(verticalArrangement=Arrangement.spacedBy(4.dp)){Text("오늘 공부",style=t.label());amount();if(v["goal"]==true)Text(goalText,style=t.meta())}
+      if(v["calendarNow"]==true||v["calendarNext"]==true)agenda()
+      if(v["spotify"]==true&&!short)AmbientMusic(music,controls,now,t,shade,true)
+     }
+    }
+    ribbon()
+   }else{
+    Row(Modifier.weight(1f).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)){
+      Text(dateText,style=t.meta())
+      Text(clockNow,style=heroStyle,maxLines=1)
+      Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(28.dp)){Column(verticalArrangement=Arrangement.spacedBy(4.dp)){Text("오늘 공부",style=t.label());amount()};if(v["goal"]==true)Text(goalText,style=t.meta())}
+     }
+     if(!short||!narrow)Column(Modifier.width((maxWidth.value*.26f).coerceIn(200f,340f).dp),verticalArrangement=Arrangement.spacedBy((vmin*3.6f).coerceIn(14f,40f).dp)){
+      val monday=day.minusDays((day.dayOfWeek.value-1).toLong())
+      val week=(0..6).map{i->val d=monday.plusDays(i.toLong());if(d==day)studied else vm.display.millis(d.toString()).values.sum()}
+      val top=maxOf(1L,week.max())
+      Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+       Text("이번 주 · "+hm(week.sum()/60000),style=t.label())
+       Row(Modifier.fillMaxWidth().height((vmin*13f).coerceIn(56f,120f).dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.Bottom){
+        week.forEachIndexed{i,m->val today=i==day.dayOfWeek.value-1
+         Column(Modifier.weight(1f).fillMaxHeight(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Bottom){
+          Box(Modifier.fillMaxWidth().fillMaxHeight((m.toFloat()/top*.8f).coerceAtLeast(.03f)).clip(RoundedCornerShape(5.dp)).background(ink.copy(alpha=if(today).95f else .28f)))
+          Text("월화수목금토일"[i].toString(),style=t.style(t.cap,FontWeight.Normal,if(today).9f else .45f),modifier=Modifier.padding(top=4.dp))
+         }}
+       }
+      }
+      if(v["calendarNow"]==true||v["calendarNext"]==true)agenda()
+      if(v["spotify"]==true&&!short)AmbientMusic(music,controls,now,t,shade,true)
+     }
+    }
+    ribbon()
+   }
+  }
   Box(Modifier.fillMaxSize().padding(pad)){
-   if(v["clock"]==true)Column(Modifier.align(Alignment.TopStart).fillMaxWidth(half).offset(shift.dp,shift.dp)){
-    Text(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")),style=t.style(t.clock,FontWeight.ExtraLight,1f).copy(letterSpacing=(-.045).em,lineHeight=(t.clock*.92f).sp),maxLines=1)
-    Spacer(Modifier.height((t.body*.55f).dp))
-    Text(LocalDate.now().format(DateTimeFormatter.ofPattern("M월 d일 EEEE",java.util.Locale.KOREAN)),style=t.meta())
-   }
-   if(v["calendarNow"]==true||v["calendarNext"]==true)Column(Modifier.align(Alignment.TopEnd).fillMaxWidth(half).offset((-shift).dp,shift.dp).padding(top=(t.body*.45f).dp),horizontalAlignment=Alignment.End){
-    val upcoming=events.filter{it.end>now}
-    val current=if(v["calendarNow"]==true)upcoming.firstOrNull{it.start<=now} else null
-    val next=if(v["calendarNext"]==true)upcoming.firstOrNull{it.start>now} else null
-    val lead=next?:current
-    Text(if(lead!=null&&lead==current)"진행 중인 일정" else "다음 일정",style=t.label())
-    if(lead==null)Text(when{calendarStatus=="연결됨"->"예정된 일정이 없어요";calendarStatus=="미연결"->"Google Calendar 미연결";else->calendarStatus},style=t.meta(),textAlign=TextAlign.End)
-    else{
-     Text(ambientTitle(lead),style=t.titleStyle(),textAlign=TextAlign.End,maxLines=if(narrow)3 else 2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=3.dp))
-     Text(if(lead==current)clockText(lead.end)+"까지" else ambientWhen(lead,now),style=t.meta(),textAlign=TextAlign.End,modifier=Modifier.padding(top=4.dp))
-     if(!compact&&next!=null&&current!=null)Text("지금 · "+ambientTitle(current),style=t.meta(.46f),textAlign=TextAlign.End,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=4.dp))
-    }
-   }
-   if(v["spotify"]==true)Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(half).offset(shift.dp,(-shift).dp)){AmbientMusic(music,controls,now,t,shade,narrow)}
-   Column(Modifier.align(Alignment.BottomEnd).fillMaxWidth(half).offset((-shift).dp,(-shift).dp),horizontalAlignment=Alignment.End){
-    val minutes=studied/60000
-    val unit=SpanStyle(fontSize=(t.amount*.36f).sp,fontWeight=FontWeight.Normal,color=ink.copy(alpha=.62f),letterSpacing=0.em)
-    val amountStyle=t.style(t.amount,FontWeight.Light,1f).copy(letterSpacing=(-.035).em,lineHeight=t.amount.sp)
-    val dot=@Composable{on:Boolean->Box(Modifier.size((t.body*.46f).dp).clip(CircleShape).background(if(on)Color(0xFFA78BFA).copy(alpha=(.35f+shade).coerceAtMost(1f)) else ink.copy(alpha=.3f)));Spacer(Modifier.width((t.body*.5f).dp))}
-    if(run!=null&&v["focus"]==true){
-     // While focusing, the running timer is the headline (seconds; minutes in low power) and today's total sits below.
-     val ms=vm.elapsed(run)+0*now
-     Row(verticalAlignment=Alignment.CenterVertically){dot(!run.paused);Text("지금 집중 · "+(vm.grid.subjects.find{s->s.id==run.subject}?.name?:"공부")+if(run.paused)" · 일시정지" else "",style=t.label(),maxLines=1,overflow=TextOverflow.Ellipsis)}
-     Text(if(low)stopwatch(ms).substringBeforeLast(":")+(if(ms<3600000)"분" else "") else stopwatch(ms),style=amountStyle.copy(fontFeatureSettings="tnum"),modifier=Modifier.padding(vertical=4.dp),maxLines=1)
-     Text("오늘 공부  "+hm(minutes),style=t.style(t.body,FontWeight.Medium,.75f),maxLines=1)
-    }else{
-     Text("오늘 공부",style=t.label())
-     Text(buildAnnotatedString{
-      if(minutes>=60){append("${minutes/60}");withStyle(unit){append("시간 ")}}
-      append("${minutes%60}");withStyle(unit){append("분")}
-     },style=amountStyle,modifier=Modifier.padding(vertical=4.dp),maxLines=1)
-     if(v["focus"]==true)Row(verticalAlignment=Alignment.CenterVertically){dot(false);Text("집중 대기",style=t.style(t.body,FontWeight.Medium,1f),maxLines=1)}
-    }
-    if(!compact&&v["task"]==true&&run!=null)vm.plans.find{it.id==run.planId}?.title?.let{Text(it,style=t.meta(.46f),textAlign=TextAlign.End,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=4.dp))}
-    if(v["goal"]==true)Text(if(goal>0)"목표 ${studied/600/goal}%" else "목표 미설정",style=t.meta(.46f),modifier=Modifier.padding(top=4.dp))
-   }
    if(controls){
     // Plain text controls in the empty center; no surface or card.
     val tool=Color.White.copy(alpha=.78f)
@@ -190,6 +260,31 @@ import java.time.format.DateTimeFormatter
 
 @Composable private fun AmbientToggle(label:String,on:Boolean,tool:Color,set:(Boolean)->Unit){
  Row(Modifier.heightIn(min=44.dp),verticalAlignment=Alignment.CenterVertically){Text(label,color=tool,modifier=Modifier.padding(end=12.dp));Switch(checked=on,onCheckedChange=set)}
+}
+
+/** Today's 288 five-minute cells with a now cursor and today's events as brackets; 96 dots at night. */
+@Composable internal fun LivingRibbon(cells:List<Color?>,events:List<Agenda>,now:Long,t:AmbientType,night:Boolean,showEvents:Boolean){
+ val z=java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault());val slot=z.hour*12+z.minute/5f
+ if(night){
+  Row(Modifier.fillMaxWidth().height(6.dp),horizontalArrangement=Arrangement.spacedBy(3.dp)){
+   for(i in 0 until 96){val lit=(0..2).any{cells.getOrNull(i*3+it)!=null};Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape).background(t.ink.copy(alpha=if(lit).85f else .16f)))}
+  }
+  return
+ }
+ val dayStart=z.toLocalDate().atStartOfDay(z.zone).toInstant().toEpochMilli()
+ Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+  if(showEvents&&events.isNotEmpty())BoxWithConstraints(Modifier.fillMaxWidth().height(20.dp)){
+   events.forEach{e->val from=((e.start-dayStart)/300000f).coerceIn(0f,288f);val to=((e.end-dayStart)/300000f).coerceIn(0f,288f)
+    if(to>from)Box(Modifier.offset(x=maxWidth*(from/288f)).width(maxWidth*((to-from)/288f)).fillMaxHeight().border(1.dp,t.ink.copy(alpha=.4f),RoundedCornerShape(topStart=6.dp,topEnd=6.dp))){
+     Text(ambientTitle(e),style=t.style(11f,FontWeight.Medium,.66f),maxLines=1,modifier=Modifier.padding(start=7.dp,top=2.dp))}}
+  }
+  Canvas(Modifier.fillMaxWidth().height(40.dp)){
+   val w=size.width/288f
+   for(i in 0 until 288){val c=cells[i];drawRect(c?.copy(alpha=.92f)?:t.ink.copy(alpha=if(i<slot).08f else .035f),topLeft=Offset(i*w,0f),size=androidx.compose.ui.geometry.Size((w-1f).coerceAtLeast(1f),size.height))}
+   drawRect(t.ink,topLeft=Offset(slot*w-1f,-6f),size=androidx.compose.ui.geometry.Size(2f,size.height+12f))
+  }
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){listOf("00","06","12","18","24").forEach{Text(it,style=t.style(11f,FontWeight.Normal,.4f))}}
+ }
 }
 
 /** Shared type scale for the four Ambient corners (mirrors apps/web/app/ambient.css). */
