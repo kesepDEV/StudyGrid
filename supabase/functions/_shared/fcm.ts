@@ -16,7 +16,7 @@ async function access(account:Account){
  cached={token:j.access_token,until:Date.now()+j.expires_in*1000};return cached.token;
 }
 /** Data-only message to every device of a user; tokens FCM reports as gone are removed. */
-export async function send(admin:SupabaseClient,user:string,data:Record<string,string>,platform?:'android'|'web'){
+export async function send(admin:SupabaseClient,user:string,data:Record<string,string>,platform?:'android'|'web',ttl=60){
  const raw=Deno.env.get('FCM_SERVICE_ACCOUNT');if(!raw)return {sent:0,error:'unconfigured'};
  const account=JSON.parse(raw) as Account,token=await access(account);
  let query=admin.from('push_tokens').select('token').eq('user_id',user);if(platform)query=query.eq('platform',platform);
@@ -24,9 +24,8 @@ export async function send(admin:SupabaseClient,user:string,data:Record<string,s
  let sent=0;
  for(const {token:device} of rows||[]){
   const r=await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
-   body:JSON.stringify({message:{token:device,data,android:{priority:'high',ttl:'60s'},webpush:{headers:{Urgency:'high',TTL:'60'}}}})});
+   body:JSON.stringify({message:{token:device,data,android:{priority:'high',ttl:ttl+'s'},webpush:{headers:{Urgency:'high',TTL:String(ttl)}}}})});
   if(r.ok)sent++;else if(r.status===404||r.status===400)await admin.from('push_tokens').delete().eq('token',device);
  }
  return {sent};
 }
-

@@ -17,6 +17,7 @@ import {DashGoals,DashHours,MiniFocus,TodayTimeline} from './dashboard';
 import {GuardianSettings,ParentHome,useGuardian} from './Guardian';
 import {LiveInbox} from './Live';
 import {Onboarding,onboarded} from './Onboarding';
+import {WeeklyReport} from './WeeklyReport';
 import {googleAuth} from '../lib/google-auth';
 import {exchangeChanges} from '../lib/sync';
 import {GoogleAccount} from './GoogleAccount';
@@ -197,7 +198,7 @@ export default function Home(){
   <aside className="brush glass"><h2>칠할 과목</h2><div className="subject-list">{courses.map(s=><button key={s.id} className={selected===s.id?'subject chosen':'subject'} aria-pressed={selected===s.id} onClick={()=>setSelected(s.id)}><i style={{background:s.color}}/>{s.name}<span>{hm(totals(store,day)[s.id]||0)}</span></button>)}<button className={selected===null?'subject chosen':'subject'} aria-pressed={selected===null} onClick={()=>setSelected(null)}><Icon name="erase" size={16}/>지우개</button></div>{addSubject}</aside></div>}
  {tab==='grid'&&<RecordList store={rawStore} day={day} remove={removeSession}/>}
 
- {tab==='stats'&&<div className="stats-layout"><section className="glass stats"><div className="panel-heading"><h2>학습 리포트</h2><div className="segmented" role="group" aria-label="통계 기간">{([[1,'하루'],[7,'7일'],[30,'30일']] as const).map(([v,l])=><button key={v} aria-pressed={period===v} onClick={()=>setPeriod(v)}>{l}</button>)}</div></div><p className="muted">{dayKey(from)} ~ {day}</p><div className="big-number">{hm(total)}</div><p className="muted">총 학습 시간 · {Object.keys(summary).length}개 과목 · 계획 완료 {ranged.filter(p=>p.done).length}/{ranged.length} · 문제집 진도 {ranged.reduce((a,p)=>a+p.progress,0)}/{ranged.reduce((a,p)=>a+p.target,0)}</p>{!total&&<p className="empty">이 기간에는 학습 기록이 없어요.</p>}{total>0&&period>1&&<div className="trend" aria-label="날짜별 학습 시간">{trend.map((v,i)=><i key={i} title={v+"분"} style={{height:Math.max(3,96*v/Math.max(1,...trend))}}/>)}</div>}{store.subjects.filter(s=>summary[s.id]).map(s=><div className="stat-row" key={s.id}><div><span><i style={{background:s.color}}/>{s.name}</span><strong>{hm(summary[s.id]||0)}</strong></div><div className="bar"><b style={{width:`${total?(summary[s.id]||0)/total*100:0}%`,background:s.color}}/></div></div>)}</section>
+ {tab==='stats'&&<div className="stats-layout"><WeeklyReport store={store} today={new Date(Math.floor(now/60000)*60000)}/><section className="glass stats"><div className="panel-heading"><h2>학습 리포트</h2><div className="segmented" role="group" aria-label="통계 기간">{([[1,'하루'],[7,'7일'],[30,'30일']] as const).map(([v,l])=><button key={v} aria-pressed={period===v} onClick={()=>setPeriod(v)}>{l}</button>)}</div></div><p className="muted">{dayKey(from)} ~ {day}</p><div className="big-number">{hm(total)}</div><p className="muted">총 학습 시간 · {Object.keys(summary).length}개 과목 · 계획 완료 {ranged.filter(p=>p.done).length}/{ranged.length} · 문제집 진도 {ranged.reduce((a,p)=>a+p.progress,0)}/{ranged.reduce((a,p)=>a+p.target,0)}</p>{!total&&<p className="empty">이 기간에는 학습 기록이 없어요.</p>}{total>0&&period>1&&<div className="trend" aria-label="날짜별 학습 시간">{trend.map((v,i)=><i key={i} title={v+"분"} style={{height:Math.max(3,96*v/Math.max(1,...trend))}}/>)}</div>}{store.subjects.filter(s=>summary[s.id]).map(s=><div className="stat-row" key={s.id}><div><span><i style={{background:s.color}}/>{s.name}</span><strong>{hm(summary[s.id]||0)}</strong></div><div className="bar"><b style={{width:`${total?(summary[s.id]||0)/total*100:0}%`,background:s.color}}/></div></div>)}</section>
   <section className="glass group-card"><h2>선택한 날의 목표 달성률</h2>{!goal&&<p className="muted">과목별 목표를 정하면 달성률을 확인할 수 있어요.</p>}<GoalSummary data={planner} store={store} day={day}/></section></div>}
 
  <div className="settings" style={{display:tab==='account'?undefined:'none'}}>
@@ -209,7 +210,7 @@ export default function Home(){
   <section className="settings-group"><h2>데이터</h2><div className="glass account"><BackupPanel key={user||"guest"} current={()=>snapshot(rawStore,planner,ambient)} owner={user} running={!!running}/></div></section>
   {tab==='account'&&<section className="settings-group"><h2>고급</h2><DockSettings {...dockOptions}/></section>}
   <button className="glass-button" onClick={()=>setTutorial(true)}>튜토리얼 다시 보기</button>
-  <p className="version">StudyGrid 3.6.4</p>
+  <p className="version">StudyGrid 3.7</p>
  </div>
  <footer className="page-footer">© 2026 Hyunseung Yu. All rights reserved.</footer></section>
  {running&&!focusOpen&&!ambientOpen&&<MiniFocus subject={store.subjects.find(s=>s.id===running.subject)?.name||'공부'} color={store.subjects.find(s=>s.id===running.subject)?.color||'#A78BFA'} title={active?.title||'자유 집중'} elapsed={stopwatch(elapsed)} open={openFocus} stop={toggleTimer}/>}
