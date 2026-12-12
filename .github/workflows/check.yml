@@ -12,10 +12,13 @@ jobs:
    - run: npm ci
    - run: npm test
    - run: npm run build
+   # Convenience copy only (Vercel deploys the site): short-lived, and never fails the build.
    - uses: actions/upload-artifact@v4
+     continue-on-error: true
      with:
       name: studygrid-pwa
       path: apps/web/out
+      retention-days: 3
  android:
   runs-on: ubuntu-latest
   permissions:
@@ -107,7 +110,10 @@ jobs:
       url=$(echo "$r" | jq -er .url)
       curl -sSf -X PUT "$url" -H 'Content-Type: application/vnd.android.package-archive' -H 'x-upsert: true' --data-binary @"$apk" > /dev/null
       ask "{\"action\":\"publish\",\"versionCode\":$code,\"versionName\":\"$name\",\"sha256\":\"$sha\"}" | jq -c '{version:.published.versionName,pushed}'
+   # Convenience copy only (APKs ship via apk-builds and the update bucket): short-lived, never fails the build.
    - uses: actions/upload-artifact@v4
+     continue-on-error: true
      with:
       name: studygrid-android-debug
       path: apps/android/app/build/dist/*.apk
+      retention-days: 3
