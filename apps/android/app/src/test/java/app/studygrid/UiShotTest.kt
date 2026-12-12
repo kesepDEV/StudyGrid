@@ -63,6 +63,7 @@ class UiShotTest{
   rule.onAllNodesWithContentDescription("집중 시작").onFirst().performClick();shot("focus")
   // Picking a subject in the sheet starts right away; closing the sheet leaves the mini bar.
   rule.onAllNodesWithText("영어").onLast().performClick();rule.mainClock.advanceTimeBy(3000);shot("focus-running")
+  rule.onNodeWithText("Ambient").performClick();rule.mainClock.advanceTimeBy(65000);shot("ambient-focus");androidx.test.espresso.Espresso.pressBack();rule.mainClock.advanceTimeBy(1000)
   rule.onNodeWithContentDescription("닫기").performClick();rule.mainClock.advanceTimeBy(1000);shot("mini-bar")
  }
 }
