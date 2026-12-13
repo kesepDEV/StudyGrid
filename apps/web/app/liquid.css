@@ -546,3 +546,13 @@ main.studio-shell{position:relative;z-index:1;min-height:100dvh;padding:max(20px
 .weekly-top i{width:8px;height:8px;border-radius:50%}
 @media(max-width:599px){.weekly-facts{gap:6px}.weekly-facts p{padding:10px;font-size:11px}.weekly-facts b{font-size:14px}.weekly-total{font-size:36px}}
 .stats-layout>.weekly{grid-column:1/-1}
+
+/* 3.8 parent: upcoming plans */
+.upcoming .upcoming-day{display:grid;gap:6px;padding:10px 0;border-top:1px solid rgba(255,255,255,.07)}
+.upcoming .upcoming-day:first-of-type{border-top:0}
+.upcoming .upcoming-date{margin:0;font-size:13px;font-weight:600;color:var(--violet-ink,#c4b5fd)}
+.upcoming .upcoming-row{display:flex;align-items:center;gap:10px;font-size:14px}
+.upcoming .upcoming-time{width:44px;font-size:13px;color:var(--muted,#9a9aa8);font-variant-numeric:tabular-nums}
+.upcoming .upcoming-row>i{width:8px;height:8px;border-radius:50%;flex:none}
+.upcoming .upcoming-row .grow{display:flex;flex-direction:column;min-width:0}
+.upcoming .upcoming-row small{font-size:12px;color:var(--muted,#9a9aa8)}

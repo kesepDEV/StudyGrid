@@ -125,6 +125,7 @@ export function ParentHome({g,now}:{g:G;now:number}){
     <TodayTimeline planner={{plans:sel.data.plans,goals:sel.data.goals,calendarLinks:[]}} rows={[]} now={now} today={today} subjects={v.store.subjects} next={v.plans.find(p=>!p.done)} activePlan={v.running?.plan||undefined} start={()=>{}} toggle={()=>{}} add={()=>{}} calendarStatus="미연결" readOnly/>
     <div className="stack"><DashGoals subjects={v.store.subjects.filter(s=>!s.archived)} goals={sel.data.goals} minutes={v.minutes} edit={()=>{}}/><DashHours cells={v.store.cells} day={today} subjects={v.store.subjects} now={now}/></div>
    </div>
+   <Upcoming plans={sel.data.plans} subjects={v.store.subjects} today={today}/>
    <section className="glass dash-card"><div className="dash-head"><h2>시간순 학습 기록</h2></div><RecordList store={v.store} day={today}/></section>
   </div>;
  }
@@ -156,4 +157,15 @@ export function PushRow(){
   </div>
   {note&&<p className="muted">{note}</p>}
  </div>;
+}
+
+/** The child's plans after today, grouped by day (read-only). */
+function Upcoming({plans,subjects,today}:{plans:{id:string;day:string;title:string;subject:string;estimate:number;startTime?:string;done?:boolean}[];subjects:{id:string;name:string;color:string}[];today:string}){
+ const ahead=plans.filter(p=>p.day>today).sort((a,b)=>a.day.localeCompare(b.day)||(a.startTime||'99').localeCompare(b.startTime||'99'));
+ const days=[...new Set(ahead.map(p=>p.day))];
+ const label=(day:string)=>{const d=new Date(day+'T00:00:00'),t=new Date(today+'T00:00:00'),n=Math.round((d.getTime()-t.getTime())/86400000);return `${d.getMonth()+1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`+(n===1?' · 내일':n<=7?` · ${n}일 뒤`:'');};
+ return <section className="glass dash-card upcoming"><div className="dash-head"><h2>앞으로의 계획</h2><span className="muted">{ahead.length?`${ahead.length}개`:''}</span></div>
+  {!ahead.length&&<p className="muted">예정된 계획이 없어요</p>}
+  {days.map(day=><div className="upcoming-day" key={day}><p className="upcoming-date">{label(day)}</p>{ahead.filter(p=>p.day===day).map(p=>{const s=subjects.find(x=>x.id===p.subject);return <div className="upcoming-row" key={p.id}><span className="upcoming-time">{p.startTime||'–'}</span><i style={{background:s?.color||'#888'}}/><span className="grow">{p.title}<small>{s?.name||'공부'} · {hm(p.estimate)}</small></span></div>;})}</div>)}
+ </section>;
 }
