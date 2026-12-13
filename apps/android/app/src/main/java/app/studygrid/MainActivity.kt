@@ -178,8 +178,9 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
     }
     3->Insights(vm,day,period){period=it}
     4->{
-     GroupLabel("학습 환경")
-     Glass{MenuRow("과목 관리",(courses.size.toString()+"개")){settingsPage="과목 관리"};HorizontalDivider();MenuRow("Ambient Mode",""){settingsPage="Ambient Mode"}}
+     // A parent account has no study data of its own, so its subjects and Ambient settings stay hidden.
+     if(!parentMode)GroupLabel("학습 환경")
+     if(!parentMode)Glass{MenuRow("과목 관리",(courses.size.toString()+"개")){settingsPage="과목 관리"};HorizontalDivider();MenuRow("Ambient Mode",""){settingsPage="Ambient Mode"}}
      GroupLabel("계정 및 연결")
      Glass{MenuRow("보호자",if(parentMode)"부모 모드 · 자녀 ${guardians.childLinks.size}명" else if(guardians.guardianLinks.isNotEmpty())"보호자 ${guardians.guardianLinks.size}명" else ""){settingsPage="보호자"}}
      if(settingsPage=="보호자")StudioSheet("보호자",{settingsPage=""}){GuardianSettings(activity,guardians)
