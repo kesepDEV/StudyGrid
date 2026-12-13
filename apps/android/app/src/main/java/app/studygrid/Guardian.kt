@@ -189,6 +189,17 @@ private fun clock(ms:Long)=Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault(
    plans.forEach{p->Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){Text(p.startTime?:"–",Modifier.width(44.dp),color=muted,fontSize=13.sp);Text(if(p.done)"✓" else "○",color=if(p.done)Color(0xFF4ADE80) else muted);Column(Modifier.weight(1f)){Text(p.title,color=ink,fontWeight=FontWeight.SemiBold);Text(name(p.subject)+" · ${p.estimate}분",fontSize=12.sp,color=muted)}}}
   }
   Glass{
+   val ahead=sel.plans.filter{it.day>LocalDate.now()}.sortedWith(compareBy({it.day},{it.startTime?:"99"}))
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("앞으로의 계획",fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=ink2);if(ahead.isNotEmpty())Text("${ahead.size}개",fontSize=13.sp,color=muted)}
+   if(ahead.isEmpty())Text("예정된 계획이 없어요",color=muted)
+   ahead.groupBy{it.day}.forEach{(day,list)->
+    val n=java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(),day)
+    Text("${day.monthValue}월 ${day.dayOfMonth}일 ${"월화수목금토일"[day.dayOfWeek.value-1]}요일"+(if(n==1L)" · 내일" else if(n<=7)" · ${n}일 뒤" else ""),fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=violetInk,modifier=Modifier.padding(top=6.dp))
+    list.forEach{p->val s=sel.grid.subjects.find{it.id==p.subject}
+     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){Text(p.startTime?:"–",Modifier.width(44.dp),color=muted,fontSize=13.sp);Box(Modifier.size(8.dp).clip(CircleShape).background(s?.let{color(it.color)}?:muted));Column(Modifier.weight(1f)){Text(p.title,color=ink,maxLines=2);Text((s?.name?:"공부")+" · "+hm(p.estimate.toLong()),fontSize=12.sp,color=muted)}}}
+   }
+  }
+  Glass{
    Text("과목별 목표",fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=ink2)
    sel.grid.subjects.filter{(sel.goals[it.id]?:0)>0}.forEach{s->val done=(ms[s.id]?:0L)/60000;val target=sel.goals[s.id]!!.toLong()
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(s.name,fontWeight=FontWeight.SemiBold);Text(hm(done)+" / "+hm(target),fontSize=13.sp,color=if(done>=target)Color(0xFF4ADE80) else muted)}
