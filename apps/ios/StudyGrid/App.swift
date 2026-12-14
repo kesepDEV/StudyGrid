@@ -22,7 +22,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
                 .environmentObject(spotify)
                 .environmentObject(live)
                 .environment(\.locale, Locale(identifier: "ko_KR"))
-                .onChange(of: phase) { _, p in model.active = (p == .active) }
+                .onChange(of: phase) { _, p in model.active = (p == .active); if p == .active { model.refreshGlance() } }
                 .onAppear {
                     // CI screenshots: -landscape turns the simulator sideways.
                     if ProcessInfo.processInfo.arguments.contains("-landscape"),
@@ -46,7 +46,7 @@ struct RootView: View {
     @EnvironmentObject var calendar: CalendarFeed
     @EnvironmentObject var spotify: SpotifyLink
     @EnvironmentObject var live: LiveInbox
-    @State var section: Pane? = {
+    @State var section: Pane = {
         let args = ProcessInfo.processInfo.arguments
         if let i = args.firstIndex(of: "-screen"), i + 1 < args.count { return Pane(rawValue: args[i + 1]) ?? .today }
         return .today
@@ -54,22 +54,14 @@ struct RootView: View {
     @State var day = Clock.key()
 
     var body: some View {
-        NavigationSplitView {
-            List(selection: $section) {
-                ForEach(Pane.allCases) { s in Label(s.title, systemImage: s.icon).tag(s) }
-            }
-            .navigationTitle("StudyGrid")
-            .safeAreaInset(edge: .bottom) { AccountFooter().padding() }
-        } detail: {
-            NavigationStack {
-                switch section ?? .today {
-                case .today: TodayView(day: $day)
-                case .plan: PlanView(day: $day)
-                case .stats: StatsView()
-                case .settings: SettingsView()
-                }
-            }
+        // iPadOS shows these as the floating glass tab bar at the top (and a sidebar when asked for).
+        TabView(selection: $section) {
+            Tab(Pane.today.title, systemImage: Pane.today.icon, value: Pane.today) { NavigationStack { HomeView() } }
+            Tab(Pane.plan.title, systemImage: Pane.plan.icon, value: Pane.plan) { NavigationStack { PlanView(day: $day) } }
+            Tab(Pane.stats.title, systemImage: Pane.stats.icon, value: Pane.stats) { NavigationStack { StatsView() } }
+            Tab(Pane.settings.title, systemImage: Pane.settings.icon, value: Pane.settings) { NavigationStack { SettingsView() } }
         }
+        .tabViewStyle(.sidebarAdaptable)
         .tint(Color(hex: "#6366f1"))
         .task {
             // Background chores while the app is open: LIVE requests, Spotify, the calendar.
@@ -126,6 +118,6 @@ struct Card<Content: View>: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .glassCard(26)
     }
 }

@@ -15,6 +15,8 @@ struct CalEvent: Identifiable, Hashable { var id: String, title: String, start: 
     private var token: (value: String, until: Date)?
     private var loaded = Date.distantPast
 
+    init() { if ProcessInfo.processInfo.arguments.contains("-demo") { events = Demo.events; status = "연결됨" } }
+
     func refresh(_ model: AppModel, force: Bool = false) async {
         guard force || Date().timeIntervalSince(loaded) > 300 else { return }
         guard let session = await model.auth.access() else { status = "로그인 필요"; events = []; return }
@@ -38,6 +40,7 @@ struct CalEvent: Identifiable, Hashable { var id: String, title: String, start: 
                 }
             }
             events = out.sorted { $0.start < $1.start }; status = "연결됨"
+            Glance.shared.events = events
         } catch { status = "연결 대기" }
     }
 

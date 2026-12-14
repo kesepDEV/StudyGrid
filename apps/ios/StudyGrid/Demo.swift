@@ -28,6 +28,11 @@ enum Demo {
         ]
         return d
     }
+    static var events: [CalEvent] {
+        func at(_ h: Int, _ m: Int) -> Date { Calendar.current.date(bySettingHour: h, minute: m, second: 0, of: Date())! }
+        return [CalEvent(id: "e1", title: "영어 학원", start: at(17, 0), end: at(19, 0), allDay: false, color: "#3b82f6"),
+                CalEvent(id: "e2", title: "가족 저녁", start: at(19, 30), end: at(20, 30), allDay: false, color: "#9ca3af")]
+    }
     static var running: Running? {
         let start = Clock.now - 72 * 60000 - 37000
         return Running(id: "demo-run", subject: "math", planId: "p1", origin: start, since: start, parts: [])

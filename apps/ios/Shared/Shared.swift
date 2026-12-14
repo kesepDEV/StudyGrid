@@ -1,18 +1,31 @@
 import Foundation
 import ActivityKit
 
-/// The focus timer on the Lock Screen. `start` is set so that `now - start` is the elapsed time,
-/// which lets the system tick the timer without the app running.
+/// One Lock Screen Live Activity for the day: the focus timer while focusing, today's plan otherwise.
+/// Dates let the system tick the timers and plan progress without the app running.
 struct FocusAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
+        var focusing: Bool
         var subject: String
         var color: String
         var plan: String?
+        /// now − start = elapsed focus (while not paused)
         var start: Date
         var paused: Bool
         var pausedElapsed: Double
+        /// The plan's estimate as a time span, so progress and time left move by themselves.
+        var planStart: Date?
+        var planEnd: Date?
+        var progress: Int
+        var target: Int
         var todayMinutes: Int
         var goalMinutes: Int
+        var nextPlan: String?
+        var nextPlanTime: String?
+        var nextEvent: String?
+        var nextEventTime: String?
+        var plansDone: Int
+        var plansTotal: Int
     }
     var id: String
 }

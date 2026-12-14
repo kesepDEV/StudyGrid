@@ -40,7 +40,7 @@ struct StatsView: View {
                 }
                 .padding(24)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(AuraBackground())
         }
         .navigationTitle("분석")
     }

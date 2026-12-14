@@ -33,7 +33,7 @@ struct PlanView: View {
             }
             .padding(24)
         }
-        .background(Color(.systemGroupedBackground))
+        .background(AuraBackground())
         .navigationTitle("계획")
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -122,20 +122,6 @@ struct PlanEditor: View {
             }
             .onAppear {
                 if let t = plan.startTime { hasTime = true; let f = DateFormatter(); f.dateFormat = "HH:mm"; if let d = f.date(from: t) { time = Calendar.current.date(bySettingHour: Calendar.current.component(.hour, from: d), minute: Calendar.current.component(.minute, from: d), second: 0, of: Date()) ?? Date() } }
-            }
-        }
-    }
-}
-
-/// Today's plans beside the grid.
-struct PlansToday: View {
-    @EnvironmentObject var model: AppModel
-    let day: String
-    var body: some View {
-        let plans = model.data.plans.filter { $0.day == day }.sorted { ($0.startTime ?? "99") < ($1.startTime ?? "99") }
-        if !plans.isEmpty {
-            Card("계획 · \(plans.filter(\.done).count)/\(plans.count)") {
-                ForEach(plans) { p in PlanRow(plan: p, edit: {}) }
             }
         }
     }
