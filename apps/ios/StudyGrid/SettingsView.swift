@@ -21,7 +21,7 @@ struct SettingsView: View {
                 }
             }
             Section("연결") {
-                LabeledContent("Google Calendar", value: calendar.status)
+                LabeledContent("Google Calendar", value: model.account == nil ? "로그인 필요" : calendar.status)
                 if calendar.status == "미연결" { Text("캘린더는 웹(stdgrid.vercel.app)에서 한 번 연결하면 아이패드에서도 보여요.").font(.footnote).foregroundStyle(.secondary) }
                 Button("캘린더 새로고침") { Task { await calendar.refresh(model, force: true) } }.disabled(model.account == nil)
                 if spotify.linked {
@@ -35,8 +35,9 @@ struct SettingsView: View {
             Section("과목") {
                 ForEach(model.data.subjects.filter { !$0.archived }) { s in
                     Button { editing = s } label: {
-                        HStack { Circle().fill(s.tint).frame(width: 12, height: 12); Text(s.name).foregroundStyle(.primary); Spacer(); Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary) }
-                    }
+                        HStack { Circle().fill(s.tint).frame(width: 12, height: 12); Text(s.name); Spacer(); Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary) }
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.plain)
                 }
                 Button { adding = true } label: { Label("과목 추가", systemImage: "plus") }
                 let archived = model.data.subjects.filter(\.archived)
