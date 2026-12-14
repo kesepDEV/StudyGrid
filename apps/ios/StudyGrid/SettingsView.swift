@@ -1,0 +1,100 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @EnvironmentObject var model: AppModel
+    @EnvironmentObject var calendar: CalendarFeed
+    @EnvironmentObject var spotify: SpotifyLink
+    @State var editing: Subject?
+    @State var adding = false
+
+    var body: some View {
+        Form {
+            Section("계정") {
+                if let a = model.account {
+                    LabeledContent("Google 계정", value: a.email ?? a.name ?? "로그인됨")
+                    LabeledContent("동기화", value: model.status)
+                    Button("지금 동기화") { model.syncNow() }
+                    Button("로그아웃", role: .destructive) { model.signOut() }
+                } else {
+                    Text("로그인하면 웹·안드로이드와 기록이 동기화돼요.").foregroundStyle(.secondary)
+                    Button { model.signIn() } label: { Label("Google로 로그인", systemImage: "person.crop.circle.badge.plus") }
+                }
+            }
+            Section("연결") {
+                LabeledContent("Google Calendar", value: model.account == nil ? "로그인 필요" : calendar.status)
+                if calendar.status == "미연결" { Text("캘린더는 웹(stdgrid.vercel.app)에서 한 번 연결하면 아이패드에서도 보여요.").font(.footnote).foregroundStyle(.secondary) }
+                Button("캘린더 새로고침") { Task { await calendar.refresh(model, force: true) } }.disabled(model.account == nil)
+                if spotify.linked {
+                    LabeledContent("Spotify", value: spotify.track.map { "재생 중 · " + $0.name } ?? "연결됨")
+                    Button("Spotify 연결 해제", role: .destructive) { spotify.disconnect() }
+                } else {
+                    Button { spotify.connect() } label: { Label("Spotify 연결", systemImage: "music.note") }
+                }
+                if let p = spotify.problem { Text(p).font(.footnote).foregroundStyle(.red) }
+            }
+            Section("과목") {
+                ForEach(model.data.subjects.filter { !$0.archived }) { s in
+                    Button { editing = s } label: {
+                        HStack { Circle().fill(s.tint).frame(width: 12, height: 12); Text(s.name); Spacer(); Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary) }
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                }
+                Button { adding = true } label: { Label("과목 추가", systemImage: "plus") }
+                let archived = model.data.subjects.filter(\.archived)
+                if !archived.isEmpty {
+                    DisclosureGroup("보관한 과목 \(archived.count)개") {
+                        ForEach(archived) { s in
+                            HStack { Circle().fill(s.tint).frame(width: 10, height: 10); Text(s.name); Spacer()
+                                Button("복원") { model.data.upsertSubject(id: s.id, name: s.name, color: s.color, archived: false) } }
+                        }
+                    }
+                }
+            }
+            Section("정보") {
+                LabeledContent("버전", value: (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "-")
+                LabeledContent("기기", value: "iPad")
+            }
+        }
+        .navigationTitle("설정")
+        .sheet(item: $editing) { s in SubjectEditor(subject: s) }
+        .sheet(isPresented: $adding) { SubjectEditor(subject: nil) }
+    }
+}
+
+struct SubjectEditor: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    let subject: Subject?
+    @State var name = ""
+    @State var color = "#6366f1"
+    static let palette = ["#6366f1", "#8b5cf6", "#ec4899", "#ef4444", "#f97316", "#db7c30", "#eab308", "#a3e635", "#22c55e", "#0d9488", "#06b6d4", "#3b82f6", "#64748b"]
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("과목 이름", text: $name)
+                Section("색") {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 14) {
+                        ForEach(Self.palette, id: \.self) { c in
+                            Circle().fill(Color(hex: c)).frame(width: 34, height: 34)
+                                .overlay(Circle().strokeBorder(Color.primary, lineWidth: color.lowercased() == c ? 3 : 0))
+                                .onTapGesture { color = c }
+                        }
+                    }.padding(.vertical, 6)
+                }
+                if let s = subject {
+                    Section { Button("과목 보관", role: .destructive) { model.data.upsertSubject(id: s.id, name: s.name, color: s.color, archived: true); dismiss() } }
+                    footer: { Text("보관해도 기록은 남아요. 설정에서 다시 복원할 수 있어요.") }
+                }
+            }
+            .navigationTitle(subject == nil ? "과목 추가" : "과목 수정").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("저장") { model.data.upsertSubject(id: subject?.id, name: String(name.trimmingCharacters(in: .whitespaces).prefix(40)), color: color, archived: false); dismiss() }
+                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            .onAppear { name = subject?.name ?? ""; color = subject?.color.lowercased() ?? Self.palette.randomElement()! }
+        }
+    }
+}

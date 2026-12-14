@@ -1,0 +1,156 @@
+import SwiftUI
+
+struct PlanView: View {
+    @EnvironmentObject var model: AppModel
+    @Binding var day: String
+    @State var week = true
+    @State var editing: Plan?
+
+    var body: some View {
+        let from = week ? Clock.monday(of: day) : day, to = week ? Clock.add(Clock.monday(of: day), days: 6) : day
+        let plans = model.data.plans.filter { $0.day >= from && $0.day <= to }.sorted { ($0.day, $0.startTime ?? "99") < ($1.day, $1.startTime ?? "99") }
+        let days = Array(Set(plans.map(\.day))).sorted()
+        ScrollView {
+            VStack(spacing: 20) {
+                Card {
+                    HStack {
+                        Picker("", selection: $week) { Text("일간").tag(false); Text("주간").tag(true) }.pickerStyle(.segmented).frame(width: 200)
+                        Spacer()
+                        Text(week ? Clock.label(from, weekday: false) + " – " + Clock.label(to, weekday: false) : Clock.label(day)).foregroundStyle(.secondary)
+                        Spacer()
+                        Text("\(plans.filter(\.done).count) / \(plans.count) 완료").font(.subheadline.weight(.medium))
+                    }
+                }
+                if plans.isEmpty {
+                    Card { ContentUnavailableView("계획이 없어요", systemImage: "checklist", description: Text("오른쪽 위 + 로 과제를 추가해 보세요.")) }
+                }
+                ForEach(days, id: \.self) { d in
+                    Card(Clock.label(d) + (d == Clock.key() ? " · 오늘" : "")) {
+                        ForEach(plans.filter { $0.day == d }) { p in PlanRow(plan: p, edit: { editing = p }); if p.id != plans.last(where: { $0.day == d })?.id { Divider() } }
+                    }
+                }
+                GoalsCard()
+            }
+            .padding(24)
+        }
+        .background(Color(.systemGroupedBackground))
+        .navigationTitle("계획")
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { day = Clock.add(day, days: week ? -7 : -1) } label: { Image(systemName: "chevron.left") }
+                Button("오늘") { day = Clock.key() }
+                Button { day = Clock.add(day, days: week ? 7 : 1) } label: { Image(systemName: "chevron.right") }
+                Button { editing = Plan(["day": .string(day < Clock.key() ? Clock.key() : day), "subject": .str(model.data.courses.first?.id)]) } label: { Label("계획 추가", systemImage: "plus") }
+            }
+        }
+        .sheet(item: $editing) { p in PlanEditor(plan: p) }
+    }
+}
+
+struct PlanRow: View {
+    @EnvironmentObject var model: AppModel
+    let plan: Plan
+    var edit: () -> Void
+    var body: some View {
+        let s = model.data.subject(plan.subject), spent = model.data.spent(plan)
+        HStack(alignment: .top, spacing: 14) {
+            Button { var p = plan; p.done.toggle(); model.data.savePlan(p) } label: {
+                Image(systemName: plan.done ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(plan.done ? (s?.tint ?? .accentColor) : .secondary)
+            }.buttonStyle(.plain)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(plan.title).font(.body.weight(.medium)).strikethrough(plan.done, color: .secondary).foregroundStyle(plan.done ? .secondary : .primary)
+                HStack(spacing: 6) {
+                    if let t = plan.startTime { Text(t).monospacedDigit() }
+                    Circle().fill(s?.tint ?? .gray).frame(width: 7, height: 7)
+                    Text(s?.name ?? "과목 없음")
+                    Text("· 예상 \(hm(Double(plan.estimate))) · 실제 \(hm(spent / 60))")
+                }.font(.caption).foregroundStyle(.secondary)
+                if plan.target > 0 {
+                    HStack {
+                        ProgressView(value: Double(plan.progress), total: Double(plan.target)).tint(s?.tint)
+                        Stepper("\(plan.progress) / \(plan.target)", value: Binding(get: { plan.progress }, set: { v in var p = plan; p.progress = max(0, min(plan.target, v)); model.data.savePlan(p) }), in: 0...plan.target)
+                            .font(.caption).fixedSize()
+                    }
+                }
+            }
+            Spacer()
+            if !plan.done && plan.day == Clock.key() {
+                Button { model.start(plan.subject, plan: plan.id) } label: { Image(systemName: "play.fill") }
+                    .buttonStyle(.bordered).buttonBorderShape(.circle).disabled(model.running?.planId == plan.id)
+            }
+        }
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .contextMenu {
+            Button("수정", systemImage: "pencil", action: edit)
+            if !plan.done { Button("다음 날로 이월", systemImage: "arrow.turn.down.right") { var p = plan; p.carriedFrom = p.day; p.day = Clock.add(p.day, days: 1); model.data.savePlan(p) } }
+            Button("삭제", systemImage: "trash", role: .destructive) { model.data.deletePlan(plan.id) }
+        }
+        .onTapGesture(count: 2, perform: edit)
+    }
+}
+
+struct PlanEditor: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    @State var plan: Plan
+    @State var hasTime = false
+    @State var time = Date()
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("과제 또는 문제집", text: $plan.title)
+                Picker("과목", selection: $plan.subject) { ForEach(model.data.courses) { s in Label { Text(s.name) } icon: { Circle().fill(s.tint) }.tag(s.id) } }
+                DatePicker("날짜", selection: Binding(get: { Clock.date(plan.day) }, set: { plan.day = Clock.key($0) }), displayedComponents: .date)
+                Toggle("시작 시간", isOn: $hasTime)
+                if hasTime { DatePicker("시간", selection: $time, displayedComponents: .hourAndMinute) }
+                Stepper("예상 시간 \(hm(Double(plan.estimate)))", value: $plan.estimate, in: 5...1440, step: 5)
+                Stepper(plan.target > 0 ? "문제 수/페이지 \(plan.target)" : "문제 수/페이지 없음", value: $plan.target, in: 0...10000)
+            }
+            .navigationTitle(model.data.plans.contains { $0.id == plan.id } ? "계획 수정" : "계획 추가")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("저장") {
+                        var p = plan; p.title = p.title.trimmingCharacters(in: .whitespaces)
+                        let f = DateFormatter(); f.dateFormat = "HH:mm"; p.startTime = hasTime ? f.string(from: time) : nil
+                        p.progress = min(p.progress, p.target)
+                        model.data.savePlan(p); dismiss()
+                    }.disabled(plan.title.trimmingCharacters(in: .whitespaces).isEmpty || plan.subject.isEmpty)
+                }
+            }
+            .onAppear {
+                if let t = plan.startTime { hasTime = true; let f = DateFormatter(); f.dateFormat = "HH:mm"; if let d = f.date(from: t) { time = Calendar.current.date(bySettingHour: Calendar.current.component(.hour, from: d), minute: Calendar.current.component(.minute, from: d), second: 0, of: Date()) ?? Date() } }
+            }
+        }
+    }
+}
+
+/// Today's plans beside the grid.
+struct PlansToday: View {
+    @EnvironmentObject var model: AppModel
+    let day: String
+    var body: some View {
+        let plans = model.data.plans.filter { $0.day == day }.sorted { ($0.startTime ?? "99") < ($1.startTime ?? "99") }
+        if !plans.isEmpty {
+            Card("계획 · \(plans.filter(\.done).count)/\(plans.count)") {
+                ForEach(plans) { p in PlanRow(plan: p, edit: {}) }
+            }
+        }
+    }
+}
+
+struct GoalsCard: View {
+    @EnvironmentObject var model: AppModel
+    var body: some View {
+        Card("과목별 일일 목표") {
+            ForEach(model.data.courses) { s in
+                let g = model.data.goals[s.id] ?? 0
+                Stepper(value: Binding(get: { g }, set: { model.data.setGoal(s.id, max(0, min(1440, $0))) }), in: 0...1440, step: 10) {
+                    HStack { Circle().fill(s.tint).frame(width: 8, height: 8); Text(s.name); Spacer(); Text(g > 0 ? hm(Double(g)) : "없음").foregroundStyle(.secondary) }
+                }
+            }
+        }
+    }
+}
