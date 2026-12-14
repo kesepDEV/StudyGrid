@@ -106,7 +106,7 @@
 /* Touch controls: plain text, no surfaces */
 .amb-actions,.amb-tools{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px}
 .amb-actions{grid-column:1/-1;margin-top:14px}
-.amb-tools{position:absolute;left:50%;top:50%;translate:-50% -50%;justify-content:center;width:min(560px,calc(100% - 2 * var(--amb-pad)));color:rgba(255,255,255,.78);font-size:15px;animation:amb-in .25s ease-out;padding:18px 22px;border-radius:24px;background:rgba(10,10,14,.82);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.amb-tools{position:absolute;left:50%;top:50%;translate:-50% -50%;justify-content:center;width:min(560px,calc(100% - 2 * var(--amb-pad)));color:rgba(255,255,255,.78);font-size:15px;padding:18px 22px;border-radius:24px;background:rgba(10,10,14,.82);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
 .amb-actions button,.amb-actions a,.amb-tools button{display:inline-flex;align-items:center;min-height:44px;padding:0 2px;border:0;border-radius:0;background:none;box-shadow:none;color:inherit;font:inherit;font-weight:500;text-decoration:none;cursor:pointer}
 .amb-actions button:disabled{opacity:.4}
 .amb-actions{color:rgba(255,255,255,.72);font-size:var(--amb-body)}
@@ -135,8 +135,20 @@
 /* Burn-in care: the whole stage shifts a few pixels over time. */
 @keyframes drift{0%{transform:translate(0,0)}33%{transform:translate(10px,-8px)}66%{transform:translate(-8px,6px)}100%{transform:translate(6px,10px)}}
 
-/* Rolling digits: a changed digit rises a little and fades in */
-.amb-roll{display:inline-block;animation:amb-roll .55s cubic-bezier(.2,.7,.2,1) both}
-@keyframes amb-roll{from{opacity:0;transform:translateY(.28em);filter:blur(.04em)}to{opacity:1;transform:none;filter:none}}
-@media (prefers-reduced-motion:reduce){.amb-roll{animation:amb-fade .4s ease both}.amb-cells em{animation:none}}
+/* Changed digits cross-fade in place: the old one fades out under the new one */
+.amb-roll{position:relative;display:inline-block}
+.amb-roll-old{position:absolute;inset:0;animation:amb-out .7s ease forwards}
+.amb-roll-new{animation:amb-fade .7s ease both}
 @keyframes amb-fade{from{opacity:0}}
+@keyframes amb-out{to{opacity:0}}
+
+/* The touch menu fades in and out instead of popping */
+.amb-tools{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s ease,visibility 0s linear .4s}
+.amb-tools[data-open=true]{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .4s ease,visibility 0s}
+.amb-focus{flex-basis:100%;display:grid;gap:10px;justify-items:center;padding-bottom:12px;margin-bottom:4px;border-bottom:1px solid rgba(255,255,255,.08)}
+.amb-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.amb-tools .amb-chips button,.amb-tools .amb-stop{gap:8px;min-height:40px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.07)}
+.amb-tools .amb-chips button:hover,.amb-tools .amb-stop:hover{background:rgba(255,255,255,.13)}
+.amb-chips i{width:8px;height:8px;border-radius:50%}
+.amb-stop i{width:10px;height:10px;border-radius:2px;background:#F87171}
+@media (prefers-reduced-motion:reduce){.amb-tools,.amb-tools[data-open=true]{transition:none}}
