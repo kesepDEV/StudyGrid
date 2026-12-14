@@ -3,7 +3,7 @@ import Foundation
 /// The home screen's headline: a short line in the voice of a study assistant that looks at
 /// the time, what is running, today's progress, what comes next and the last few days.
 /// Several lines fit most moments; the one shown changes every ten minutes.
-struct Greeting {
+@MainActor struct Greeting {
     var title: String
     var subtitle: String
 
