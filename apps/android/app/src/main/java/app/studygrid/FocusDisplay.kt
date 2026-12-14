@@ -3,6 +3,7 @@ package app.studygrid
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -254,11 +255,25 @@ import java.time.format.DateTimeFormatter
    }
   }
   Box(Modifier.fillMaxSize().padding(pad)){
-   if(controls){
-    // Plain text controls in the empty center; no surface or card.
+   // The touch menu fades in and out; it starts or ends focus too.
+   androidx.compose.animation.AnimatedVisibility(controls,Modifier.align(Alignment.Center),enter=androidx.compose.animation.fadeIn(tween(400)),exit=androidx.compose.animation.fadeOut(tween(400))){
     val tool=Color.White.copy(alpha=.78f)
-    Column(Modifier.align(Alignment.Center),horizontalAlignment=Alignment.CenterHorizontally){
+    Column(horizontalAlignment=Alignment.CenterHorizontally){
      CompositionLocalProvider(LocalContentColor provides tool){
+      if(run!=null){
+       val name=vm.grid.subjects.find{it.id==run.subject}?.name?:"공부"
+       Row(Modifier.clip(CircleShape).background(Color.White.copy(.08f)).clickable{vm.toggle(null);controls=false}.padding(horizontal=18.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically){
+        Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFF87171)));Spacer(Modifier.width(8.dp));Text("$name 집중 종료",color=tool)}
+      }else{
+       Text("집중 시작",color=tool.copy(alpha=.6f),fontSize=13.sp)
+       Row(Modifier.padding(top=8.dp).horizontalScroll(rememberScrollState()).padding(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        vm.grid.subjects.filterNot{it.archived}.forEach{sub->
+         Row(Modifier.clip(CircleShape).background(Color.White.copy(.08f)).clickable{vm.toggle(sub.id);controls=false}.padding(horizontal=14.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
+          Box(Modifier.size(8.dp).clip(CircleShape).background(color(sub.color)));Spacer(Modifier.width(8.dp));Text(sub.name,color=tool)}
+        }
+       }
+      }
+      Spacer(Modifier.height(14.dp))
       AmbientToggle("화면 켜짐 유지",keep,tool){interaction++;keep=it;prefs.edit().putBoolean("keep",it).apply()}
       AmbientToggle("화면도 어둡게",dimScreen,tool){interaction++;dimScreen=it;prefs.edit().putBoolean("dimScreen",it).apply()}
       AmbientToggle("간결하게",compact,tool){interaction++;compact=it;prefs.edit().putBoolean("compact",it).apply()}
@@ -275,13 +290,13 @@ import java.time.format.DateTimeFormatter
  Row(Modifier.heightIn(min=44.dp),verticalAlignment=Alignment.CenterVertically){Text(label,color=tool,modifier=Modifier.padding(end=12.dp));Switch(checked=on,onCheckedChange=set)}
 }
 
-/** A number whose changed digits glide up and fade in, so a ticking timer moves smoothly. */
+/** A number whose changed digits cross-fade in place, so a ticking timer changes quietly. */
 @Composable internal fun RollText(text:String,style:androidx.compose.ui.text.TextStyle,modifier:Modifier=Modifier){
  Row(modifier){
   text.forEachIndexed{i,c->androidx.compose.runtime.key(i){
    androidx.compose.animation.AnimatedContent(c,transitionSpec={
     if(!initialState.isDigit()||initialState==targetState)androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
-    else (androidx.compose.animation.slideInVertically(tween(550,easing=FastOutSlowInEasing)){it/4}+androidx.compose.animation.fadeIn(tween(550))) togetherWith (androidx.compose.animation.slideOutVertically(tween(450)){-it/5}+androidx.compose.animation.fadeOut(tween(300)))
+    else androidx.compose.animation.fadeIn(tween(700)) togetherWith androidx.compose.animation.fadeOut(tween(700))
    },label="digit"){ch->Text(ch.toString(),style=style,maxLines=1,softWrap=false)}
   }}
  }

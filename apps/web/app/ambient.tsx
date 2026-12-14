@@ -8,7 +8,7 @@ import './ambient.css';
 
 type Cal=ReturnType<typeof useCalendar>;
 type Row=Cal['rows'][number];
-interface Props { cal:Cal; settings:AmbientSettings;task:string;elapsed:number;goal:string;subject:string;studied:string;focusing?:boolean;exit:()=>void;lowPower?:boolean;
+interface Props { cal:Cal; settings:AmbientSettings;subjects?:{id:string;name:string;color:string}[];onStart?:(id:string)=>void;onStop?:()=>void;task:string;elapsed:number;goal:string;subject:string;studied:string;focusing?:boolean;exit:()=>void;lowPower?:boolean;
  /** Today's 288 five-minute cells as subject colours (null = empty), the running session included. */
  cells?:(string|null)[];
  /** Colour of the subject being studied now. */
@@ -30,9 +30,13 @@ function when(e:Row,now:number){
  return e.start.dateTime?day+clock(s)+' – '+clock(end):(day||'오늘 ')+'종일';
 }
 
-/** Digits that change glide up and fade in instead of snapping; unchanged digits stay still. */
+/** Digits that change cross-fade in place, quietly; unchanged digits stay still. */
 function Roll({text}:{text:string}){
- return <>{[...text].map((c,i)=>/\d/.test(c)?<span className="amb-roll" key={i+':'+c}>{c}</span>:<span key={i+c}>{c}</span>)}</>;
+ const last=useRef(text),prev=useRef(text);
+ if(last.current!==text){prev.current=last.current;last.current=text}
+ const old=prev.current;
+ return <>{[...text].map((c,i)=>{const was=old.length===text.length?old[i]:undefined;
+  return /\d/.test(c)&&was!==undefined&&was!==c?<span className="amb-roll" key={i+':'+c}><span className="amb-roll-old" aria-hidden>{was}</span><span className="amb-roll-new">{c}</span></span>:<span key={i}>{c}</span>;})}</>;
 }
 
 /** 2시간 15분 → 숫자와 단위를 나눠 위계를 만든다. 0시간이면 분만 표시. */
@@ -75,7 +79,7 @@ function Ribbon({cells,events,now,night}:{cells:(string|null)[];events:{label:st
  </div>;
 }
 
-export function Ambient({cal,settings,task,elapsed,goal,subject,studied,focusing=elapsed>0,exit,lowPower=false,cells=[],accent='#A78BFA',planMinutes,week=[],legend=[]}:Props){
+export function Ambient({cal,settings,task,elapsed,goal,subject,studied,focusing=elapsed>0,exit,lowPower=false,subjects=[],onStart,onStop,cells=[],accent='#A78BFA',planMinutes,week=[],legend=[]}:Props){
  const [controls,show]=useState(false),[interaction,touch]=useState(0);
  const [drift,setDrift]=useState(()=>localStorage.getItem('studygrid-ambient-drift')==='true');
  const root=useRef<HTMLElement>(null);
@@ -151,10 +155,11 @@ export function Ambient({cal,settings,task,elapsed,goal,subject,studied,focusing
    {legend.length>0&&<p className="amb-legend">{legend.map(l=><span key={l.name}><i style={{background:l.color}}/>{l.name} {duration(l.minutes).replace(/^0시간 /,'').replace(/ 0분$/,'')}</span>)}</p>}
   </>}
   </div>
-  {controls&&<div className="amb-tools" onClick={e=>{e.stopPropagation();touch(i=>i+1)}}>
+  <div className="amb-tools" data-open={controls} aria-hidden={!controls} onClick={e=>{e.stopPropagation();touch(i=>i+1)}}>
+   {(onStart||onStop)&&<div className="amb-focus">{focusing?<button className="amb-stop" onClick={()=>{onStop?.();show(false)}}><i aria-hidden/>{subject} 집중 종료</button>:<><p className="amb-label">집중 시작</p><div className="amb-chips">{subjects.map(x=><button key={x.id} onClick={()=>{onStart?.(x.id);show(false)}}><i style={{background:x.color}} aria-hidden/>{x.name}</button>)}</div></>}</div>}
    <label><input type="checkbox" checked={drift} onChange={e=>{setDrift(e.target.checked);localStorage.setItem('studygrid-ambient-drift',String(e.target.checked))}} disabled={lowPower}/> 위치 이동{lowPower?' (저전력 모드에서는 꺼짐)':''}</label>
    {document.fullscreenEnabled&&<button onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void root.current?.requestFullscreen().catch(()=>{})}}>전체 화면</button>}
    <button onClick={exit}>종료</button>
-  </div>}
+  </div>
  </section>
 }
