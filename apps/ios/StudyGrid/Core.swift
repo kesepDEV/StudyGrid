@@ -30,6 +30,9 @@ final class Core {
     func same(_ a: JSON, _ b: JSON) -> Bool { call("same", [a.text, b.text]) == "true" }
 
     /// slot → (dominant subject or nil for an erased cell, portions in ms)
+    func dayCells(data: StudyData, day: String) -> [Int: (subject: String?, portions: [String: Double])] { dayCells(data: data.json, day: day) }
+    func totals(data: StudyData, from: String, to: String) -> [String: Double] { totals(data: data.json, from: from, to: to) }
+    func perDay(data: StudyData, days: [String]) -> [Double] { perDay(data: data.json, days: days) }
     func dayCells(data: JSON, day: String) -> [Int: (subject: String?, portions: [String: Double])] {
         var out: [Int: (String?, [String: Double])] = [:]
         for row in (JSON.parse(call("dayCells", [data.text, day])) ?? .null).array {
