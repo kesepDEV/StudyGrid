@@ -2,6 +2,10 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
+    @AppStorage("aura-on") var auraOn = true
+    @AppStorage("aura-theme") var auraTheme = AuraTheme.dream.rawValue
+    @AppStorage("aura-motion") var auraMotion = true
+    @AppStorage("nickname") var nickname = ""
     @EnvironmentObject var calendar: CalendarFeed
     @EnvironmentObject var spotify: SpotifyLink
     @State var editing: Subject?
@@ -33,8 +37,17 @@ struct SettingsView: View {
                 if let p = spotify.problem { Text(p).font(.footnote).foregroundStyle(.red) }
             }
             Section {
+                TextField("부를 이름 (비워두면 이름 없이)", text: $nickname)
+                Toggle("배경 색", isOn: $auraOn)
+                if auraOn {
+                    Picker("테마", selection: $auraTheme) { ForEach(AuraTheme.allCases) { t in Text(t.title).tag(t.rawValue) } }
+                    Toggle("천천히 움직이기", isOn: $auraMotion)
+                }
+            } header: { Text("홈 화면") } footer: { Text("홈 인사말은 시간, 집중 상태, 오늘 진행률, 다음 계획·일정을 보고 10분마다 바뀌어요.") }
+            Section {
                 Toggle("쉬는 중에도 오늘 계획 표시", isOn: Binding(get: { Glance.lockScreenToday }, set: { UserDefaults.standard.set($0, forKey: "lockscreen-today"); model.refreshGlance() }))
                 LabeledContent("홈 화면 위젯", value: WidgetSnapshot.shared ? "연결됨" : "데이터 공유 안 됨")
+                Text(WidgetSnapshot.group + " · " + (Bundle.main.bundleIdentifier ?? "")).font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)
             } header: { Text("잠금화면 · 위젯") } footer: { Text("집중 중엔 항상 타이머·계획 진도·남은 시간이 뜨고, 이걸 켜두면 쉬는 동안에도 오늘 남은 계획과 다음 일정이 보여요. 앱을 연 상태에서 새로 띄울 수 있어요.") }
             Section("과목") {
                 ForEach(model.data.subjects.filter { !$0.archived }) { s in
