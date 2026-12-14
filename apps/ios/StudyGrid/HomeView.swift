@@ -10,7 +10,7 @@ struct HomeView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let wide = geo.size.width > 1100
+            let wide = geo.size.width > (ProcessInfo.processInfo.arguments.contains("-wide") ? 900 : 1100)
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header

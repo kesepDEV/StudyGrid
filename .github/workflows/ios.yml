@@ -58,6 +58,7 @@ jobs:
       shot ambient "-screen today -ambient -landscape" dark
       shot today-portrait "-screen today" light
       shot today-idle "-screen today -idle -landscape" light
+      shot today-wide "-screen today -wide" dark
       ls shots
    - name: Publish screenshots to the ios-shots branch
      if: always()
