@@ -48,7 +48,7 @@ jobs:
       xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 || true
       xcrun simctl install "$udid" sim/Build/Products/Debug-iphonesimulator/StudyGrid.app
       mkdir -p shots
-      shot() { xcrun simctl terminate "$udid" app.studygrid.ipad 2>/dev/null || true; xcrun simctl ui "$udid" appearance "$3"; xcrun simctl launch "$udid" app.studygrid.ipad -demo $2; sleep 7; xcrun simctl io "$udid" screenshot "shots/$1.png"; }
+      shot() { xcrun simctl terminate "$udid" app.studygrid.ipad 2>/dev/null || true; xcrun simctl ui "$udid" appearance "$3"; xcrun simctl launch "$udid" app.studygrid.ipad -demo $2; sleep 14; xcrun simctl io "$udid" screenshot "shots/$1.png"; }
       shot warmup "-screen settings" light
       shot today "-screen today -landscape" light
       shot today-dark "-screen today -landscape" dark
