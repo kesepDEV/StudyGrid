@@ -10,7 +10,7 @@ struct HomeView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let wide = geo.size.width > 900
+            let wide = geo.size.width > 1100
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
@@ -180,21 +180,21 @@ struct TodayRings: View {
             let goal = Double(model.data.courses.reduce(0) { $0 + (model.data.goals[$1.id] ?? 0) })
             let rows = model.data.subjects.filter { (t[$0.id] ?? 0) >= 1 || (!$0.archived && (model.data.goals[$0.id] ?? 0) > 0) }
                 .sorted { (t[$0.id] ?? 0) > (t[$1.id] ?? 0) }.prefix(4)
-            HStack(alignment: .center, spacing: 20) {
+            HStack(alignment: .center, spacing: 18) {
                 ZStack {
                     ForEach(Array(rows.enumerated()), id: \.offset) { i, s in
                         let g = Double(model.data.goals[s.id] ?? 0), m = t[s.id] ?? 0
-                        let size = 140 - CGFloat(i) * 30
+                        let size = 124 - CGFloat(i) * 26
                         Circle().stroke(s.tint.opacity(0.16), lineWidth: 11).frame(width: size, height: size)
                         Circle().trim(from: 0, to: min(1, g > 0 ? m / g : m / max(1, total))).stroke(s.tint, style: StrokeStyle(lineWidth: 11, lineCap: .round))
                             .rotationEffect(.degrees(-90)).frame(width: size, height: size)
                     }
                 }
-                .frame(width: 140, height: 140)
+                .frame(width: 124, height: 124)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("오늘 공부").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    Text("오늘 공부").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1).fixedSize()
                     Text(hm(total)).font(.system(size: 34, weight: .bold, design: .rounded)).contentTransition(.opacity).minimumScaleFactor(0.7).lineLimit(1)
-                    if goal > 0 { Text("목표 \(hm(goal))의 \(Int(total / goal * 100))%").font(.subheadline).foregroundStyle(.secondary) }
+                    if goal > 0 { Text("목표의 \(Int(total / goal * 100))% · \(hm(goal))").font(.subheadline).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8) }
                     VStack(alignment: .leading, spacing: 3) {
                         ForEach(Array(rows)) { s in
                             let g = model.data.goals[s.id] ?? 0
