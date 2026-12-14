@@ -39,7 +39,7 @@
 .amb-hero{font-size:clamp(96px,min(30vmin,23vw),320px);font-weight:200;line-height:.84;letter-spacing:-.06em;margin-left:-.05em;white-space:nowrap}
 .amb-hero sup{font-size:.22em;font-weight:300;letter-spacing:-.02em;vertical-align:top;position:relative;top:.38em;margin-left:.12em;color:var(--amb-accent);filter:brightness(calc(.45 + var(--amb-level,.3)))}
 .amb-amount{font-size:clamp(32px,6.2vmin,64px);font-weight:250;line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
-.amb-amount span+span{margin-left:.22em}
+.amb-amount>span+span{margin-left:.22em}
 .amb-amount small{font-size:.4em;font-weight:400;letter-spacing:0;margin-left:.12em;opacity:.6}
 .amb-status{display:flex;align-items:center;gap:.6em;font-size:var(--amb-body);font-weight:500}
 .amb-status i{width:.55em;height:.55em;border-radius:50%;background:var(--amb-accent);flex:none;filter:brightness(calc(.4 + var(--amb-level,.3)));animation:amb-pulse 2.4s ease-out infinite}
@@ -69,8 +69,8 @@
 .amb-events b{display:block;margin:3px 0 0 7px;font-size:11px;font-weight:500;opacity:.66;white-space:nowrap}
 .amb-cells{position:relative;display:grid;grid-template-columns:repeat(288,minmax(0,1fr));gap:1px;height:clamp(30px,6vmin,56px)}
 .amb-cells i{display:block;border-radius:1px;background:currentColor;opacity:.08;filter:brightness(calc(.45 + var(--amb-level,.3)))}
-.amb-cells em{position:absolute;top:-6px;bottom:-6px;width:2px;margin-left:-1px;border-radius:1px;background:currentColor;box-shadow:0 0 12px currentColor;animation:amb-blink 2s steps(2) infinite}
-@keyframes amb-blink{50%{opacity:.3}}
+.amb-cells em{position:absolute;top:-6px;bottom:-6px;width:2px;margin-left:-1px;border-radius:1px;background:currentColor;box-shadow:0 0 6px currentColor,0 0 14px currentColor;animation:amb-glow 4.5s ease-in-out infinite}
+@keyframes amb-glow{0%,100%{opacity:.95;box-shadow:0 0 6px currentColor,0 0 16px currentColor}50%{opacity:.7;box-shadow:0 0 3px currentColor,0 0 8px currentColor}}
 .amb-hours{display:flex;justify-content:space-between;font-size:11px;opacity:.4}
 
 /* Night (low power): one dim red, nothing moves between the minute redraws. */
@@ -134,3 +134,9 @@
 .amb[data-low="true"] *{animation:none!important;transition:none!important}
 /* Burn-in care: the whole stage shifts a few pixels over time. */
 @keyframes drift{0%{transform:translate(0,0)}33%{transform:translate(10px,-8px)}66%{transform:translate(-8px,6px)}100%{transform:translate(6px,10px)}}
+
+/* Rolling digits: a changed digit rises a little and fades in */
+.amb-roll{display:inline-block;animation:amb-roll .55s cubic-bezier(.2,.7,.2,1) both}
+@keyframes amb-roll{from{opacity:0;transform:translateY(.28em);filter:blur(.04em)}to{opacity:1;transform:none;filter:none}}
+@media (prefers-reduced-motion:reduce){.amb-roll{animation:amb-fade .4s ease both}.amb-cells em{animation:none}}
+@keyframes amb-fade{from{opacity:0}}
