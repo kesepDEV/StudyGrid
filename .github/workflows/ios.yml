@@ -34,6 +34,9 @@ jobs:
       xcodebuild -project StudyGrid.xcodeproj -scheme StudyGrid -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
        -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | xcbeautify --quiet
       mkdir -p out/Payload && cp -R build/Build/Products/Release-iphoneos/StudyGrid.app out/Payload/
+      # Ad-hoc signatures carry the app-group entitlement so Sideloadly can register it when it re-signs.
+      codesign -f -s - --entitlements StudyGrid.entitlements out/Payload/StudyGrid.app/PlugIns/StudyGridWidgets.appex
+      codesign -f -s - --entitlements StudyGrid.entitlements out/Payload/StudyGrid.app
       (cd out && zip -qry StudyGrid.ipa Payload) && ls -la out/StudyGrid.ipa
    - name: Screenshots on an iPad simulator
      continue-on-error: true

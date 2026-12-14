@@ -1,13 +1,27 @@
 import SwiftUI
 
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        ProcessInfo.processInfo.arguments.contains("-landscape") ? .landscape : .all
+    }
+}
+
 @main struct StudyGridApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var model = AppModel()
+    @StateObject private var calendar = CalendarFeed()
+    @StateObject private var spotify = SpotifyLink()
+    @StateObject private var live = LiveInbox()
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environmentObject(model)
+                .environmentObject(calendar)
+                .environmentObject(spotify)
+                .environmentObject(live)
+                .environment(\.locale, Locale(identifier: "ko_KR"))
                 .onChange(of: phase) { _, p in model.active = (p == .active) }
                 .onAppear {
                     // CI screenshots: -landscape turns the simulator sideways.
@@ -29,6 +43,9 @@ enum Pane: String, CaseIterable, Identifiable {
 
 struct RootView: View {
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var calendar: CalendarFeed
+    @EnvironmentObject var spotify: SpotifyLink
+    @EnvironmentObject var live: LiveInbox
     @State var section: Pane? = {
         let args = ProcessInfo.processInfo.arguments
         if let i = args.firstIndex(of: "-screen"), i + 1 < args.count { return Pane(rawValue: args[i + 1]) ?? .today }
@@ -54,6 +71,24 @@ struct RootView: View {
             }
         }
         .tint(Color(hex: "#6366f1"))
+        .task {
+            // Background chores while the app is open: LIVE requests, Spotify, the calendar.
+            guard !model.demo else { return }
+            var tick = 0
+            while !Task.isCancelled {
+                if model.active {
+                    await live.poll(model)
+                    if tick % 2 == 0 { await spotify.poll() }
+                    if tick % 20 == 0 { await calendar.refresh(model) }
+                }
+                tick += 1
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+            }
+        }
+        .sheet(item: $live.request) { r in LiveRequestSheet(inbox: live, req: r) }
+        .fullScreenCover(isPresented: Binding(get: { live.active != nil }, set: { if !$0 { live.active = nil } })) {
+            if let id = live.active { LiveWebView(id: id, token: live.activeToken) { live.active = nil }.ignoresSafeArea().background(Color.black) }
+        }
         .alert("StudyGrid", isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })) {
             Button("확인", role: .cancel) {}
         } message: { Text(model.message ?? "") }

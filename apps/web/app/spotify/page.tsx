@@ -13,9 +13,11 @@ export default function SpotifyCallback(){
    const query=new URLSearchParams(location.search);
    history.replaceState(null,'',location.pathname);
    const state=query.get('state')||'';
-   if(/^sgandroid-[a-f0-9]{64}$/.test(state)){
+   // The Android and iPad apps start Spotify sign-in with their own state prefix; hand the code back to them.
+   const app=/^sg(android|ios)-[a-f0-9]{64}$/.exec(state);
+   if(app){
     native.current=true;
-    const uri='app.studygrid://spotify-callback?'+new URLSearchParams({state,code:query.get('code')||''});
+    const uri=(app[1]==='ios'?'studygrid':'app.studygrid')+'://spotify-callback?'+new URLSearchParams({state,code:query.get('code')||''});
     setBack(uri);location.assign(uri);return
    }
    attempt.current=finishSpotify(query);

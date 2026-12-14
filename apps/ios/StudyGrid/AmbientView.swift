@@ -123,8 +123,10 @@ private struct FocusFace: View {
                     Text("오늘 공부").font(.system(size: 13, weight: .medium)).opacity(0.55)
                     amountText(today).quiet(hm(today))
                     if goal > 0 { Text("목표의 \(Int(today / Double(goal) * 100))%").font(.system(size: 15)).opacity(0.6) }
+                    AgendaBlock(date: date).padding(.top, 22)
+                    AmbientMusic().padding(.top, 22)
                 }
-                .frame(width: narrow ? nil : 260, alignment: .leading)
+                .frame(width: narrow ? nil : 280, alignment: .leading)
             }
             Spacer(minLength: 0)
             Ribbon(data: live, now: now, date: date)
@@ -166,6 +168,8 @@ private struct IdleFace: View {
                             }.frame(maxWidth: .infinity)
                         }
                     }.frame(height: 112, alignment: .bottom)
+                    AgendaBlock(date: date).padding(.top, 22)
+                    AmbientMusic().padding(.top, 22)
                 }
                 .frame(width: narrow ? nil : 280)
             }
@@ -193,9 +197,33 @@ private struct NightFace: View {
     }
 }
 
+/// The event happening now, or the next one today.
+private struct AgendaBlock: View {
+    @EnvironmentObject var calendar: CalendarFeed
+    let date: Date
+    var body: some View {
+        let a = calendar.agenda(at: date), lead = a.current ?? a.next
+        if calendar.status == "연결됨" || lead != nil {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(lead != nil && lead == a.current ? "지금 일정" : "다음").font(.system(size: 13, weight: .medium)).opacity(0.55)
+                if let e = lead {
+                    Text(e.title).font(.system(size: 19, weight: .medium)).lineLimit(2)
+                    Text(e == a.current ? clock(e.end) + "까지" : clock(e.start) + " – " + clock(e.end)).font(.system(size: 15)).monospacedDigit().opacity(0.6)
+                } else { Text("예정된 일정이 없어요").font(.system(size: 15)).opacity(0.6) }
+            }
+        }
+    }
+}
+
+private struct AmbientMusic: View {
+    @EnvironmentObject var spotify: SpotifyLink
+    var body: some View { NowPlaying(spotify: spotify, controls: false, ambient: true) }
+}
+
 /// Today's 288 five-minute cells, painted in subject colours, with a breathing neon cursor at now.
 private struct Ribbon: View {
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var calendar: CalendarFeed
     let data: StudyData, now: Int64, date: Date
     @State var glow = false
     var body: some View {
@@ -203,7 +231,22 @@ private struct Ribbon: View {
         let colors = Dictionary(uniqueKeysWithValues: model.data.subjects.map { ($0.id, $0.tint) })
         let c = Calendar.current.dateComponents([.hour, .minute, .second], from: date)
         let slot = Double(c.hour! * 12) + (Double(c.minute!) + Double(c.second!) / 60) / 5
+        let start = Calendar.current.startOfDay(for: date)
+        let events = calendar.events.filter { !$0.allDay && $0.end > start && $0.start < start.addingTimeInterval(86400) }
         VStack(spacing: 8) {
+            if !events.isEmpty {
+                GeometryReader { g in
+                    ForEach(events) { e in
+                        let from = max(0, e.start.timeIntervalSince(start) / 300), to = min(288, e.end.timeIntervalSince(start) / 300)
+                        Text(e.title).font(.system(size: 11, weight: .medium)).opacity(0.66).lineLimit(1).padding(.leading, 6).padding(.top, 2)
+                            .frame(width: max(0, g.size.width * (to - from) / 288), height: 20, alignment: .topLeading)
+                            .overlay(UnevenRoundedRectangle(topLeadingRadius: 6, topTrailingRadius: 6).stroke(.white.opacity(0.4), lineWidth: 1).padding(.bottom, -1))
+                            .clipped()
+                            .offset(x: g.size.width * from / 288)
+                    }
+                }
+                .frame(height: 20)
+            }
             GeometryReader { g in
                 let w = g.size.width / 288
                 ZStack(alignment: .leading) {
@@ -230,6 +273,7 @@ private struct Ribbon: View {
 /// The tap menu: start or end focus, position drift, leave.
 private struct AmbientMenu: View {
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var spotify: SpotifyLink
     var hide: () -> Void, touch: () -> Void, close: () -> Void
     @Binding var drift: Bool
     let lowPower: Bool
@@ -254,6 +298,7 @@ private struct AmbientMenu: View {
                     }.padding(.horizontal, 4)
                 }.frame(maxWidth: 520).fixedSize(horizontal: false, vertical: true)
             }
+            if spotify.track != nil { NowPlaying(spotify: spotify, controls: true, ambient: true).frame(width: 360) }
             Divider().overlay(.white.opacity(0.1)).frame(width: 360)
             HStack(spacing: 24) {
                 Toggle("위치 이동", isOn: $drift).disabled(lowPower).fixedSize().onChange(of: drift) { _, _ in touch() }

@@ -4,8 +4,8 @@ import SwiftUI
 struct Presence: Equatable { var state: String, key: String, subject: String?, start: Int64?, device: String }
 
 @MainActor final class AppModel: ObservableObject {
-    @Published var data: StudyData { didSet { if data != oldValue { save() } } }
-    @Published var running: Running? { didSet { if running != oldValue { saveRunning(); wake = true; onRunningChange?(running) } } }
+    @Published var data: StudyData { didSet { if data != oldValue { save(); refreshGlance() } } }
+    @Published var running: Running? { didSet { if running != oldValue { saveRunning(); wake = true; refreshGlance() } } }
     @Published private(set) var account: AuthSession?
     @Published var status = "기기에 저장"
     @Published var remote: Presence?
@@ -13,7 +13,8 @@ struct Presence: Equatable { var state: String, key: String, subject: String?, s
     @Published var selected: String?
     let demo: Bool
     let auth: Auth
-    var onRunningChange: ((Running?) -> Void)?
+    private var glanceTask: Task<Void, Never>?
+    private var lastGlance = Date.distantPast
     var active = true { didSet { if active { wake = true } } }
     private var wake = false
     private var syncing = false
@@ -33,6 +34,7 @@ struct Presence: Equatable { var state: String, key: String, subject: String?, s
         running = demo ? Demo.running : AppModel.readRunning(owner: a.session?.userId)
         selected = d.courses.first?.id
         if !demo { loop = Task { [weak self] in await self?.run() } }
+        refreshGlance()
     }
 
     var owner: String? { account?.userId }
@@ -59,6 +61,16 @@ struct Presence: Equatable { var state: String, key: String, subject: String?, s
     func finish(at end: Int64 = Clock.now) {
         guard let r = running else { return }
         data.addSession(r, end: end); running = nil
+    }
+
+    /// Lock Screen Live Activity and Home Screen widget, a moment after the last change.
+    func refreshGlance() {
+        glanceTask?.cancel()
+        glanceTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard let self, !Task.isCancelled else { return }
+            self.lastGlance = Date(); Glance.shared.update(model: self)
+        }
     }
 
     func paint(day: String, slots: [Int], subject: String?) { guard !slots.isEmpty else { return }; data.paint(day: day, slots: slots, subject: subject) }
@@ -119,6 +131,7 @@ struct Presence: Equatable { var state: String, key: String, subject: String?, s
     private func run() async {
         while !Task.isCancelled {
             if active { await cycle() }
+            if Date().timeIntervalSince(lastGlance) > 300 { refreshGlance() }
             for _ in 0..<16 { if wake { break }; try? await Task.sleep(nanoseconds: 500_000_000) }
             wake = false
         }

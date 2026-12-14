@@ -19,6 +19,10 @@ targets:
     platform: iOS
     sources:
       - path: StudyGrid
+      - path: Shared
+    dependencies:
+      - target: StudyGridWidgets
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.studygrid.ipad
@@ -47,4 +51,27 @@ targets:
           - CFBundleURLName: app.studygrid.auth
             CFBundleURLSchemes: [studygrid]
         NSSupportsLiveActivities: true
+        NSCameraUsageDescription: 보호자가 LIVE를 요청하고 수락했을 때만 전면 카메라 영상을 보내요. 소리와 녹화는 없어요.
+        CFBundleDevelopmentRegion: ko
+        CFBundleLocalizations: [ko]
         ITSAppUsesNonExemptEncryption: false
+  StudyGridWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.studygrid.ipad.widgets
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: "NO"
+        INFOPLIST_FILE: Widgets/Info.plist
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: StudyGrid
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension

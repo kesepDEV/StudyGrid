@@ -2,6 +2,8 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var calendar: CalendarFeed
+    @EnvironmentObject var spotify: SpotifyLink
     @State var editing: Subject?
     @State var adding = false
 
@@ -17,6 +19,18 @@ struct SettingsView: View {
                     Text("로그인하면 웹·안드로이드와 기록이 동기화돼요.").foregroundStyle(.secondary)
                     Button { model.signIn() } label: { Label("Google로 로그인", systemImage: "person.crop.circle.badge.plus") }
                 }
+            }
+            Section("연결") {
+                LabeledContent("Google Calendar", value: calendar.status)
+                if calendar.status == "미연결" { Text("캘린더는 웹(stdgrid.vercel.app)에서 한 번 연결하면 아이패드에서도 보여요.").font(.footnote).foregroundStyle(.secondary) }
+                Button("캘린더 새로고침") { Task { await calendar.refresh(model, force: true) } }.disabled(model.account == nil)
+                if spotify.linked {
+                    LabeledContent("Spotify", value: spotify.track.map { "재생 중 · " + $0.name } ?? "연결됨")
+                    Button("Spotify 연결 해제", role: .destructive) { spotify.disconnect() }
+                } else {
+                    Button { spotify.connect() } label: { Label("Spotify 연결", systemImage: "music.note") }
+                }
+                if let p = spotify.problem { Text(p).font(.footnote).foregroundStyle(.red) }
             }
             Section("과목") {
                 ForEach(model.data.subjects.filter { !$0.archived }) { s in

@@ -20,6 +20,7 @@ struct TodayView: View {
                     .frame(maxWidth: .infinity)
                     VStack(spacing: 20) {
                         SummaryCard(day: day)
+                        if day == Clock.key() { EventsCard() }
                         PlansToday(day: day)
                         SessionsCard(day: day)
                     }
@@ -253,4 +254,26 @@ struct SessionsCard: View {
         } message: { Text("이 기록 때문에 지웠던 칸도 함께 되돌아가요.") }
     }
     private func time(_ ms: Int64) -> String { let f = DateFormatter(); f.dateFormat = "HH:mm"; return f.string(from: Date(timeIntervalSince1970: Double(ms) / 1000)) }
+}
+
+struct EventsCard: View {
+    @EnvironmentObject var calendar: CalendarFeed
+    var body: some View {
+        let today = calendar.events.filter { Calendar.current.isDateInToday($0.start) || ($0.start < Date() && $0.end > Date()) }
+        if !today.isEmpty {
+            Card("오늘 일정") {
+                ForEach(today) { e in
+                    HStack(spacing: 10) {
+                        RoundedRectangle(cornerRadius: 2).fill(Color(hex: e.color ?? "#6366f1")).frame(width: 4, height: 28)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(e.title).font(.subheadline.weight(.medium)).lineLimit(1)
+                            Text(e.allDay ? "종일" : e.start.formatted(date: .omitted, time: .shortened) + " – " + e.end.formatted(date: .omitted, time: .shortened)).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                    }
+                    .opacity(e.end < Date() ? 0.5 : 1)
+                }
+            }
+        }
+    }
 }
