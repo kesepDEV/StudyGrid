@@ -19,17 +19,20 @@ private func hm(_ m: Int) -> String { m >= 60 ? (m % 60 == 0 ? "\(m / 60)시간"
 struct FocusLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FocusAttributes.self) { ctx in
-            LockScreenFocus(state: ctx.state).padding(18).activityBackgroundTint(Color.black.opacity(0.55)).activitySystemActionForegroundColor(.white)
+            Group { if ctx.state.focusing { LockFocus(state: ctx.state) } else { LockIdle(state: ctx.state) } }
+                .padding(18).activityBackgroundTint(Color.black.opacity(0.5)).activitySystemActionForegroundColor(.white)
         } dynamicIsland: { ctx in
             let tint = Color(hex: ctx.state.color)
             return DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) { Label(ctx.state.subject, systemImage: "circle.fill").foregroundStyle(tint).font(.headline) }
-                DynamicIslandExpandedRegion(.trailing) { Elapsed(state: ctx.state).font(.title2.monospacedDigit()).frame(width: 110) }
-                DynamicIslandExpandedRegion(.bottom) { if let p = ctx.state.plan { Text(p).font(.caption).foregroundStyle(.secondary).lineLimit(1) } }
+                DynamicIslandExpandedRegion(.leading) { Label(ctx.state.focusing ? ctx.state.subject : "오늘", systemImage: "circle.fill").foregroundStyle(tint).font(.headline) }
+                DynamicIslandExpandedRegion(.trailing) {
+                    if ctx.state.focusing { Elapsed(state: ctx.state).font(.title2.monospacedDigit()).frame(width: 110) } else { Text(hm(ctx.state.todayMinutes)).font(.headline) }
+                }
+                DynamicIslandExpandedRegion(.bottom) { Text(ctx.state.plan ?? ctx.state.nextPlan ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1) }
             } compactLeading: {
                 Circle().fill(tint).frame(width: 10, height: 10)
             } compactTrailing: {
-                Elapsed(state: ctx.state).monospacedDigit().frame(width: 56)
+                if ctx.state.focusing { Elapsed(state: ctx.state).monospacedDigit().frame(width: 56) } else { Text("\(ctx.state.plansDone)/\(ctx.state.plansTotal)") }
             } minimal: {
                 Circle().fill(tint).frame(width: 10, height: 10)
             }
@@ -49,21 +52,75 @@ struct Elapsed: View {
     }
 }
 
-struct LockScreenFocus: View {
+private struct Chip: View {
+    let label: String, value: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.caption2).opacity(0.6)
+            Text(value).font(.caption.weight(.semibold)).lineLimit(1)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
+        .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+/// Focusing: subject, timer, plan progress and time left, then what comes next.
+struct LockFocus: View {
     let state: FocusAttributes.ContentState
     var body: some View {
         let tint = Color(hex: state.color)
-        HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
-                    Circle().fill(tint).frame(width: 10, height: 10)
-                    Text(state.subject + (state.paused ? " · 일시정지" : " 집중 중")).font(.headline)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) { Circle().fill(tint).frame(width: 10, height: 10); Text(state.subject + (state.paused ? " · 일시정지" : " 집중 중")).font(.headline) }
+                    if let p = state.plan { Text(p).font(.subheadline).opacity(0.75).lineLimit(1) }
                 }
-                if let p = state.plan { Text(p).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
-                Text("오늘 " + hm(state.todayMinutes) + (state.goalMinutes > 0 ? " · 목표 " + hm(state.goalMinutes) : "")).font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Elapsed(state: state).font(.system(size: 38, weight: .light, design: .rounded)).monospacedDigit().multilineTextAlignment(.trailing).frame(maxWidth: 170, alignment: .trailing)
             }
-            Spacer()
-            Elapsed(state: state).font(.system(size: 40, weight: .light, design: .rounded)).monospacedDigit().multilineTextAlignment(.trailing).frame(maxWidth: 170, alignment: .trailing)
+            if let a = state.planStart, let b = state.planEnd, b > a {
+                VStack(alignment: .leading, spacing: 5) {
+                    if state.paused { ProgressView(value: min(1, Date().timeIntervalSince(a) / b.timeIntervalSince(a))).tint(tint) }
+                    else { ProgressView(timerInterval: a...b, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }.tint(tint) }
+                    HStack {
+                        if b > Date() && !state.paused { Text("남은 시간 ") + Text(timerInterval: Date()...b, countsDown: true) } else { Text(b > Date() ? "계획 진행 중" : "예상 시간을 넘겼어요") }
+                        Spacer()
+                        if state.target > 0 { Text("진도 \(state.progress) / \(state.target)") }
+                    }
+                    .font(.caption).monospacedDigit().opacity(0.75)
+                }
+            }
+            HStack(spacing: 8) {
+                Chip(label: "다음 계획", value: state.nextPlan.map { [state.nextPlanTime, $0].compactMap { $0 }.joined(separator: " ") } ?? "없음")
+                Chip(label: "다음 일정", value: state.nextEvent.map { [state.nextEventTime, $0].compactMap { $0 }.joined(separator: " ") } ?? "없음")
+                Chip(label: "오늘", value: hm(state.todayMinutes) + (state.goalMinutes > 0 ? " · \(state.todayMinutes * 100 / state.goalMinutes)%" : ""))
+            }
+        }
+        .foregroundStyle(.white)
+    }
+}
+
+/// Not focusing: today's plan count, total, the next plan and the next event.
+struct LockIdle: View {
+    let state: FocusAttributes.ContentState
+    var body: some View {
+        HStack(spacing: 16) {
+            ZStack {
+                Circle().stroke(.white.opacity(0.2), lineWidth: 7)
+                Circle().trim(from: 0, to: state.plansTotal > 0 ? Double(state.plansDone) / Double(state.plansTotal) : 0)
+                    .stroke(.white, style: StrokeStyle(lineWidth: 7, lineCap: .round)).rotationEffect(.degrees(-90))
+                Text("\(state.plansDone)/\(state.plansTotal)").font(.caption.weight(.bold))
+            }
+            .frame(width: 56, height: 56)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("오늘 계획 \(state.plansDone)/\(state.plansTotal) · \(hm(state.todayMinutes))").font(.headline)
+                if let p = state.nextPlan { Text("다음 · " + [state.nextPlanTime, p].compactMap { $0 }.joined(separator: " ")).font(.subheadline).opacity(0.75).lineLimit(1) }
+                if let e = state.nextEvent { Text("일정 · " + [state.nextEventTime, e].compactMap { $0 }.joined(separator: " ")).font(.subheadline).opacity(0.75).lineLimit(1) }
+            }
+            Spacer(minLength: 0)
+            if state.goalMinutes > 0 {
+                VStack(alignment: .trailing, spacing: 0) { Text("목표의").font(.caption).opacity(0.6); Text("\(state.todayMinutes * 100 / state.goalMinutes)%").font(.title2.weight(.semibold)) }
+            }
         }
         .foregroundStyle(.white)
     }

@@ -1,11 +1,12 @@
 import SwiftUI
 
-struct TodayView: View {
+/// The full 5-minute grid of one day and its focus sessions (opened from the home ribbon).
+struct RecordView: View {
     @EnvironmentObject var model: AppModel
-    @Binding var day: String
-    @State var tool: String? = "math"
+    @Environment(\.dismiss) var dismiss
+    @State var day = Clock.key()
+    @State var tool: String? = nil
     @State var erasing = false
-    @State var ambient = ProcessInfo.processInfo.arguments.contains("-ambient")
 
     var body: some View {
         GeometryReader { geo in
@@ -13,80 +14,24 @@ struct TodayView: View {
                 let wide = geo.size.width > 820
                 let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 20)) : AnyLayout(VStackLayout(spacing: 20))
                 layout {
-                    VStack(spacing: 20) {
-                        if day == Clock.key() { FocusCard() }
-                        GridCard(day: day, tool: erasing ? nil : tool, erasing: $erasing, pick: { tool = $0; erasing = false })
-                    }
-                    .frame(maxWidth: .infinity)
-                    VStack(spacing: 20) {
-                        SummaryCard(day: day)
-                        if day == Clock.key() { EventsCard() }
-                        PlansToday(day: day)
-                        SessionsCard(day: day)
-                    }
-                    .frame(width: wide ? min(380, geo.size.width * 0.36) : nil)
+                    GridCard(day: day, tool: erasing ? nil : tool, erasing: $erasing, pick: { tool = $0; erasing = false }).frame(maxWidth: .infinity)
+                    SessionsCard(day: day).frame(width: wide ? min(360, geo.size.width * 0.34) : nil)
                 }
                 .padding(24)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(AuraBackground())
         }
-        .navigationTitle(day == Clock.key() ? "오늘" : Clock.label(day, weekday: false))
+        .navigationTitle(day == Clock.key() ? "오늘의 5분 기록" : Clock.label(day))
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() } }
+            ToolbarItemGroup(placement: .primaryAction) {
                 Button { day = Clock.add(day, days: -1) } label: { Image(systemName: "chevron.left") }
-                Button(Clock.label(day)) { day = Clock.key() }.disabled(day == Clock.key())
+                Button("오늘") { day = Clock.key() }.disabled(day == Clock.key())
                 Button { day = Clock.add(day, days: 1) } label: { Image(systemName: "chevron.right") }.disabled(day >= Clock.key())
-                Button { ambient = true } label: { Label("Ambient", systemImage: "moon.stars") }
             }
         }
         .onAppear { if model.data.subject(tool) == nil { tool = model.data.courses.first?.id } }
-        .fullScreenCover(isPresented: $ambient) { AmbientView(close: { ambient = false }) }
-    }
-}
-
-// MARK: Focus
-
-struct FocusCard: View {
-    @EnvironmentObject var model: AppModel
-    var body: some View {
-        Card {
-            if let r = model.running {
-                let s = model.data.subject(r.subject)
-                VStack(alignment: .leading, spacing: 16) {
-                    HStack(spacing: 8) {
-                        Circle().fill(s?.tint ?? .gray).frame(width: 10, height: 10)
-                        Text((s?.name ?? "공부") + (r.paused ? " · 일시정지" : " 집중 중")).font(.headline)
-                        if let p = model.data.plans.first(where: { $0.id == r.planId }) { Text(p.title).foregroundStyle(.secondary).lineLimit(1) }
-                        Spacer()
-                    }
-                    TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                        Text(stopwatch(r.elapsed(Int64(ctx.date.timeIntervalSince1970 * 1000))))
-                            .font(.system(size: 72, weight: .light, design: .rounded)).monospacedDigit()
-                            .contentTransition(.opacity)
-                    }
-                    HStack(spacing: 12) {
-                        Button { r.paused ? model.resume() : model.pause() } label: {
-                            Label(r.paused ? "재개" : "일시정지", systemImage: r.paused ? "play.fill" : "pause.fill").frame(maxWidth: .infinity)
-                        }.buttonStyle(.bordered).controlSize(.large)
-                        Button(role: .destructive) { model.finish() } label: {
-                            Label("종료", systemImage: "stop.fill").frame(maxWidth: .infinity)
-                        }.buttonStyle(.borderedProminent).controlSize(.large).tint(.red)
-                    }
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 16) {
-                    if let p = model.remote, let s = model.data.subject(p.subject) {
-                        Label("다른 기기에서 \(s.name) 집중 중", systemImage: "ipad.and.iphone").font(.subheadline).foregroundStyle(.secondary)
-                    }
-                    Text("집중 시작").font(.headline)
-                    SubjectChips(selected: model.selected) { model.selected = $0 }
-                    Button { if let s = model.selected { model.start(s) } } label: {
-                        Label("시작", systemImage: "play.fill").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent).controlSize(.large).disabled(model.selected == nil)
-                }
-            }
-        }
     }
 }
 
@@ -198,33 +143,6 @@ struct GridCard: View {
 
 // MARK: Side cards
 
-struct SummaryCard: View {
-    @EnvironmentObject var model: AppModel
-    let day: String
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { ctx in
-            let t = Core.shared.totals(data: model.live(Int64(ctx.date.timeIntervalSince1970 * 1000)), from: day, to: day)
-            let total = t.values.reduce(0, +)
-            let goal = model.data.courses.reduce(0) { $0 + (model.data.goals[$1.id] ?? 0) }
-            Card(day == Clock.key() ? "오늘 공부" : "이날 공부") {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(hm(total)).font(.system(size: 40, weight: .semibold, design: .rounded)).contentTransition(.opacity)
-                    Spacer()
-                    if goal > 0 { Text("목표 \(hm(Double(goal))) · \(Int(total / Double(goal) * 100))%").font(.subheadline).foregroundStyle(.secondary) }
-                }
-                if goal > 0 { ProgressView(value: min(1, total / Double(goal))).tint(Color(hex: "#6366f1")) }
-                ForEach(model.data.subjects.filter { (t[$0.id] ?? 0) >= 1 || (!$0.archived && (model.data.goals[$0.id] ?? 0) > 0) }) { s in
-                    let m = t[s.id] ?? 0, g = Double(model.data.goals[s.id] ?? 0)
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack { Circle().fill(s.tint).frame(width: 8, height: 8); Text(s.name); Spacer(); Text(g > 0 ? "\(hm(m)) / \(hm(g))" : hm(m)).foregroundStyle(.secondary).monospacedDigit() }.font(.subheadline)
-                        if g > 0 { ProgressView(value: min(1, m / g)).tint(s.tint) }
-                    }
-                }
-            }
-        }
-    }
-}
-
 struct SessionsCard: View {
     @EnvironmentObject var model: AppModel
     let day: String
@@ -256,24 +174,3 @@ struct SessionsCard: View {
     private func time(_ ms: Int64) -> String { let f = DateFormatter(); f.dateFormat = "HH:mm"; return f.string(from: Date(timeIntervalSince1970: Double(ms) / 1000)) }
 }
 
-struct EventsCard: View {
-    @EnvironmentObject var calendar: CalendarFeed
-    var body: some View {
-        let today = calendar.events.filter { Calendar.current.isDateInToday($0.start) || ($0.start < Date() && $0.end > Date()) }
-        if !today.isEmpty {
-            Card("오늘 일정") {
-                ForEach(today) { e in
-                    HStack(spacing: 10) {
-                        RoundedRectangle(cornerRadius: 2).fill(Color(hex: e.color ?? "#6366f1")).frame(width: 4, height: 28)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(e.title).font(.subheadline.weight(.medium)).lineLimit(1)
-                            Text(e.allDay ? "종일" : e.start.formatted(date: .omitted, time: .shortened) + " – " + e.end.formatted(date: .omitted, time: .shortened)).font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                    }
-                    .opacity(e.end < Date() ? 0.5 : 1)
-                }
-            }
-        }
-    }
-}

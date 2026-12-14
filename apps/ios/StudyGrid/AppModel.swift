@@ -31,7 +31,7 @@ struct Presence: Equatable { var state: String, key: String, subject: String?, s
         account = demo ? nil : a.session
         let d = demo ? Demo.data : AppModel.read(owner: a.session?.userId)
         data = d
-        running = demo ? Demo.running : AppModel.readRunning(owner: a.session?.userId)
+        running = demo ? (ProcessInfo.processInfo.arguments.contains("-idle") ? nil : Demo.running) : AppModel.readRunning(owner: a.session?.userId)
         selected = d.courses.first?.id
         if !demo { loop = Task { [weak self] in await self?.run() } }
         refreshGlance()

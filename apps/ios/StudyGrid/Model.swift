@@ -45,6 +45,8 @@ enum Clock {
     static var now: Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
     static let dayFormat: DateFormatter = { let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f }()
     static func key(_ date: Date = Date()) -> String { dayFormat.string(from: date) }
+    static let timeFormat: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "HH:mm"; return f }()
+    static func hhmm(_ date: Date) -> String { timeFormat.string(from: date) }
     static func date(_ key: String) -> Date { dayFormat.date(from: key) ?? Date() }
     static func add(_ key: String, days: Int) -> String { self.key(Calendar.current.date(byAdding: .day, value: days, to: date(key))!) }
     static func monday(of key: String) -> String { let d = date(key); let wd = (Calendar.current.component(.weekday, from: d) + 5) % 7; return add(key, days: -wd) }
