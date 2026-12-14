@@ -1,0 +1,7 @@
+StudyGrid.xcodeproj/
+build/
+sim/
+out/
+shots/
+StudyGrid/core.js
+StudyGrid/Info.plist

@@ -1,0 +1,79 @@
+name: iPad app
+on:
+ push:
+  paths: ['apps/ios/**', 'shared/**', 'apps/web/lib/**', '.github/workflows/ios.yml']
+ pull_request:
+  paths: ['apps/ios/**', 'shared/**', 'apps/web/lib/**', '.github/workflows/ios.yml']
+ workflow_dispatch:
+jobs:
+ ipad:
+  runs-on: macos-15
+  permissions:
+   contents: write
+  defaults:
+   run:
+    working-directory: apps/ios
+  steps:
+   - uses: actions/checkout@v4
+   - uses: actions/setup-node@v4
+     with:
+      node-version: 22
+      cache: npm
+   - run: npm ci
+     working-directory: .
+   - name: Tools
+     run: |
+      sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+      xcodebuild -version
+      brew install xcodegen >/dev/null
+   - name: Generate project
+     run: ./scripts/build-core.sh && xcodegen generate
+   - name: Build the unsigned IPA (sign it with Sideloadly)
+     run: |
+      xcodebuild -project StudyGrid.xcodeproj -scheme StudyGrid -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+       -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | xcbeautify --quiet || exit ${PIPESTATUS[0]}
+      mkdir -p out/Payload && cp -R build/Build/Products/Release-iphoneos/StudyGrid.app out/Payload/
+      (cd out && zip -qry StudyGrid.ipa Payload) && ls -la out/StudyGrid.ipa
+   - name: Screenshots on an iPad simulator
+     continue-on-error: true
+     run: |
+      xcodebuild -project StudyGrid.xcodeproj -scheme StudyGrid -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+       -derivedDataPath sim build | xcbeautify --quiet || exit ${PIPESTATUS[0]}
+      udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];l=[x for k in sorted(d) for x in d[k] if 'iPad Pro' in x['name'] and '13' in x['name']] or [x for k in sorted(d) for x in d[k] if 'iPad' in x['name']];print(l[-1]['udid'])")
+      xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" -b
+      xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 || true
+      xcrun simctl install "$udid" sim/Build/Products/Debug-iphonesimulator/StudyGrid.app
+      mkdir -p shots
+      shot() { xcrun simctl terminate "$udid" app.studygrid.ipad 2>/dev/null || true; xcrun simctl ui "$udid" appearance "$3"; xcrun simctl launch "$udid" app.studygrid.ipad -demo $2; sleep 7; xcrun simctl io "$udid" screenshot "shots/$1.png"; }
+      shot today "-screen today -landscape" light
+      shot today-dark "-screen today -landscape" dark
+      shot plan "-screen plan -landscape" light
+      shot stats "-screen stats -landscape" light
+      shot settings "-screen settings -landscape" light
+      shot ambient "-screen today -ambient -landscape" dark
+      shot today-portrait "-screen today" light
+      ls shots
+   - name: Publish screenshots to the ios-shots branch
+     if: always()
+     continue-on-error: true
+     env:
+      TOKEN: ${{ github.token }}
+     run: |
+      ls shots/*.png >/dev/null 2>&1 || exit 0
+      out=$(mktemp -d); cp shots/*.png "$out/"; echo "$GITHUB_REF_NAME $GITHUB_SHA" > "$out/SOURCE"
+      cd "$out" && git init -q -b ios-shots && git add . && git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "iPad screenshots ${GITHUB_SHA::7}"
+      git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" ios-shots
+   - name: Publish the IPA to the ios-builds branch
+     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+     env:
+      TOKEN: ${{ github.token }}
+     run: |
+      out=$(mktemp -d); cp out/StudyGrid.ipa "$out/StudyGrid-iPad.ipa"; echo "$GITHUB_SHA" > "$out/COMMIT"
+      cd "$out" && git init -q -b ios-builds && git add . && git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "iPad IPA ${GITHUB_SHA::7}"
+      git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" ios-builds
+   - uses: actions/upload-artifact@v4
+     continue-on-error: true
+     with:
+      name: StudyGrid-iPad
+      path: apps/ios/out/StudyGrid.ipa
+      retention-days: 7
