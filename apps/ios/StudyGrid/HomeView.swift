@@ -122,9 +122,9 @@ struct NowCard: View {
                 Label(r.paused ? "재개" : "일시정지", systemImage: r.paused ? "play.fill" : "pause.fill").frame(maxWidth: .infinity, minHeight: 50)
             }.buttonStyle(.plain).font(.headline).glassPill(RoundedRectangle(cornerRadius: 18, style: .continuous))
             Button { model.finish() } label: {
-                Label("종료", systemImage: "stop.fill").frame(maxWidth: .infinity, minHeight: 50)
-                    .background(Color.primary, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            }.buttonStyle(.plain).font(.headline).foregroundStyle(Color(.systemBackground))
+                Label("종료", systemImage: "stop.fill").frame(maxWidth: .infinity, minHeight: 50).foregroundStyle(Color(uiColor: .systemBackground))
+                    .background(Color(uiColor: .label), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            }.buttonStyle(.plain).font(.headline)
         }
     }
 
@@ -180,7 +180,8 @@ struct TodayRings: View {
             let goal = Double(model.data.courses.reduce(0) { $0 + (model.data.goals[$1.id] ?? 0) })
             let rows = model.data.subjects.filter { (t[$0.id] ?? 0) >= 1 || (!$0.archived && (model.data.goals[$0.id] ?? 0) > 0) }
                 .sorted { (t[$0.id] ?? 0) > (t[$1.id] ?? 0) }.prefix(4)
-            HStack(alignment: .center, spacing: 18) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 18) {
                 ZStack {
                     ForEach(Array(rows.enumerated()), id: \.offset) { i, s in
                         let g = Double(model.data.goals[s.id] ?? 0), m = t[s.id] ?? 0
@@ -203,7 +204,32 @@ struct TodayRings: View {
                         }
                     }.padding(.top, 2)
                 }
-                Spacer(minLength: 0)
+                    Spacer(minLength: 0)
+                }
+                VStack(alignment: .leading, spacing: 14) {
+                ZStack {
+                    ForEach(Array(rows.enumerated()), id: \.offset) { i, s in
+                        let g = Double(model.data.goals[s.id] ?? 0), m = t[s.id] ?? 0
+                        let size = 124 - CGFloat(i) * 26
+                        Circle().stroke(s.tint.opacity(0.16), lineWidth: 11).frame(width: size, height: size)
+                        Circle().trim(from: 0, to: min(1, g > 0 ? m / g : m / max(1, total))).stroke(s.tint, style: StrokeStyle(lineWidth: 11, lineCap: .round))
+                            .rotationEffect(.degrees(-90)).frame(width: size, height: size)
+                    }
+                }
+                .frame(width: 124, height: 124)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("오늘 공부").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+                    Text(hm(total)).font(.system(size: 34, weight: .bold, design: .rounded)).contentTransition(.opacity).minimumScaleFactor(0.7).lineLimit(1)
+                    if goal > 0 { Text("목표의 \(Int(total / goal * 100))% · \(hm(goal))").font(.subheadline).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8) }
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(Array(rows)) { s in
+                            let g = model.data.goals[s.id] ?? 0
+                            HStack(spacing: 6) { Circle().fill(s.tint).frame(width: 7, height: 7); Text(s.name); Text(g > 0 ? "\(hm(t[s.id] ?? 0)) / \(hm(Double(g)))" : hm(t[s.id] ?? 0)).foregroundStyle(.secondary) }
+                                .font(.caption).lineLimit(1)
+                        }
+                    }.padding(.top, 2)
+                }
+                }
             }
             .padding(22)
             .frame(maxWidth: .infinity, alignment: .leading)
