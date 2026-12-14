@@ -2,7 +2,7 @@ import SwiftUI
 
 struct Subject: Identifiable, Hashable {
     var id: String, name: String, color: String, archived: Bool
-    init(_ j: JSON) { id = j["id"].string ?? "", name = j["name"].string ?? "", color = j["color"].string ?? "#888888", archived = j["archived"].bool ?? false }
+    init(_ j: JSON) { id = j["id"].string ?? ""; name = j["name"].string ?? ""; color = j["color"].string ?? "#888888"; archived = j["archived"].bool ?? false }
     var tint: Color { Color(hex: color) }
 }
 

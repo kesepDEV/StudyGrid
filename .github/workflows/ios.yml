@@ -12,6 +12,7 @@ jobs:
    contents: write
   defaults:
    run:
+    shell: bash
     working-directory: apps/ios
   steps:
    - uses: actions/checkout@v4
@@ -31,14 +32,14 @@ jobs:
    - name: Build the unsigned IPA (sign it with Sideloadly)
      run: |
       xcodebuild -project StudyGrid.xcodeproj -scheme StudyGrid -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
-       -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | xcbeautify --quiet || exit ${PIPESTATUS[0]}
+       -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | xcbeautify --quiet
       mkdir -p out/Payload && cp -R build/Build/Products/Release-iphoneos/StudyGrid.app out/Payload/
       (cd out && zip -qry StudyGrid.ipa Payload) && ls -la out/StudyGrid.ipa
    - name: Screenshots on an iPad simulator
      continue-on-error: true
      run: |
       xcodebuild -project StudyGrid.xcodeproj -scheme StudyGrid -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-       -derivedDataPath sim build | xcbeautify --quiet || exit ${PIPESTATUS[0]}
+       -derivedDataPath sim build | xcbeautify --quiet
       udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];l=[x for k in sorted(d) for x in d[k] if 'iPad Pro' in x['name'] and '13' in x['name']] or [x for k in sorted(d) for x in d[k] if 'iPad' in x['name']];print(l[-1]['udid'])")
       xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" -b
       xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 || true
