@@ -42,7 +42,22 @@ struct WidgetSnapshot: Codable {
     var runningPaused: Bool
     var updated: Date
 
-    static let group = "group.app.studygrid.ipad"
+    static let base = "group.app.studygrid.ipad"
+    /// SideStore and AltStore re-sign with the team ID appended to bundle and app-group IDs
+    /// (app.studygrid.ipad.AP456ZVMN8 → group.app.studygrid.ipad.AP456ZVMN8), so find the group that exists.
+    static let group: String = {
+        let bundle = Bundle.main.bundleIdentifier ?? ""
+        var candidates: [String] = []
+        for root in ["app.studygrid.ipad.widgets", "app.studygrid.ipad"] where bundle.hasPrefix(root) {
+            let suffix = String(bundle.dropFirst(root.count))
+            if !suffix.isEmpty { candidates.append(base + suffix) }
+            break
+        }
+        candidates.append(base)
+        return candidates.first { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil } ?? base
+    }()
+    /// Whether the app and the widget can see each other's data on this install.
+    static var shared: Bool { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil }
     static func load() -> WidgetSnapshot? {
         UserDefaults(suiteName: group)?.data(forKey: "snapshot").flatMap { try? JSONDecoder().decode(WidgetSnapshot.self, from: $0) }
     }

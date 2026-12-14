@@ -34,7 +34,8 @@ struct SettingsView: View {
             }
             Section {
                 Toggle("쉬는 중에도 오늘 계획 표시", isOn: Binding(get: { Glance.lockScreenToday }, set: { UserDefaults.standard.set($0, forKey: "lockscreen-today"); model.refreshGlance() }))
-            } header: { Text("잠금화면") } footer: { Text("집중 중엔 항상 타이머·계획 진도·남은 시간이 뜨고, 이걸 켜두면 쉬는 동안에도 오늘 남은 계획과 다음 일정이 보여요. 앱을 연 상태에서 새로 띄울 수 있어요.") }
+                LabeledContent("홈 화면 위젯", value: WidgetSnapshot.shared ? "연결됨" : "데이터 공유 안 됨")
+            } header: { Text("잠금화면 · 위젯") } footer: { Text("집중 중엔 항상 타이머·계획 진도·남은 시간이 뜨고, 이걸 켜두면 쉬는 동안에도 오늘 남은 계획과 다음 일정이 보여요. 앱을 연 상태에서 새로 띄울 수 있어요.") }
             Section("과목") {
                 ForEach(model.data.subjects.filter { !$0.archived }) { s in
                     Button { editing = s } label: {
