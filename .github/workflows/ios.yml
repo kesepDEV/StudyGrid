@@ -7,7 +7,7 @@ on:
  workflow_dispatch:
 jobs:
  ipad:
-  runs-on: macos-15
+  runs-on: ${{ vars.IOS_RUNNER || 'macos-15-intel' }}
   permissions:
    contents: write
   defaults:
