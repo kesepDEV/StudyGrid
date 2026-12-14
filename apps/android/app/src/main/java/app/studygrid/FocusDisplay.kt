@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.animation.core.*
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
@@ -152,7 +153,11 @@ import java.time.format.DateTimeFormatter
   val heroStyle=t.style(hero,FontWeight.ExtraLight,1f).copy(letterSpacing=(-.06).em,lineHeight=(hero*.9f).sp)
   val unit=SpanStyle(fontSize=(t.amount*.4f).sp,fontWeight=FontWeight.Normal,color=ink.copy(alpha=.6f),letterSpacing=0.em)
   val amountStyle=t.style(t.amount,FontWeight.Light,1f).copy(letterSpacing=(-.035).em,lineHeight=t.amount.sp)
-  val amount=@Composable{Text(buildAnnotatedString{if(minutes>=60){append("${minutes/60}");withStyle(unit){append("시간 ")}};append("${minutes%60}");withStyle(unit){append("분")}},style=amountStyle,maxLines=1)}
+  val unitStyle=amountStyle.copy(fontSize=(t.amount*.4f).sp,fontWeight=FontWeight.Normal,color=ink.copy(alpha=.6f),letterSpacing=0.em)
+  val amount=@Composable{Row{
+   if(minutes>=60){RollText("${minutes/60}",amountStyle,Modifier.alignByBaseline());Text("시간 ",style=unitStyle,modifier=Modifier.alignByBaseline())}
+   RollText("${minutes%60}",amountStyle,Modifier.alignByBaseline());Text("분",style=unitStyle,modifier=Modifier.alignByBaseline())
+  }}
   val goalText=if(goal>0)"목표의 ${studied/600/goal}%" else "목표 미설정"
   val dateText=day.format(DateTimeFormatter.ofPattern("M월 d일 EEEE",java.util.Locale.KOREAN))
   val clockNow=LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
@@ -185,7 +190,7 @@ import java.time.format.DateTimeFormatter
     val nt=AmbientType(red,family,t.cap,t.body,t.title,t.clock,t.amount,t.art)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(clockNow,style=nt.style(t.title,FontWeight.Light,1f));if(on)Text((vm.grid.subjects.find{it.id==run!!.subject}?.name?:"공부")+" 집중 중",style=nt.meta())}
     Column(Modifier.weight(1f).fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-     Text(if(on)(vm.elapsed(run!!)/60000).let{"%d:%02d".format(it/60,it%60)} else clockNow,style=heroStyle.copy(color=red),maxLines=1,softWrap=false)
+     RollText(if(on)(vm.elapsed(run!!)/60000).let{"%d:%02d".format(it/60,it%60)} else clockNow,heroStyle.copy(color=red))
      Text("오늘 "+hm(minutes),style=nt.meta(),modifier=Modifier.padding(top=12.dp))
     }
     LivingRibbon(cells,emptyList(),now,nt,night=true,showEvents=false)
@@ -206,7 +211,10 @@ import java.time.format.DateTimeFormatter
     Row(Modifier.weight(1f).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
      Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(14.dp)){
       val ms=vm.elapsed(r)+0*now;val sec=ms/1000
-      Text(buildAnnotatedString{append("%d:%02d".format(sec/3600,sec%3600/60));withStyle(SpanStyle(fontSize=(hero*.24f).sp,fontWeight=FontWeight.Light,color=accent.copy(alpha=(.45f+shade).coerceAtMost(1f)),baselineShift=androidx.compose.ui.text.style.BaselineShift.Superscript)){append(" %02d".format(sec%60))}},style=heroStyle,maxLines=1,softWrap=false)
+      Row(verticalAlignment=Alignment.Top){
+       RollText("%d:%02d".format(sec/3600,sec%3600/60),heroStyle)
+       RollText("%02d".format(sec%60),t.style(hero*.24f,FontWeight.Light,1f).copy(color=accent.copy(alpha=(.45f+shade).coerceAtMost(1f))),Modifier.padding(start=(hero*.08f).dp,top=(hero*.12f).dp))
+      }
       vm.plans.find{it.id==r.planId}?.let{p->val pct=(ms/60000f/p.estimate.coerceAtLeast(1)).coerceIn(0f,1f)
        Box(Modifier.fillMaxWidth(.7f).height(3.dp).clip(CircleShape).background(ink.copy(alpha=.18f))){Box(Modifier.fillMaxWidth(pct).fillMaxHeight().background(accent))}
        Text("계획 ${hm(p.estimate.toLong())} 중 ${(pct*100).toInt()}%",style=t.meta())}
@@ -236,7 +244,7 @@ import java.time.format.DateTimeFormatter
     Row(Modifier.weight(1f).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
      Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)){
       Text(dateText,style=t.meta())
-      Text(clockNow,style=heroStyle,maxLines=1,softWrap=false)
+      RollText(clockNow,heroStyle)
       Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(28.dp)){Column(verticalArrangement=Arrangement.spacedBy(4.dp)){Text("오늘 공부",style=t.label());amount()};if(v["goal"]==true)Text(goalText,style=t.meta())}
      }
      if(!narrow)Column(Modifier.width((boxW*.26f).coerceIn(200f,340f).dp),verticalArrangement=Arrangement.spacedBy((vmin*3.6f).coerceIn(14f,40f).dp)){idleSide()}
@@ -267,6 +275,18 @@ import java.time.format.DateTimeFormatter
  Row(Modifier.heightIn(min=44.dp),verticalAlignment=Alignment.CenterVertically){Text(label,color=tool,modifier=Modifier.padding(end=12.dp));Switch(checked=on,onCheckedChange=set)}
 }
 
+/** A number whose changed digits glide up and fade in, so a ticking timer moves smoothly. */
+@Composable internal fun RollText(text:String,style:androidx.compose.ui.text.TextStyle,modifier:Modifier=Modifier){
+ Row(modifier){
+  text.forEachIndexed{i,c->androidx.compose.runtime.key(i){
+   androidx.compose.animation.AnimatedContent(c,transitionSpec={
+    if(!initialState.isDigit()||initialState==targetState)androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+    else (androidx.compose.animation.slideInVertically(tween(550,easing=FastOutSlowInEasing)){it/4}+androidx.compose.animation.fadeIn(tween(550))) togetherWith (androidx.compose.animation.slideOutVertically(tween(450)){-it/5}+androidx.compose.animation.fadeOut(tween(300)))
+   },label="digit"){ch->Text(ch.toString(),style=style,maxLines=1,softWrap=false)}
+  }}
+ }
+}
+
 /** Today's 288 five-minute cells with a now cursor and today's events as brackets; 96 dots at night. */
 @Composable internal fun LivingRibbon(cells:List<Color?>,events:List<Agenda>,now:Long,t:AmbientType,night:Boolean,showEvents:Boolean){
  val z=java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault());val slot=z.hour*12+z.minute/5f
@@ -283,10 +303,14 @@ import java.time.format.DateTimeFormatter
     if(to>from)Box(Modifier.offset(x=maxWidth*(from/288f)).width(maxWidth*((to-from)/288f)).fillMaxHeight().border(1.dp,t.ink.copy(alpha=.4f),RoundedCornerShape(topStart=6.dp,topEnd=6.dp))){
      Text(ambientTitle(e),style=t.style(11f,FontWeight.Medium,.66f),maxLines=1,modifier=Modifier.padding(start=7.dp,top=2.dp))}}
   }
+  val glow by rememberInfiniteTransition(label="cursor").animateFloat(.4f,1f,infiniteRepeatable(tween(2250,easing=FastOutSlowInEasing),RepeatMode.Reverse),label="cursor")
   Canvas(Modifier.fillMaxWidth().height(40.dp)){
    val w=size.width/288f
    for(i in 0 until 288){val c=cells[i];drawRect(c?.copy(alpha=.92f)?:t.ink.copy(alpha=if(i<slot).08f else .035f),topLeft=Offset(i*w,0f),size=androidx.compose.ui.geometry.Size((w-1f).coerceAtLeast(1f),size.height))}
-   drawRect(t.ink,topLeft=Offset(slot*w-1f,-6f),size=androidx.compose.ui.geometry.Size(2f,size.height+12f))
+   // Neon cursor: a soft glow that breathes slowly, never blinks.
+   val x=slot*w
+   for(k in 3 downTo 1)drawRect(t.ink.copy(alpha=.07f*glow),topLeft=Offset(x-1f-k*2.5f,-6f),size=androidx.compose.ui.geometry.Size(2f+k*5f,size.height+12f))
+   drawRect(t.ink.copy(alpha=.7f+.3f*glow),topLeft=Offset(x-1f,-6f),size=androidx.compose.ui.geometry.Size(2f,size.height+12f))
   }
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){listOf("00","06","12","18","24").forEach{Text(it,style=t.style(11f,FontWeight.Normal,.4f))}}
  }

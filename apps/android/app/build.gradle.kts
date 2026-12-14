@@ -13,7 +13,7 @@ android {
    buildConfigField("String",name,"\"$value\"")
   }
   testInstrumentationRunner="app.studygrid.ReliabilityProbe"
-  applicationId="app.studygrid";minSdk=26;targetSdk=35;versionCode=31;versionName="3.8"
+  applicationId="app.studygrid";minSdk=26;targetSdk=35;versionCode=32;versionName="3.8.1"
   buildConfigField("String","SPOTIFY_CLIENT_ID","\"${local.getProperty("spotify.clientId","").ifBlank { "a0692352b3fa41a9beca1814d42f6aee" }}\"")
   buildConfigField("String","SUPABASE_URL","\"${local.getProperty("supabase.url","")}\"")
   buildConfigField("String","SUPABASE_KEY","\"${local.getProperty("supabase.key","")}\"")

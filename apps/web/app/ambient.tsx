@@ -30,11 +30,16 @@ function when(e:Row,now:number){
  return e.start.dateTime?day+clock(s)+' – '+clock(end):(day||'오늘 ')+'종일';
 }
 
+/** Digits that change glide up and fade in instead of snapping; unchanged digits stay still. */
+function Roll({text}:{text:string}){
+ return <>{[...text].map((c,i)=>/\d/.test(c)?<span className="amb-roll" key={i+':'+c}>{c}</span>:<span key={i+c}>{c}</span>)}</>;
+}
+
 /** 2시간 15분 → 숫자와 단위를 나눠 위계를 만든다. 0시간이면 분만 표시. */
 function Amount({value,className='amb-amount'}:{value:string;className?:string}){
  const m=value.match(/(\d+)시간 (\d+)분/);
  const parts=m?(m[1]==='0'?[[m[2],'분']]:m[2]==='0'?[[m[1],'시간']]:[[m[1],'시간'],[m[2],'분']]):[[value,'']];
- return <p className={className}>{parts.map(([n,u],i)=><span key={i}>{n}<small>{u}</small></span>)}</p>;
+ return <p className={className}>{parts.map(([n,u],i)=><span key={i}><Roll text={n}/><small>{u}</small></span>)}</p>;
 }
 
 /** Next (or current) calendar item, in one quiet block. */
@@ -101,7 +106,7 @@ export function Ambient({cal,settings,task,elapsed,goal,subject,studied,focusing
    {/* Night: one red, the running time (or the clock) in the middle, the day as dots. */}
    <div className="amb-top"><time className="amb-small-clock amb-num">{clock(now)}</time>{on&&<p className="amb-meta">{subject} 집중 중</p>}</div>
    <div className="amb-center">
-    <p className="amb-hero amb-num">{on?hm:clock(now)}</p>
+    <p className="amb-hero amb-num"><Roll text={on?hm:clock(now)}/></p>
     <p className="amb-meta">오늘 {today}</p>
    </div>
    <Ribbon cells={cells} events={[]} now={now} night/>
@@ -115,7 +120,7 @@ export function Ambient({cal,settings,task,elapsed,goal,subject,studied,focusing
    </header>
    <div className="amb-main">
     <div className="amb-hero-wrap" aria-label={'지금 집중 '+sw}>
-     <p className="amb-hero amb-num">{hm}<sup>{ss}</sup></p>
+     <p className="amb-hero amb-num"><Roll text={hm}/><sup><Roll text={ss}/></sup></p>
      {plan!=null&&<div className="amb-plan"><div className="amb-bar"><i style={{width:plan*100+'%'}}/></div><p className="amb-meta">계획 {Math.floor(planMinutes!/60)?Math.floor(planMinutes!/60)+'시간 ':''}{planMinutes!%60?planMinutes!%60+'분':''} 중 <b>{Math.round(plan*100)}%</b></p></div>}
     </div>
     <aside className="amb-side">
@@ -129,7 +134,7 @@ export function Ambient({cal,settings,task,elapsed,goal,subject,studied,focusing
    <div className="amb-main">
     <div className="amb-hero-wrap">
      <p className="amb-meta">{dateText}</p>
-     <p className="amb-hero amb-num">{clock(now)}</p>
+     <p className="amb-hero amb-num"><Roll text={clock(now)}/></p>
      <div className="amb-idle-today">
       <div className="amb-block"><p className="amb-label">오늘 공부</p><Amount value={studied} className="amb-amount"/></div>
       {v.goal&&<p className="amb-meta">{goal.endsWith('%')?'목표의 '+goal:goal}</p>}
