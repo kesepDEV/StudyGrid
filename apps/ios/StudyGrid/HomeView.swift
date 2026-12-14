@@ -4,6 +4,8 @@ import SwiftUI
 /// Now (timer or quick start) · today's rings · this week · what comes next · the day's 288 cells.
 struct HomeView: View {
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var calendar: CalendarFeed
+    @AppStorage("nickname") var nickname = ""
     @State var ambient = ProcessInfo.processInfo.arguments.contains("-ambient")
     @State var records = false
     @State var adding: Plan?
@@ -42,9 +44,15 @@ struct HomeView: View {
 
     private var header: some View {
         HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(Clock.label(Clock.key())).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                Text("오늘도 차곡차곡").font(.system(size: 32, weight: .bold)).tracking(-0.6)
+            TimelineView(.periodic(from: .now, by: 60)) { ctx in
+                let g = Greeting.make(model: model, events: calendar.events, now: ctx.date, name: nickname)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(Clock.label(Clock.key(ctx.date))).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(g.title).font(.system(size: 32, weight: .bold)).tracking(-0.6).lineLimit(1).minimumScaleFactor(0.7)
+                        .contentTransition(.opacity).animation(.easeInOut(duration: 0.8), value: g.title)
+                    Text(g.subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                        .contentTransition(.opacity).animation(.easeInOut(duration: 0.8), value: g.subtitle)
+                }
             }
             Spacer()
             HStack(spacing: 10) {
