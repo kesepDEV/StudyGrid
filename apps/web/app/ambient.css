@@ -39,7 +39,7 @@
 .amb-hero{font-size:clamp(96px,min(30vmin,23vw),320px);font-weight:200;line-height:.84;letter-spacing:-.06em;margin-left:-.05em;white-space:nowrap}
 .amb-hero sup{font-size:.22em;font-weight:300;letter-spacing:-.02em;vertical-align:top;position:relative;top:.38em;margin-left:.12em;color:var(--amb-accent);filter:brightness(calc(.45 + var(--amb-level,.3)))}
 .amb-amount{font-size:clamp(32px,6.2vmin,64px);font-weight:250;line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
-.amb-amount span+span{margin-left:.22em}
+.amb-amount>span+span{margin-left:.22em}
 .amb-amount small{font-size:.4em;font-weight:400;letter-spacing:0;margin-left:.12em;opacity:.6}
 .amb-status{display:flex;align-items:center;gap:.6em;font-size:var(--amb-body);font-weight:500}
 .amb-status i{width:.55em;height:.55em;border-radius:50%;background:var(--amb-accent);flex:none;filter:brightness(calc(.4 + var(--amb-level,.3)));animation:amb-pulse 2.4s ease-out infinite}
