@@ -13,11 +13,15 @@ android {
    buildConfigField("String",name,"\"$value\"")
   }
   testInstrumentationRunner="app.studygrid.ReliabilityProbe"
-  applicationId="app.studygrid";minSdk=26;targetSdk=35;versionCode=33;versionName="3.8.2"
+  applicationId="app.studygrid";minSdk=26;targetSdk=35;versionCode=34;versionName="3.9.0"
   buildConfigField("String","SPOTIFY_CLIENT_ID","\"${local.getProperty("spotify.clientId","").ifBlank { "a0692352b3fa41a9beca1814d42f6aee" }}\"")
   buildConfigField("String","SUPABASE_URL","\"${local.getProperty("supabase.url","")}\"")
   buildConfigField("String","SUPABASE_KEY","\"${local.getProperty("supabase.key","")}\"")
  }
+ // Release builds (what CI ships) are shrunk with R8: unused library code and resources drop out
+ // and the rest is optimized, so the APK is smaller and starts faster. App classes keep their names
+ // (see proguard-rules.pro); debug builds and unit tests are unchanged.
+ buildTypes { release { isMinifyEnabled=true;isShrinkResources=true;proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"),"proguard-rules.pro") } }
  buildFeatures { compose=true;buildConfig=true }
  compileOptions { sourceCompatibility=JavaVersion.VERSION_17;targetCompatibility=JavaVersion.VERSION_17 }
  kotlinOptions { jvmTarget="17" }
