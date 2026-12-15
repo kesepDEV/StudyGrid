@@ -45,17 +45,31 @@ struct WidgetSnapshot: Codable {
     static let base = "group.app.studygrid.ipad"
     /// SideStore and AltStore re-sign with the team ID appended to bundle and app-group IDs
     /// (app.studygrid.ipad.AP456ZVMN8 → group.app.studygrid.ipad.AP456ZVMN8), so find the group that exists.
+    /// The widget extension is re-signed as app.studygrid.ipad.<TEAM>.widgets, so the suffix can't be
+    /// read off the bundle ID by prefix. Trust the provisioning profile first, then try every
+    /// team-ID-looking piece of the bundle ID.
     static let group: String = {
+        var candidates = provisionedGroups().filter { $0.hasPrefix(base) }
         let bundle = Bundle.main.bundleIdentifier ?? ""
-        var candidates: [String] = []
-        for root in ["app.studygrid.ipad.widgets", "app.studygrid.ipad"] where bundle.hasPrefix(root) {
-            let suffix = String(bundle.dropFirst(root.count))
-            if !suffix.isEmpty { candidates.append(base + suffix) }
-            break
+        for part in bundle.split(separator: ".") where part.count == 10 && part.allSatisfy({ $0.isUppercase || $0.isNumber }) {
+            candidates.append(base + "." + part)
         }
+        if let team = provisionedTeam() { candidates.append(base + "." + team) }
         candidates.append(base)
-        return candidates.first { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil } ?? base
+        return candidates.first { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil }
+            ?? candidates.first ?? base
     }()
+    private static let profile: [String: Any]? = {
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+              let data = try? Data(contentsOf: url),
+              let start = data.range(of: Data("<?xml".utf8)),
+              let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex) else { return nil }
+        return (try? PropertyListSerialization.propertyList(from: data[start.lowerBound..<end.upperBound], format: nil)) as? [String: Any]
+    }()
+    static func provisionedGroups() -> [String] {
+        (profile?["Entitlements"] as? [String: Any])?["com.apple.security.application-groups"] as? [String] ?? []
+    }
+    static func provisionedTeam() -> String? { (profile?["TeamIdentifier"] as? [String])?.first }
     /// Whether the app and the widget can see each other's data on this install.
     static var shared: Bool { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil }
     static func load() -> WidgetSnapshot? {
