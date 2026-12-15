@@ -1,9 +1,15 @@
-import {createClient} from '@supabase/supabase-js';
-const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
+import {AuthClient} from '@supabase/auth-js';
+const url=process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
 const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-export const googleAuth=url&&key?createClient(url,key,{auth:{
- flowType:'pkce',storageKey:'studygrid-google-auth',detectSessionInUrl:false,
-}}).auth:null;
+// Only Supabase Auth is used on the web, so load auth-js alone instead of all of supabase-js
+// (database, realtime, storage, functions). Same endpoint, headers, storage key and options as
+// createClient(url,key,{auth:{...}}).auth, so existing sign-ins carry over.
+export const googleAuth=url&&key?new AuthClient({
+ url:url.replace(/\/+$/,'')+'/auth/v1',
+ headers:{Authorization:`Bearer ${key}`,apikey:key},
+ storageKey:'studygrid-google-auth',autoRefreshToken:true,persistSession:true,
+ flowType:'pkce',detectSessionInUrl:false,
+}):null;
 
 export async function createGoogleNonce() {
  const hex=(bytes:Uint8Array)=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');

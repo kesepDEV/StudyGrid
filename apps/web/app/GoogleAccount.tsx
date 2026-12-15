@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useState} from 'react';
-import type {User} from '@supabase/supabase-js';
+import type {User} from '@supabase/auth-js';
 import {googleAuth} from '../lib/google-auth';
 import {GoogleIdentityButton} from './GoogleIdentityButton';
 
