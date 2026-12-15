@@ -15,7 +15,7 @@ struct Presence: Equatable { var state: String, key: String, subject: String?, s
     let auth: Auth
     private var glanceTask: Task<Void, Never>?
     private var lastGlance = Date.distantPast
-    var active = true { didSet { if active { wake = true } } }
+    var active = true { didSet { if active { wake = true } else { flushSave(wait: true) } } }
     private var wake = false
     private var syncing = false
     private var loop: Task<Void, Never>?
@@ -108,13 +108,37 @@ struct Presence: Equatable { var state: String, key: String, subject: String?, s
     }
     private static func file(_ name: String) -> URL { folder.appendingPathComponent(name + ".json") }
     static func read(owner: String?) -> StudyData {
+        disk.sync {}  // let queued writes land first, so switching accounts never reads a stale file
         if let d = try? Data(contentsOf: file(owner ?? "guest")), let j = JSON.parse(d), case .object = j { return StudyData(json: j) }
         // A signed-in account starts empty so this device never pushes default subjects into it.
         return owner == nil ? .defaults : .empty
     }
+    /// Writes happen in order on one background queue, so encoding and disk I/O stay off the main thread.
+    private static let disk = DispatchQueue(label: "app.studygrid.save", qos: .utility)
+    private var pending: (file: URL, data: StudyData)?
+    private var saveTask: Task<Void, Never>?
+
+    /// Saves a moment after the last change instead of on every one, so painting across the grid
+    /// does not encode and rewrite the whole file per cell. Leaving the app flushes at once.
     private func save() {
         guard !demo else { return }
-        try? Data(data.json.text.utf8).write(to: AppModel.file(owner ?? "guest"), options: .atomic)
+        let file = AppModel.file(owner ?? "guest")
+        if let p = pending, p.file != file { flushSave() }  // another account's last change goes to its own file first
+        pending = (file, data)
+        saveTask?.cancel()
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            guard !Task.isCancelled else { return }
+            self?.flushSave()
+        }
+    }
+    func flushSave(wait: Bool = false) {
+        saveTask?.cancel(); saveTask = nil
+        if let p = pending {
+            pending = nil
+            AppModel.disk.async { try? Data(p.data.json.text.utf8).write(to: p.file, options: .atomic) }
+        }
+        if wait { AppModel.disk.sync {} }
     }
     private static func readRunning(owner: String?) -> Running? {
         UserDefaults.standard.data(forKey: "running-" + (owner ?? "guest")).flatMap { try? JSONDecoder().decode(Running.self, from: $0) }
