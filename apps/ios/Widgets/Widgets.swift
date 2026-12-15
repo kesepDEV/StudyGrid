@@ -77,6 +77,19 @@ struct LockFocus: View {
                 }
                 Spacer()
                 Elapsed(state: state).font(.system(size: 38, weight: .light, design: .rounded)).monospacedDigit().multilineTextAlignment(.trailing).frame(maxWidth: 170, alignment: .trailing)
+                HStack(spacing: 8) {
+                    Button(intent: PauseFocusIntent()) {
+                        Image(systemName: state.paused ? "play.fill" : "pause.fill").font(.system(size: 15, weight: .semibold))
+                            .frame(width: 40, height: 40).background(.white.opacity(0.18), in: Circle())
+                    }
+                    .accessibilityLabel(state.paused ? "다시 시작" : "일시정지")
+                    Button(intent: StopFocusIntent()) {
+                        Image(systemName: "stop.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(.black)
+                            .frame(width: 40, height: 40).background(.white, in: Circle())
+                    }
+                    .accessibilityLabel("공부 종료")
+                }
+                .buttonStyle(.plain).padding(.leading, 6)
             }
             if let a = state.planStart, let b = state.planEnd, b > a {
                 VStack(alignment: .leading, spacing: 5) {

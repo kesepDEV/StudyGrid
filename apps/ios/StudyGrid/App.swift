@@ -8,11 +8,19 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
 @main struct StudyGridApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @StateObject private var model = AppModel()
+    @StateObject private var model = AppModel.shared()
     @StateObject private var calendar = CalendarFeed()
     @StateObject private var spotify = SpotifyLink()
     @StateObject private var live = LiveInbox()
     @Environment(\.scenePhase) private var phase
+
+    init() {
+        FocusControl.stop = { await AppModel.shared().fromLockScreen { AppModel.shared().finish() } }
+        FocusControl.togglePause = {
+            let m = AppModel.shared()
+            await m.fromLockScreen { if m.running?.since == nil { m.resume() } else { m.pause() } }
+        }
+    }
 
     var body: some Scene {
         WindowGroup {
