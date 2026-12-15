@@ -176,7 +176,7 @@ struct TodayWidgetView: View {
                 Text("StudyGrid").font(.headline)
                 Text("앱을 한 번 열면 오늘 공부가 여기 표시돼요.").font(.caption).foregroundStyle(.secondary)
                 // Diagnostics for sideloaded installs: which app group the widget tried and whether it exists.
-                Text((WidgetSnapshot.shared ? "공유 ✓ " : "공유 ✗ ") + WidgetSnapshot.group).font(.system(size: 9)).foregroundStyle(.tertiary).lineLimit(2)
+                Text((WidgetSnapshot.shared ? "공유 ✓ " : "공유 ✗ ") + WidgetSnapshot.group + "\n" + (Bundle.main.bundleIdentifier ?? "") + " · 프로필 " + WidgetSnapshot.provisionedGroups().joined(separator: ",")).font(.system(size: 9)).foregroundStyle(.tertiary).lineLimit(4)
             }
         }
     }
