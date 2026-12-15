@@ -22,6 +22,19 @@ final class Core {
         sg.invokeMethod(name, withArguments: args)?.toString() ?? "null"
     }
 
+    /// Recent answers of the pure view functions (dayCells, totals, perDay). Screens redraw every
+    /// second or minute with mostly the same input (the Ambient clock above all), so an unchanged
+    /// input skips the round trip through JavaScriptCore. collect/reconcile are never cached.
+    private var recent: [(key: [String], value: String)] = []
+    private func view(_ name: String, _ args: [String]) -> String {
+        let key = [name] + args
+        if let hit = recent.firstIndex(where: { $0.key == key }) { return recent[hit].value }
+        let value = call(name, args)
+        recent.insert((key, value), at: 0)
+        if recent.count > 12 { recent.removeLast() }
+        return value
+    }
+
     func collect(data: JSON, journal: JSON) -> JSON { JSON.parse(call("collect", [data.text, journal.text])) ?? journal }
     func reconcile(data: JSON, events: JSON) -> (data: JSON, journal: JSON) {
         let r = JSON.parse(call("reconcile", [data.text, events.text])) ?? .null
@@ -35,7 +48,7 @@ final class Core {
     func perDay(data: StudyData, days: [String]) -> [Double] { perDay(data: data.json, days: days) }
     func dayCells(data: JSON, day: String) -> [Int: (subject: String?, portions: [String: Double])] {
         var out: [Int: (String?, [String: Double])] = [:]
-        for row in (JSON.parse(call("dayCells", [data.text, day])) ?? .null).array {
+        for row in (JSON.parse(view("dayCells", [data.text, day])) ?? .null).array {
             let r = row.array
             guard r.count == 3, let slot = r[0].int else { continue }
             out[slot] = (r[1].string, r[2].object.compactMapValues(\.double))
@@ -44,9 +57,11 @@ final class Core {
     }
     /// Minutes per subject from `from` to `to` (inclusive); `running` adds the live session for today.
     func totals(data: JSON, from: String, to: String, running: JSON = .null) -> [String: Double] {
-        (JSON.parse(call("totals", [data.text, from, to, running.text])) ?? .null).object.compactMapValues(\.double)
+        // With a running session the script reads the clock itself, so that case is never cached.
+        let args = [data.text, from, to, running.text]
+        return (JSON.parse(running == .null ? view("totals", args) : call("totals", args)) ?? .null).object.compactMapValues(\.double)
     }
     func perDay(data: JSON, days: [String]) -> [Double] {
-        (JSON.parse(call("perDay", [data.text, JSON.array(days.map { .string($0) }).text])) ?? .null).array.compactMap(\.double)
+        (JSON.parse(view("perDay", [data.text, JSON.array(days.map { .string($0) }).text])) ?? .null).array.compactMap(\.double)
     }
 }
