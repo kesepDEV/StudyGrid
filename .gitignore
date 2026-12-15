@@ -12,3 +12,4 @@ build/
 
 .vercel
 .env*
+.DS_Store

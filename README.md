@@ -1,17 +1,46 @@
-# StudyGrid MVP · 0.1.0
+# StudyGrid
 
-5분으로 쌓아가는 나만의 공부 기록. 독자적으로 작성한 Android 네이티브 앱과 Next.js PWA입니다. 기존 상용 앱의 소스, 이미지, 로고, 브랜드를 사용하지 않았습니다.
+5분으로 쌓아가는 나만의 공부 기록. 독자적으로 작성한 PWA, Android 네이티브 앱, iPad 네이티브 앱입니다. 기존 상용 앱의 소스, 이미지, 로고, 브랜드를 사용하지 않았습니다.
 
 ## 구성
 
 ```text
 apps/
+  web/       Next.js App Router · React · TypeScript · 설치형 PWA (Vercel: stdgrid.vercel.app)
   android/   Kotlin · Jetpack Compose · Android 8.0 이상
-  web/       Next.js App Router · React · TypeScript · 설치형 PWA
-supabase/
-  migrations/001_studygrid.sql  공통 스키마, RLS, 충돌 병합 함수
-.github/workflows/check.yml    웹/Android 빌드·테스트 CI
+  ios/       SwiftUI · iPadOS 18 이상 · XcodeGen (project.yml) · SideStore로 설치
+shared/      세 앱이 함께 쓰는 동기화·백업 로직 (sync.js, backup.js)
+supabase/    마이그레이션과 Edge Functions
+docs/        단계별 설계·검수 기록
+.github/workflows/
+  check.yml  웹 테스트·빌드, Android 테스트·APK
+  ios.yml    iPad IPA 빌드, 시뮬레이터 스크린샷
 ```
+
+## 버전
+
+세 앱은 같은 버전 번호를 씁니다. 버전을 올릴 때 함께 바꿉니다.
+
+- 웹: `apps/web/app/page.tsx`의 설정 화면 표기, `apps/web/package.json`
+- Android: `apps/android/app/build.gradle.kts`의 `versionName`, `versionCode` (자동 업데이트는 `versionCode`로 판단)
+- iPad: `apps/ios/project.yml`의 `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`
+
+## CI가 쓰는 브랜치
+
+CI가 매번 강제로 덮어쓰는 결과물 브랜치입니다. 지우거나 직접 커밋하지 마세요.
+
+- `apk-builds`: main의 최신 Android APK
+- `ios-builds`: main의 최신 iPad IPA
+- `ui-shots`: Android UI 스크린샷
+- `ios-shots`: iPad 시뮬레이터 스크린샷
+
+main에 푸시하면 Android APK가 앱 내 자동 업데이트(`supabase/functions/app-release`)로도 배포됩니다.
+
+## 단계별 기록
+
+[Phase 1](docs/PHASE-1.md) · [2.1 로그인](docs/PHASE-2.1-AUTH.md) · [2.2 연동·검수](docs/RELEASE-2.2.md) · [2.3 백업](docs/BACKUP-2.3.md) · [2.3 캘린더](docs/CALENDAR-2.3.md) · [검증 기록](docs/VERIFICATION.md)
+
+아래 내용은 처음 MVP(0.1.0) 기준 설명입니다. 이후 기능은 위 기록과 PR을 참고하세요.
 
 ## 구현한 기능
 

@@ -1,5 +1,15 @@
 name: Build and test
-on: [push, pull_request, workflow_dispatch]
+# Branch pushes are built through their pull request, so push runs only for main (no duplicate runs).
+on:
+ push:
+  branches: [main]
+  paths-ignore: ['apps/ios/**', 'docs/**', '**/*.md']
+ pull_request:
+  paths-ignore: ['apps/ios/**', 'docs/**', '**/*.md']
+ workflow_dispatch:
+concurrency:
+ group: ${{ github.workflow }}-${{ github.ref }}
+ cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
  web:
   runs-on: ubuntu-latest
