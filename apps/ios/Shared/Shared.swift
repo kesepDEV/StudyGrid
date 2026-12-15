@@ -1,5 +1,23 @@
 import Foundation
 import ActivityKit
+import AppIntents
+
+/// Buttons on the Lock Screen Live Activity. LiveActivityIntent runs in the app's process
+/// (launched in the background if needed), where StudyGridApp installs these handlers.
+@MainActor enum FocusControl {
+    static var stop: (@MainActor () async -> Void)?
+    static var togglePause: (@MainActor () async -> Void)?
+}
+struct StopFocusIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "공부 종료"
+    init() {}
+    @MainActor func perform() async throws -> some IntentResult { await FocusControl.stop?(); return .result() }
+}
+struct PauseFocusIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "일시정지 / 다시 시작"
+    init() {}
+    @MainActor func perform() async throws -> some IntentResult { await FocusControl.togglePause?(); return .result() }
+}
 
 /// One Lock Screen Live Activity for the day: the focus timer while focusing, today's plan otherwise.
 /// Dates let the system tick the timers and plan progress without the app running.

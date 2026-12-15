@@ -19,6 +19,9 @@ struct Presence: Equatable { var state: String, key: String, subject: String?, s
     private var wake = false
     private var syncing = false
     private var loop: Task<Void, Never>?
+    /// The one model of this process, so a Live Activity button handled in the background acts on it.
+    private(set) static weak var current: AppModel?
+    static func shared() -> AppModel { current ?? AppModel() }
     let device: String = {
         if let d = UserDefaults.standard.string(forKey: "device") { return d }
         let d = UUID().uuidString.lowercased(); UserDefaults.standard.set(d, forKey: "device"); return d
@@ -34,6 +37,7 @@ struct Presence: Equatable { var state: String, key: String, subject: String?, s
         running = demo ? (ProcessInfo.processInfo.arguments.contains("-idle") ? nil : Demo.running) : AppModel.readRunning(owner: a.session?.userId)
         selected = d.courses.first?.id
         if !demo { loop = Task { [weak self] in await self?.run() } }
+        AppModel.current = self
         refreshGlance()
     }
 
@@ -61,6 +65,16 @@ struct Presence: Equatable { var state: String, key: String, subject: String?, s
     func finish(at end: Int64 = Clock.now) {
         guard let r = running else { return }
         data.addSession(r, end: end); running = nil
+    }
+
+    /// From the Lock Screen: apply at once, save, and update the Live Activity before the system
+    /// suspends the app again.
+    func fromLockScreen(_ change: () -> Void) async {
+        change()
+        flushSave(wait: true)
+        glanceTask?.cancel()
+        Glance.shared.update(model: self)
+        try? await Task.sleep(nanoseconds: 700_000_000)
     }
 
     /// Lock Screen Live Activity and Home Screen widget, a moment after the last change.
