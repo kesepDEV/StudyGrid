@@ -50,7 +50,11 @@ struct FocusAttributes: ActivityAttributes {
 
 /// What the Home Screen widget shows, written by the app into the shared app group.
 struct WidgetSnapshot: Codable {
-    struct Item: Codable { var name: String; var color: String; var minutes: Int }
+    struct Item: Codable { var name: String; var color: String; var minutes: Int; var goal: Int? = nil }
+    /// A plan or calendar event still ahead today.
+    struct Upcoming: Codable { var time: Date?; var title: String; var color: String; var event: Bool; var detail: String; var planId: String? }
+    /// A run of five-minute cells painted with one subject (0..<288).
+    struct Run: Codable { var from: Int; var to: Int; var color: String }
     var day: String
     var todayMinutes: Int
     var goalMinutes: Int
@@ -59,6 +63,15 @@ struct WidgetSnapshot: Codable {
     var runningStart: Date?
     var runningPaused: Bool
     var updated: Date
+    var plan: String? = nil
+    var planStart: Date? = nil
+    var planEnd: Date? = nil
+    var progress: Int? = nil
+    var target: Int? = nil
+    var upcoming: [Upcoming]? = nil
+    var runs: [Run]? = nil
+    var greeting: String? = nil
+    var greetingSub: String? = nil
 
     static let base = "group.app.studygrid.ipad"
     /// SideStore and AltStore re-sign with the team ID appended to bundle and app-group IDs

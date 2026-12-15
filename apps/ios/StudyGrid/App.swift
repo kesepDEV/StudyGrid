@@ -70,6 +70,15 @@ struct RootView: View {
             Tab(Pane.settings.title, systemImage: Pane.settings.icon, value: Pane.settings) { NavigationStack { SettingsView() } }
         }
         .tabViewStyle(.sidebarAdaptable)
+        // Home Screen widget: studygrid://today opens the home, studygrid://start?plan=<id> starts that plan.
+        .onOpenURL { url in
+            guard url.scheme == "studygrid" else { return }
+            if url.host == "start", let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "plan" })?.value,
+               let p = model.data.plans.first(where: { $0.id == id }) {
+                if model.running?.planId != p.id { model.start(p.subject, plan: p.id) }
+                section = .today
+            } else if url.host == "today" { section = .today }
+        }
         .tint(Color(hex: "#6366f1"))
         .task {
             // Background chores while the app is open: LIVE requests, Spotify, the calendar.
