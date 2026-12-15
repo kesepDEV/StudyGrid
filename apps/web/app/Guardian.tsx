@@ -1,6 +1,5 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
-import qrcode from 'qrcode-generator';
 import {accept,childData,codeFrom,invite,inviteUrl,links as loadLinks,preview,unlink,type Guardian,type Link} from '../lib/guardian';
 import type {Data} from '../../../shared/backup';
 import type {Presence} from '../lib/presence';
@@ -23,7 +22,9 @@ export function useGuardian(user:string|null){
 type G=ReturnType<typeof useGuardian>;
 
 function Qr({text}:{text:string}){
- const svg=useMemo(()=>{const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag({cellSize:6,margin:2,scalable:true})},[text]);
+ // The QR encoder loads only when an invite QR is actually shown, not with the main page.
+ const [svg,setSvg]=useState('');
+ useEffect(()=>{let live=true;void import('qrcode-generator').then(({default:qrcode})=>{const q=qrcode(0,'M');q.addData(text);q.make();if(live)setSvg(q.createSvgTag({cellSize:6,margin:2,scalable:true}))});return()=>{live=false}},[text]);
  return <div className="qr" role="img" aria-label="자녀 연결 QR" dangerouslySetInnerHTML={{__html:svg}}/>;
 }
 

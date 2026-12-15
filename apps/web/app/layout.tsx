@@ -4,5 +4,6 @@ export const metadata: Metadata = {title:'StudyGrid · 나의 집중을 그리�
 export const viewport: Viewport = {width:'device-width',initialScale:1,themeColor:'#000000',viewportFit:'cover'};
 export default function Layout({children}:{children:React.ReactNode}) {return <html lang="ko"><body>{children}<Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive"/></body></html>}
 
+import './fonts.css';
 import './dock.css';
 import './liquid.css';

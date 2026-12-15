@@ -1,6 +1,5 @@
 /* StudyGrid 3.0 — Liquid Study
    One material (Liquid Glass) over pure black content. Concentric radii: screen 38 → sheet 28 → group 24 → row/control 14 → capsule. */
-@font-face{font-family:Pretendard;src:url('/fonts/PretendardVariable.woff2') format('woff2');font-weight:100 900;font-display:swap}
 :root{
  color-scheme:dark;
  --bg:#000;--ink:#F5F5F7;--ink-2:#D4D4D8;--muted:#A1A1AA;--faint:#71717A;
