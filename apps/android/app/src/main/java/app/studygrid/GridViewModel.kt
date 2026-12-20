@@ -63,6 +63,7 @@ class GridViewModel(app:Application):AndroidViewModel(app) {
   val ctx=getApplication<Application>();val command=android.content.Intent(ctx,FocusService::class.java)
   try{if(running==null || running?.anchor==RECOVERY_ANCHOR)ctx.stopService(command) else ctx.startForegroundService(command);serviceIssue=""}
   catch(e:RuntimeException){serviceIssue="진행 중 알림을 시작하지 못했어요. 앱에서 다시 시도해 주세요."}
+  TodayGlance.soon(ctx,this)
  }
  var running by mutableStateOf(restore());private set
  var user by mutableStateOf(repo.user);private set
@@ -100,7 +101,7 @@ class GridViewModel(app:Application):AndroidViewModel(app) {
   return org.json.JSONObject().put("plans",rows)
    .put("goals",org.json.JSONObject(goals)).put("brightness",brightness).put("visible",org.json.JSONObject(visible)).put("calendarLinks",calendarLinks)
  }
- private fun savePlanner(){PlannerStorage(getApplication(),user).save(plannerJson())}
+ private fun savePlanner(){PlannerStorage(getApplication(),user).save(plannerJson());TodayGlance.soon(getApplication(),this)}
  internal fun selectGoogle(id:String?){
   if(user==id)return
   check(running==null&&!busy&&pending==null)
@@ -149,7 +150,7 @@ class GridViewModel(app:Application):AndroidViewModel(app) {
  }
  val configured get()=repo.configured
  init {loadPlanner()}
- private fun update(value:GridState){grid=value;repo.save(value)}
+ private fun update(value:GridState){grid=value;repo.save(value);TodayGlance.soon(getApplication(),this)}
  fun paint(day:String,slot:Int,subject:String?){update(grid.paint(day,slot,subject))}
  /** Deletes a finished session and the erasures made over it afterwards, so other sessions in that time show again. */
  fun deleteSession(id:String){
