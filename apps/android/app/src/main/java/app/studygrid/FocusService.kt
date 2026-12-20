@@ -37,40 +37,43 @@ internal class FocusService:Service(){
  /**
   * The focus notification doubles as an Android 16 Live Update: status-bar chip with the running time and, on
   * Galaxy (One UI 8+), the lock-screen Now Bar. Samsung only promotes allowlisted apps unless the user turns on
-  * Developer options > "Live notifications for all apps". Progress shows today's study toward the daily goal,
-  * one coloured segment per subject.
+  * Developer options > "Live notifications for all apps". It carries what the iPad Live Activity does: subject,
+  * plan and time left, the plan's progress (else today toward the goal, one segment per subject), what's next.
   */
  private fun notification(r:Running):Notification{
   val nm=getSystemService(NotificationManager::class.java)
   nm.createNotificationChannel(NotificationChannel("focus","집중 타이머",NotificationManager.IMPORTANCE_DEFAULT).apply{setSound(null,null);enableVibration(false)})
+  nm.cancel(242)
   val open=PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE)
-  val subjects=vm.grid.subjects
-  val current=subjects.find{it.id==r.subject}
-  val subject=current?.name?:"공부"
-  val plan=vm.plans.find{it.id==r.planId}?.title
-  val elapsed=vm.elapsed(r)
-  val totals=vm.todayMillis()
-  val today=totals.values.sum()/60000L
-  val goal=vm.dailyTarget.toLong()
-  val summary="오늘 "+hm(today)+if(goal>0)" · 목표 "+(today*100/goal).coerceAtMost(999)+"%" else ""
-  val accent=runCatching{android.graphics.Color.parseColor(current?.color)}.getOrDefault(0xFF8B5CF6.toInt())
+  val t=TodayGlance.compute(this,vm)
+  val accent=runCatching{android.graphics.Color.parseColor(t.color)}.getOrDefault(0xFF8B5CF6.toInt())
+  val plan=t.plan
+  val left=t.planLeft?.let{if(it>0)"남은 "+hm(it) else "계획 시간 넘김"}
+  val next=t.next?.let{"다음 "+(it.time?.let{x->hhmm(x)+" "}?:"")+it.title}
+  val event=t.upcoming.firstOrNull{it.event}?.let{"일정 "+hhmm(it.time)+" "+it.title}
+  val summary="오늘 "+hm(t.minutes)+if(t.goal>0)" (${t.percent}%)" else ""
+  val text=listOfNotNull(plan?.title,if(r.paused)elapsedText(t.elapsed)+" 집중함" else left).joinToString(" · ").ifEmpty{summary}
   val n=Notification.Builder(this,"focus").setSmallIcon(R.drawable.focus_status)
-   .setContentTitle(if(r.paused)"$subject · 일시정지" else "$subject 집중 중")
-   .setContentText(listOfNotNull(plan,if(r.paused)elapsedText(elapsed)+" 집중함" else null,summary).joinToString(" · "))
+   .setContentTitle(if(r.paused)"${t.subject} · 일시정지" else "${t.subject} 집중 중")
+   .setContentText(text)
+   .setSubText(next?:summary)
+   .setLargeIcon(TodayGlance.ring(this,48,6f,listOf((t.planFraction?:t.fraction) to accent)))
+   .setStyle(Notification.BigTextStyle().bigText(listOfNotNull(text,next,event,summary).distinct().joinToString("\n")))
    .setContentIntent(open).setOnlyAlertOnce(true).setColor(accent)
    .setOngoing(true).setVisibility(Notification.VISIBILITY_PUBLIC).setCategory(Notification.CATEGORY_STOPWATCH)
-   .setShowWhen(!r.paused).setWhen(System.currentTimeMillis()-elapsed).setUsesChronometer(!r.paused)
+   .setShowWhen(!r.paused).setWhen(System.currentTimeMillis()-t.elapsed).setUsesChronometer(!r.paused)
   if(Build.VERSION.SDK_INT>=31)n.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
   if(Build.VERSION.SDK_INT>=36){
    // Notification.EXTRA_REQUEST_PROMOTED_ONGOING (its builder setter is API 36.1).
    n.addExtras(Bundle().apply{putBoolean("android.requestPromotedOngoing",true)})
    if(r.paused)n.setShortCriticalText("정지")
-   val studied=subjects.mapNotNull{s->((totals[s.id]?:0L)/60000L).takeIf{it>0}?.let{s to it.toInt()}}
-   val max=maxOf(goal,today,1L).toInt()
-   val segments=studied.map{(s,m)->Notification.ProgressStyle.Segment(m).setColor(runCatching{android.graphics.Color.parseColor(s.color)}.getOrDefault(accent))}.toMutableList()
-   if(max>studied.sumOf{it.second})segments+=Notification.ProgressStyle.Segment(max-studied.sumOf{it.second}).setColor(0x33FFFFFF)
-   n.setStyle(Notification.ProgressStyle().setStyledByProgress(false).setProgressSegments(segments).setProgress(today.toInt().coerceAtMost(max))
-    .setProgressTrackerIcon(android.graphics.drawable.Icon.createWithResource(this,R.drawable.focus_status)))
+   if(plan!=null&&t.planStart!=null){
+    // The plan as one bar in the subject's colour; the tracker moves as time is spent on it.
+    val total=maxOf(plan.estimate,1);val spent=((t.now-t.planStart)/60000).toInt().coerceIn(0,total)
+    n.setStyle(Notification.ProgressStyle().setStyledByProgress(false)
+     .setProgressSegments(listOf(Notification.ProgressStyle.Segment(total).setColor(accent)))
+     .setProgress(spent).setProgressTrackerIcon(android.graphics.drawable.Icon.createWithResource(this,R.drawable.focus_status)))
+   }else n.setStyle(TodayGlance.progress(this,t).setProgressTrackerIcon(android.graphics.drawable.Icon.createWithResource(this,R.drawable.focus_status)))
   }
   fun action(key:String,title:String){
    val intent=Intent(this,FocusService::class.java).setAction(key).setData(android.net.Uri.parse("studygrid:focus/"+r.id+"/"+key)).putExtra("id",r.id)

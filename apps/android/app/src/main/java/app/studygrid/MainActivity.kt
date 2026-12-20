@@ -40,7 +40,14 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 class MainActivity:ComponentActivity(){
- override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent {MaterialTheme(typography=premiumTypography(),colorScheme=darkColorScheme(primary=Color(0xFFA78BFA),onPrimary=Color.White,background=Color.Black,onBackground=Color(0xFFF5F5F7),onSurface=Color(0xFFF5F5F7),onSurfaceVariant=Color(0xFFA1A1AA),surface=Color(0xFF151519),surfaceContainerHigh=Color(0xFF1C1C22),secondaryContainer=Color(0x47A78BFA),onSecondaryContainer=Color.White,outline=Color(0x33FFFFFF),outlineVariant=Color(0x1FFFFFFF))){StudyGrid((application as StudyApp).model)}}}
+ /** A widget's ▶ or the resting notification's button: start that plan. */
+ private fun handle(intent:android.content.Intent?){
+  val id=intent?.getStringExtra("startPlan")?:return;intent.removeExtra("startPlan")
+  val vm=(application as StudyApp).model;vm.plans.find{it.id==id}?.let(vm::startPlan)
+ }
+ override fun onNewIntent(intent:android.content.Intent){super.onNewIntent(intent);setIntent(intent);handle(intent)}
+ override fun onResume(){super.onResume();TodayGlance.soon(this,(application as StudyApp).model)}
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);handle(intent);setContent {MaterialTheme(typography=premiumTypography(),colorScheme=darkColorScheme(primary=Color(0xFFA78BFA),onPrimary=Color.White,background=Color.Black,onBackground=Color(0xFFF5F5F7),onSurface=Color(0xFFF5F5F7),onSurfaceVariant=Color(0xFFA1A1AA),surface=Color(0xFF151519),surfaceContainerHigh=Color(0xFF1C1C22),secondaryContainer=Color(0x47A78BFA),onSecondaryContainer=Color.White,outline=Color(0x33FFFFFF),outlineVariant=Color(0x1FFFFFFF))){StudyGrid((application as StudyApp).model)}}}
 }
 /** Off only in UI screenshot tests, whose clock would otherwise never go idle. */
 @JvmField internal var backgroundLoops=true

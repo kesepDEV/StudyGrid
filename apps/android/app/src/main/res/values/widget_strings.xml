@@ -1,0 +1,4 @@
+<resources>
+ <string name="w_small">오늘 공부 · 작게</string><string name="w_medium">오늘 공부 · 중간</string><string name="w_large">오늘 공부 · 크게</string>
+ <string name="w_bar">오늘 남은 시간 · 막대</string><string name="w_ring">오늘 남은 시간 · 링</string>
+</resources>

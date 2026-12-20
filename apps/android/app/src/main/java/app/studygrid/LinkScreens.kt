@@ -27,6 +27,7 @@ import kotlinx.coroutines.delay
 @Composable internal fun LinksMenu(activity:Activity,music:SpotifyLink,cal:CalendarLink,connect:()->Unit,vm:GridViewModel){
  val prefs=activity.getSharedPreferences("integration",0)
  var actions by remember{mutableStateOf(prefs.getBoolean("actions",true))}
+ var today by remember{mutableStateOf(prefs.getBoolean("today",true))}
  SectionTitle("Spotify");Text(music.label)
  Row{TextButton(onClick={music.stop();music.start(true)}){Text(if(music.enabled)"다시 연결" else "Spotify 연결")};if(music.enabled)TextButton(onClick=music::unlink){Text("연결 해제")}}
  HorizontalDivider();SectionTitle("Google Calendar");Text(cal.label)
@@ -36,6 +37,7 @@ import kotlinx.coroutines.delay
  Row{Checkbox(cal.overlay,{cal.overlay(it)});Text("기록 위에 일정 표시")}}
  HorizontalDivider();SectionTitle("집중 알림")
  Row{Switch(actions,{actions=it;prefs.edit().putBoolean("actions",it).apply();vm.refreshNotification()});Text("  알림에서 타이머 조작")}
+ Row{Switch(today,{today=it;prefs.edit().putBoolean("today",it).apply();vm.refreshNotification()});Text("  쉬는 중에도 오늘 계획 알림 (Now Bar)")}
  TextButton(onClick={activity.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,activity.packageName))}){Text("시스템 알림 설정")}
 }
 internal fun agendaTime(e:Agenda):String{

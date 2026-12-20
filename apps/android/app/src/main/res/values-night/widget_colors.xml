@@ -1,0 +1,5 @@
+<resources>
+ <color name="sg_ink">#FFF2F0FF</color><color name="sg_mute">#FFB3AED3</color><color name="sg_line">#1FFFFFFF</color>
+ <color name="sg_track">#1FFFFFFF</color><color name="sg_play_bg">#FFF2F0FF</color><color name="sg_play_fg">#FF17142A</color><color name="sg_chip">#26A78BFA</color>
+ <color name="sg_base">#FF17142A</color><color name="sg_glow_a">#578B5CF6</color><color name="sg_glow_b">#383B82F6</color><color name="sg_glow_c">#33EC4899</color>
+</resources>

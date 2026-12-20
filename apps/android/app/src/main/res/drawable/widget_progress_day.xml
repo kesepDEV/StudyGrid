@@ -1,0 +1,4 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+ <item android:id="@android:id/background"><shape><corners android:radius="3dp"/><solid android:color="@color/sg_track"/></shape></item>
+ <item android:id="@android:id/progress"><clip><shape><corners android:radius="3dp"/><gradient android:startColor="#FFA78BFA" android:endColor="#FF60A5FA"/></shape></clip></item>
+</layer-list>
