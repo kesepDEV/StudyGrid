@@ -1,9 +1,10 @@
 import WidgetKit
+import UIKit
 import SwiftUI
 import ActivityKit
 
 @main struct StudyGridWidgets: WidgetBundle {
-    var body: some Widget { FocusLiveActivity(); TodayWidget() }
+    var body: some Widget { FocusLiveActivity(); TodayWidget(); RemainingBarWidget(); RemainingRingWidget() }
 }
 
 private extension Color {
@@ -166,23 +167,45 @@ struct TodayWidget: Widget {
     }
 }
 
-private let ink = Color(red: 0.110, green: 0.106, blue: 0.180)
-private let mute = Color(red: 0.357, green: 0.345, blue: 0.451)
-private let line = Color(red: 0.110, green: 0.106, blue: 0.180).opacity(0.10)
-private let indigo = Color(hex: "#6366F1")
+/// Light and dark at once: the system picks per widget as the Home Screen switches.
+private func dynamic(_ light: UIColor, _ dark: UIColor) -> Color { Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light }) }
+private func rgb(_ hex: UInt32, _ a: CGFloat = 1) -> UIColor { UIColor(red: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: a) }
+private let ink = dynamic(rgb(0x1C1B2E), rgb(0xF2F0FF))
+private let mute = dynamic(rgb(0x5B5873), rgb(0xB3AED3))
+private let line = dynamic(rgb(0x1C1B2E, 0.10), rgb(0xFFFFFF, 0.12))
+private let paper = dynamic(rgb(0xFFFFFF), rgb(0x17142A))
+/// A subject colour, a step lighter on the dark backdrop so it reads.
+private func vivid(_ hex: String) -> Color {
+    var v: UInt64 = 0; Scanner(string: hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))).scanHexInt64(&v)
+    let base = rgb(UInt32(v & 0xFFFFFF))
+    var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0; base.getRed(&r, green: &g, blue: &b, alpha: &a)
+    let light = UIColor(red: r + (1 - r) * 0.28, green: g + (1 - g) * 0.28, blue: b + (1 - b) * 0.28, alpha: 1)
+    return dynamic(base, light)
+}
+private let indigo = vivid("#6366F1")
 
 /// The same dreamy purple · blue · pink as the app's home, kept light so the text reads.
 struct WidgetBackdrop: View {
     @Environment(\.widgetFamily) var family
+    @Environment(\.colorScheme) var scheme
     var body: some View {
         switch family {
         case .accessoryCircular, .accessoryRectangular, .accessoryInline: AccessoryWidgetBackground()
         default:
-            ZStack {
-                Color.white.opacity(0.9)
-                RadialGradient(colors: [Color(hex: "#A78BFA").opacity(0.32), .clear], center: .topLeading, startRadius: 0, endRadius: 240)
-                RadialGradient(colors: [Color(hex: "#60A5FA").opacity(0.24), .clear], center: .topTrailing, startRadius: 0, endRadius: 260)
-                RadialGradient(colors: [Color(hex: "#F472B6").opacity(0.24), .clear], center: .bottomTrailing, startRadius: 0, endRadius: 240)
+            if scheme == .dark {
+                ZStack {
+                    Color(hex: "#17142A")
+                    RadialGradient(colors: [Color(hex: "#8B5CF6").opacity(0.34), .clear], center: .topLeading, startRadius: 0, endRadius: 240)
+                    RadialGradient(colors: [Color(hex: "#3B82F6").opacity(0.22), .clear], center: .topTrailing, startRadius: 0, endRadius: 260)
+                    RadialGradient(colors: [Color(hex: "#EC4899").opacity(0.20), .clear], center: .bottomTrailing, startRadius: 0, endRadius: 240)
+                }
+            } else {
+                ZStack {
+                    Color.white.opacity(0.9)
+                    RadialGradient(colors: [Color(hex: "#A78BFA").opacity(0.32), .clear], center: .topLeading, startRadius: 0, endRadius: 240)
+                    RadialGradient(colors: [Color(hex: "#60A5FA").opacity(0.24), .clear], center: .topTrailing, startRadius: 0, endRadius: 260)
+                    RadialGradient(colors: [Color(hex: "#F472B6").opacity(0.24), .clear], center: .bottomTrailing, startRadius: 0, endRadius: 240)
+                }
             }
         }
     }
@@ -247,7 +270,7 @@ private struct FocusTime: View {
 
 private struct SubjectDot: View {
     let color: String, size: CGFloat
-    var body: some View { Circle().fill(Color(hex: color)).frame(width: size, height: size) }
+    var body: some View { Circle().fill(vivid(color)).frame(width: size, height: size) }
 }
 
 struct TodayWidgetView: View {
@@ -318,7 +341,7 @@ private struct SmallRest: View {
 private struct SmallFocus: View {
     let t: Today
     var body: some View {
-        let tint = Color(hex: t.s.running?.color ?? "#6366f1")
+        let tint = vivid(t.s.running?.color ?? "#6366f1")
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) { SubjectDot(color: t.s.running?.color ?? "#6366f1", size: 8); Text(t.s.running?.name ?? "공부").font(.system(size: 13, weight: .semibold)).lineLimit(1) }
             Text(t.s.plan ?? "집중 중").font(.system(size: 12)).foregroundStyle(mute).lineLimit(1).padding(.top, 2)
@@ -346,7 +369,7 @@ private struct SubjectRings: View {
             if list.isEmpty { Ring(value: t.fraction, color: indigo, width: 7) }
             ForEach(Array(list.enumerated()), id: \.offset) { i, it in
                 let value = (it.goal ?? 0) > 0 ? Double(it.minutes) / Double(it.goal!) : (t.minutes > 0 ? Double(it.minutes) / Double(t.minutes) : 0)
-                Ring(value: value, color: Color(hex: it.color), width: 6).padding(CGFloat(i) * 8)
+                Ring(value: value, color: vivid(it.color), width: 6).padding(CGFloat(i) * 8)
             }
             VStack(spacing: 0) {
                 Text(shortHM(t.minutes)).font(.system(size: 17, weight: .semibold, design: .rounded))
@@ -362,13 +385,13 @@ private struct UpcomingRow: View {
     var body: some View {
         HStack(spacing: 8) {
             Text(clock(u.time)).font(.system(size: 11).monospacedDigit()).foregroundStyle(mute).frame(width: 34, alignment: .leading)
-            Capsule().fill(Color(hex: u.color)).frame(width: 3, height: 20)
+            Capsule().fill(vivid(u.color)).frame(width: 3, height: 20)
             Text(u.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
             Spacer(minLength: 4)
             if detail { Text(u.detail).font(.system(size: 11)).foregroundStyle(mute).lineLimit(1) }
             if let id = u.planId, let url = URL(string: "studygrid://start?plan=" + id) {
                 Link(destination: url) {
-                    Image(systemName: "play.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(.white).frame(width: 24, height: 24).background(ink, in: Circle())
+                    Image(systemName: "play.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(paper).frame(width: 24, height: 24).background(ink, in: Circle())
                 }
                 .accessibilityLabel(u.title + " 시작")
             }
@@ -405,7 +428,7 @@ private struct MediumRest: View {
 private struct MediumFocus: View {
     let t: Today
     var body: some View {
-        let tint = Color(hex: t.s.running?.color ?? "#6366f1")
+        let tint = vivid(t.s.running?.color ?? "#6366f1")
         HStack(spacing: 16) {
             ZStack {
                 Ring(value: t.planFraction ?? t.fraction, color: tint, width: 8)
@@ -450,7 +473,7 @@ private struct Ribbon: View {
                 ZStack(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 6, style: .continuous).fill(ink.opacity(0.06))
                     ForEach(Array(t.runs.enumerated()), id: \.offset) { _, r in
-                        Rectangle().fill(Color(hex: r.color)).frame(width: max(1.5, CGFloat(r.to - r.from) * w)).offset(x: CGFloat(r.from) * w)
+                        Rectangle().fill(vivid(r.color)).frame(width: max(1.5, CGFloat(r.to - r.from) * w)).offset(x: CGFloat(r.from) * w)
                     }
                     Rectangle().fill(ink).frame(width: 2).offset(x: slot * w - 1)
                 }
@@ -480,7 +503,7 @@ private struct LargeToday: View {
                     FocusTime(s: t.s).font(.system(size: 15, weight: .medium, design: .rounded)).monospacedDigit().multilineTextAlignment(.trailing).frame(width: 80, alignment: .trailing)
                 }
                 .padding(.horizontal, 10).padding(.vertical, 7)
-                .background(Color(hex: t.s.running?.color ?? "#6366f1").opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(vivid(t.s.running?.color ?? "#6366f1").opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             Ribbon(t: t)
             if !t.subjects.isEmpty {
@@ -554,5 +577,133 @@ private struct LockInline: View {
         } else {
             Text("오늘 공부 " + hm(t.minutes))
         }
+    }
+}
+
+// MARK: Time left today
+
+struct RemainingEntry: TimelineEntry { let date: Date; let snap: WidgetSnapshot? }
+
+/// One entry a minute for three hours: the count, the bar and the line move without the app.
+struct RemainingProvider: TimelineProvider {
+    func placeholder(in context: Context) -> RemainingEntry { RemainingEntry(date: .now, snap: nil) }
+    func getSnapshot(in context: Context, completion: @escaping (RemainingEntry) -> Void) { completion(RemainingEntry(date: .now, snap: WidgetSnapshot.load())) }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<RemainingEntry>) -> Void) {
+        let snap = WidgetSnapshot.load()
+        let start = Calendar.current.date(bySetting: .second, value: 0, of: .now) ?? .now
+        let minute = Calendar.current.dateInterval(of: .minute, for: .now)?.start ?? start
+        let entries = (0..<180).map { RemainingEntry(date: minute.addingTimeInterval(Double($0) * 60), snap: snap) }
+        completion(Timeline(entries: entries, policy: .atEnd))
+    }
+}
+
+struct RemainingBarWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "remaining-bar", provider: RemainingProvider()) { e in
+            RemainingBarView(entry: e).foregroundStyle(ink).containerBackground(for: .widget) { WidgetBackdrop() }.widgetURL(URL(string: "studygrid://today"))
+        }
+        .configurationDisplayName("오늘 남은 시간 · 막대")
+        .description("자정까지 남은 시간과 지금에 맞는 한마디")
+        .supportedFamilies([.systemSmall])
+    }
+}
+
+struct RemainingRingWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "remaining-ring", provider: RemainingProvider()) { e in
+            RemainingRingView(entry: e).foregroundStyle(ink).containerBackground(for: .widget) { WidgetBackdrop() }.widgetURL(URL(string: "studygrid://today"))
+        }
+        .configurationDisplayName("오늘 남은 시간 · 링")
+        .description("자정까지 남은 시간을 링으로, 지금에 맞는 한마디와 함께")
+        .supportedFamilies([.systemSmall])
+    }
+}
+
+private func minutesLeft(_ now: Date) -> Int {
+    let end = Calendar.current.startOfDay(for: now).addingTimeInterval(86400)
+    return max(0, Int(end.timeIntervalSince(now) / 60))
+}
+
+/// The assistant's line: by the hour, today's goal, what is next and whether a session is running.
+/// The pick holds for half an hour (same rules as the Android widgets).
+private func assistantLine(_ s: WidgetSnapshot?, _ now: Date) -> String {
+    let h = Calendar.current.component(.hour, from: now)
+    let fresh = s.map { $0.day == TodayWidgetView.key(now) } ?? false
+    let minutes = fresh ? (s?.todayMinutes ?? 0) : 0, goal = s?.goalMinutes ?? 0
+    let goalLeft = max(0, goal - minutes), dayLeft = minutesLeft(now)
+    let next = (s?.upcoming ?? []).first { u in u.time.map { Calendar.current.isDate($0, inSameDayAs: now) && $0.addingTimeInterval(u.event ? 1800 : 3600) > now } ?? fresh }
+    let soon = next?.time.map { $0.timeIntervalSince(now) >= 0 && $0.timeIntervalSince(now) <= 45 * 60 } ?? false
+    let subject = s?.running?.name ?? "공부"
+    let elapsed = s?.runningStart.map { Int(now.timeIntervalSince($0) / 60) } ?? 0
+    let pool: [String]
+    if s?.running != nil && s?.runningPaused == true {
+        pool = ["잠깐 쉬는 중이에요. 다시 시작할 땐 천천히.", "쉬는 것도 계획이에요. 5분 뒤에 이어가요."]
+    } else if s?.running != nil {
+        pool = ["\(subject) 집중 중. 이 흐름 그대로 가요.", "지금 잘 되고 있어요. 물 한 잔은 챙겨요.", "\(subject) \(hm(elapsed))째예요. 끝나면 5분 쉬어요."]
+    } else if soon, let n = next {
+        pool = ["곧 \(clock(n.time)) \(n.title). 미리 준비해둘까요?", "\(clock(n.time)) \(n.title)까지 조금 남았어요. 짧게 복습 하나?"]
+    } else if goal > 0 && goalLeft == 0 && h >= 12 {
+        pool = ["오늘 목표 달성! 남은 시간은 여유 있게.", "목표 끝냈어요. 오늘은 가볍게 복습만 해도 충분해요."]
+    } else if h < 5 {
+        pool = ["늦었어요. 오늘은 여기까지 하고 자요.", "잠도 공부예요. 내일 아침에 이어가요."]
+    } else if h < 9 {
+        pool = ["좋은 아침이에요. 첫 블록은 가볍게 시작해요.", "아침 머리가 제일 맑아요. 어려운 과목 먼저 해볼까요?"]
+    } else if h < 12 {
+        pool = ["오전이 아직 남았어요. 한 블록 더 할 수 있어요.", "점심 전에 한 과목 끝내볼까요?"]
+    } else if h < 14 {
+        pool = ["점심 지났어요. 오후 첫 블록 시작해볼까요?", "식곤증 오기 전에 가벼운 과목부터 해요."]
+    } else if h < 18 {
+        pool = ["오후가 길어요. " + (next.map { "\($0.title) 한 블록이면 딱이에요." } ?? "한 블록이면 딱이에요."), "하루의 절반이 지났어요. 남은 시간 충분해요."]
+    } else if h < 21 {
+        pool = goalLeft > 0 ? ["저녁이에요. 오늘 목표까지 \(hm(goalLeft)) 남았어요.", "저녁 먹고 한 번 더 집중해봐요."] : ["저녁이에요. 오늘 한 만큼 잘하고 있어요.", "저녁엔 복습이 잘 들어가요."]
+    } else if h < 23 {
+        if goalLeft > 0 && goalLeft <= dayLeft - 60 { pool = ["목표까지 \(hm(goalLeft)). 오늘 안에 충분히 끝나요.", "조금만 더 하면 오늘 목표예요."] }
+        else if goalLeft > 0 { pool = ["목표는 내일로 넘겨도 괜찮아요. 오늘 한 만큼 잘했어요.", "남은 건 내일 계획에 옮겨둘까요?"] }
+        else { pool = ["오늘 정말 잘했어요. 이제 정리할 시간.", "오늘 기록 한 번 보고 마무리해요."] }
+    } else {
+        pool = ["오늘 수고했어요. 내일 계획만 잡고 자요.", "자정까지 \(hm(dayLeft)). 오늘은 여기서 마무리해요."]
+    }
+    return pool[Int(now.timeIntervalSince1970 / 1800) % pool.count]
+}
+
+private struct RemainingBarView: View {
+    let entry: RemainingEntry
+    var body: some View {
+        let left = minutesLeft(entry.date)
+        VStack(alignment: .leading, spacing: 0) {
+            Text("오늘 남은 시간").font(.system(size: 12, weight: .semibold)).foregroundStyle(mute)
+            bigHM(left, 32).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 4)
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(ink.opacity(0.08))
+                    Capsule().fill(LinearGradient(colors: [vivid(left < 120 ? "#A78BFA" : "#A78BFA"), vivid(left < 120 ? "#F472B6" : "#60A5FA")], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: max(6, g.size.width * (1 - Double(left) / 1440)))
+                }
+            }
+            .frame(height: 6).padding(.top, 10)
+            HStack { Text("지금 " + clock(entry.date)); Spacer(); Text("자정까지") }.font(.system(size: 10)).foregroundStyle(mute).padding(.top, 4)
+            Spacer(minLength: 0)
+            Text(assistantLine(entry.snap, entry.date)).font(.system(size: 12, weight: .medium)).lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+private struct RemainingRingView: View {
+    let entry: RemainingEntry
+    var body: some View {
+        let left = minutesLeft(entry.date)
+        VStack(spacing: 0) {
+            ZStack {
+                Ring(value: Double(left) / 1440, color: vivid(left < 120 ? "#F472B6" : "#8B5CF6"), width: 8)
+                VStack(spacing: 2) {
+                    Text(shortHM(left)).font(.system(size: 22, weight: .semibold, design: .rounded))
+                    Text("남음").font(.system(size: 10)).foregroundStyle(mute)
+                }
+            }
+            .frame(width: 88, height: 88)
+            Spacer(minLength: 4)
+            Text(assistantLine(entry.snap, entry.date)).font(.system(size: 12, weight: .medium)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
+        }
+        .frame(maxWidth: .infinity)
     }
 }
