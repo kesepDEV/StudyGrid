@@ -22,6 +22,7 @@ const paths:Record<string,string>={
  erase:'M8 20h12M5.5 14.5l8-8a2 2 0 0 1 2.8 0l1.2 1.2a2 2 0 0 1 0 2.8L11 17H8z',
  left:'M15 5l-7 7 7 7',
  right:'M9 5l7 7-7 7',
+ cloud:'M7 18a4.2 4.2 0 0 1-1-8.3 6 6 0 0 1 11.4-1.2A4.6 4.6 0 0 1 17.5 18z',
 };
 export function Icon({name,size=20}:{name:string;size?:number}){
  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]}/></svg>;

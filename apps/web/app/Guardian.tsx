@@ -5,7 +5,7 @@ import type {Data} from '../../../shared/backup';
 import type {Presence} from '../lib/presence';
 import {project} from '../lib/backup';
 import {cellKey,dayKey,totals,withRunning} from '../lib/model';
-import {DashGoals,DashHours,TodayTimeline} from './dashboard';
+import {DashStudy,TodayTimeline} from './dashboard';
 import {RecordList} from './Workspace';
 import {TodayRing,hm} from './views';
 import {enablePush,pushSupported,testPush} from '../lib/push';
@@ -124,7 +124,7 @@ export function ParentHome({g,now}:{g:G;now:number}){
    </section>
    <div className="today-grid dash-grid">
     <TodayTimeline planner={{plans:sel.data.plans,goals:sel.data.goals,calendarLinks:[]}} rows={[]} now={now} today={today} subjects={v.store.subjects} next={v.plans.find(p=>!p.done)} activePlan={v.running?.plan||undefined} start={()=>{}} toggle={()=>{}} add={()=>{}} calendarStatus="미연결" readOnly/>
-    <div className="stack"><DashGoals subjects={v.store.subjects.filter(s=>!s.archived)} goals={sel.data.goals} minutes={v.minutes} edit={()=>{}}/><DashHours cells={v.store.cells} day={today} subjects={v.store.subjects} now={now}/></div>
+    <div className="stack"><DashStudy subjects={v.store.subjects.filter(s=>!s.archived)} goals={sel.data.goals} minutes={v.minutes} ribbon={Array.from({length:288},(_,i)=>v.store.subjects.find(x=>x.id===v.store.cells[today+':'+i]?.subject)?.color||null)} now={now} edit={()=>{}}/></div>
    </div>
    <Upcoming plans={sel.data.plans} subjects={v.store.subjects} today={today}/>
    <section className="glass dash-card"><div className="dash-head"><h2>시간순 학습 기록</h2></div><RecordList store={v.store} day={today}/></section>
