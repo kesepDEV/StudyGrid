@@ -43,6 +43,8 @@ class UiShotTest{
   }
   shot("today")
   tab("계획");shot("plan")
+  rule.onAllNodesWithText("월간").onFirst().performClick();rule.waitForIdle();shot("plan-month")
+  rule.onAllNodesWithText("일간").onFirst().performClick();rule.waitForIdle()
   tab("기록");shot("record")
   tab("분석");shot("stats")
   tab("설정");shot("settings")
