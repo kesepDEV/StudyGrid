@@ -123,15 +123,6 @@ import java.time.format.DateTimeFormatter
 /** 142 → "2:22". */
 internal fun stopwatchMinutes(m:Long)="${m/60}:"+"%02d".format(m%60)
 
-@Composable internal fun Trend(vm:GridViewModel, day:LocalDate, period:Int){
- val values=(period-1 downTo 0).map {vm.grid.totals(day.minusDays(it.toLong()).toString()).values.sum()}
- val peak=values.maxOrNull()?.coerceAtLeast(1)?:1
- Row(Modifier.fillMaxWidth().height(62.dp),horizontalArrangement=Arrangement.spacedBy(3.dp),verticalAlignment=Alignment.Bottom){
-  values.forEach { Box(Modifier.weight(1f).height((2+58*it/peak).dp).background(MaterialTheme.colorScheme.primary)) }
- }
- Text("${day.minusDays(period.toLong()-1)} ~ $day · 최대 ${peak.takeIf {values.any {it>0}}?:0}분")
-}
-
 @Composable internal fun AmbientDisplay(vm:GridViewModel,now:Long,music:SpotifyLink,events:List<Agenda>,calendarStatus:String,exit:()->Unit){
  val view=LocalView.current
  val activity=androidx.compose.ui.platform.LocalContext.current as android.app.Activity

@@ -98,7 +98,9 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
  LaunchedEffect(courses){if(selected!=null && courses.none{it.id==selected})selected=courses.firstOrNull()?.id}
  val daily=grid.millis(day.toString())
  var ambient by remember { mutableStateOf(false) }
- LaunchedEffect(visible,ambient,vm.ambientLow){if(visible&&backgroundLoops)while(true){now=System.currentTimeMillis();delay(if(ambient&&vm.ambientLow)60000-now%60000 else 1000)}}
+ // The root clock ticks every second only while something shows seconds (a running session, Ambient);
+ // otherwise once a minute, so an idle Today screen is not recomposed sixty times a minute.
+ LaunchedEffect(visible,ambient,vm.ambientLow,vm.running!=null){if(visible&&backgroundLoops)while(true){now=System.currentTimeMillis();delay(if(ambient&&vm.ambientLow||!ambient&&vm.running==null)60000-now%60000 else 1000)}}
  var focusOpen by remember { mutableStateOf(false) }
  val haze=remember{dev.chrisbanes.haze.HazeState()}
  val music=remember(activity){SpotifyLink(activity)}

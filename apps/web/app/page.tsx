@@ -1,7 +1,7 @@
 'use client';
 import {DockSettings,useDockOptions} from './DockSettings';
 import {useCalendar,CalendarPanel,StudyAgenda,plannedSlots} from './Calendar';
-import {BackupPanel} from './BackupPanel';
+import dynamic from 'next/dynamic';
 import {readLocal,writeLocal,snapshot,project,commit} from '../lib/backup';
 import {SpotifyPlayer} from './SpotifyPlayer';
 import {DayActivity, RecordList, Sidebar} from './Workspace';
@@ -10,14 +10,17 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {cellKey,dayKey,defaults,duration,emptyStore,paint,Running,stopTimer,Store,totals,withRunning} from '../lib/model';
 import {Planner,GoalSummary,emptyPlanner,Plan,PlannerData,ambientDefaults,ambientItems,AmbientSettings} from './planner';
 import {JumpToHour} from './controls';
-import {Ambient,stopwatch} from './ambient';
+import {stopwatch,onboarded} from '../lib/clock';
+// Loaded on demand: rarely shown on a normal day, so they stay out of the first download.
+const Ambient=dynamic(()=>import('./ambient').then(m=>m.Ambient),{ssr:false});
+const Onboarding=dynamic(()=>import('./Onboarding').then(m=>m.Onboarding),{ssr:false});
+const BackupPanel=dynamic(()=>import('./BackupPanel').then(m=>m.BackupPanel),{ssr:false});
 import {FocusView,Icon,PlayGlyph,TodayRing,hm} from './views';
 import {announce,decide,deviceId,latest,type Presence} from '../lib/presence';
 import {DashStudy,DashWeek,MiniFocus,TodayTimeline} from './dashboard';
 import {assistantLine} from '../lib/assistant';
 import {GuardianSettings,ParentHome,useGuardian} from './Guardian';
 import {LiveInbox} from './Live';
-import {Onboarding,onboarded} from './Onboarding';
 import {WeeklyReport} from './WeeklyReport';
 import {googleAuth} from '../lib/google-auth';
 import {exchangeChanges} from '../lib/sync';
@@ -38,7 +41,8 @@ export default function Home(){
  function savePlan(value:PlannerData){try{writeLocal(plannerKey,value,user);setPlanner(value);}catch{setError('계획을 저장하지 못했습니다.');}}
  function startPlan(plan:Plan){if(plan.done||runningRef.current?.planId===plan.id)return;setSelected(plan.subject);beginRunning(plan.subject,plan.id);if(location.hash!=='#focus')history.pushState({focus:true},'','#focus');setFocusOpen(true);}
  const [lowPower,setLowPower]=useState(false),[ambientOpen,setAmbientOpen]=useState(false),[focusOpen,setFocusOpen]=useState(false),[remote,setRemote]=useState<Presence|null>(null),[notice,setNotice]=useState('');
- const slow=useRef(false);slow.current=ambientOpen&&lowPower;
+ // The page clock ticks every second only while something shows seconds (a running session, Ambient); otherwise on the minute.
+ const slow=useRef(false);slow.current=ambientOpen?lowPower:!running;
  const g=useGuardian(user),parentMode=g.parent;
  // First-run tutorial (학생/보호자); reopened from settings.
  const [tutorial,setTutorial]=useState(false);

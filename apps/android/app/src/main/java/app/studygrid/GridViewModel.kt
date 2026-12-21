@@ -75,7 +75,6 @@ class GridViewModel(app:Application):AndroidViewModel(app) {
  var visible by mutableStateOf(defaultVisibility()); private set
  private fun defaultVisibility() = ambientItems.keys.associateWith { true }
  internal var calendarLinks by mutableStateOf(org.json.JSONArray());private set
- internal fun linkPlan(link:org.json.JSONObject){calendarLinks=org.json.JSONArray((0 until calendarLinks.length()).map{calendarLinks.getJSONObject(it)}.filter{it.getString("plan")!=link.getString("plan")}+link);savePlanner()}
  private fun loadPlanner() {
   val root = runCatching { PlannerStorage(getApplication(), user).read() }.getOrElse { org.json.JSONObject() }
   calendarLinks=root.optJSONArray("calendarLinks")?:org.json.JSONArray()
