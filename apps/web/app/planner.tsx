@@ -15,8 +15,9 @@ export function GoalSummary({data,store,day}:{data:PlannerData;store:Store;day:s
   return <div className="goal-bar" key={s.id}><div><span><i style={{background:s.color}}/>{s.name}</span><small>{actual} / {goal}분 · {Math.round(actual/goal*100)}%</small></div><div className="bar"><b style={{width:Math.min(100,actual/goal*100)+'%',background:s.color}}/></div></div>;
  })}</div>;
 }
-export function Planner({sessions,data,save,subjects,day,today,focus,running}:{data:PlannerData;save:(value:PlannerData)=>void;subjects:Subject[];day:string;today:boolean;focus:(plan:Plan)=>void;running:boolean;sessions?:import("../../../shared/backup").Session[]}){
- const [week,setWeek]=useState(false),[title,setTitle]=useState(''),[subject,setSubject]=useState(''),[estimate,setEstimate]=useState('30'),[target,setTarget]=useState('0');
+export function Planner({sessions,data,save,subjects,day,choose,minutesOf,today,focus,running}:{data:PlannerData;save:(value:PlannerData)=>void;subjects:Subject[];day:string;choose?:(day:string)=>void;minutesOf?:(day:string)=>number;today:boolean;focus:(plan:Plan)=>void;running:boolean;sessions?:import("../../../shared/backup").Session[]}){
+ // 'day' · 'week' · 'month' (the month grid picks the day whose plans are listed under it)
+ const [mode,setMode]=useState<'day'|'week'|'month'>('day'),week=mode==='week',[title,setTitle]=useState(''),[subject,setSubject]=useState(''),[estimate,setEstimate]=useState('30'),[target,setTarget]=useState('0');
  const [startTime,setStartTime]=useState('');
  const sheet=useRef<HTMLDialogElement>(null),[editing,setEditing]=useState<Plan|null>(null);
  function openEditor(plan:Plan|null){setEditing(plan);setStartTime(plan?.startTime||'');setTitle(plan?.title||'');setSubject(plan?.subject||subjects[0]?.id||'');setEstimate(String(plan?.estimate||30));setTarget(String(plan?.target||0));sheet.current?.showModal();}
@@ -28,15 +29,17 @@ export function Planner({sessions,data,save,subjects,day,today,focus,running}:{d
  const update=(id:string,changes:Partial<Plan>)=>save({...data,plans:data.plans.map(p=>p.id===id?{...p,...changes}:p)});
  return <section className="glass plan-panel">
   <h2>{today?'오늘의 학습 계획':'학습 계획'}</h2>
-  {!today&&<div className="plan-actions"><div className="segmented"><button aria-pressed={!week} onClick={()=>setWeek(false)}>일간</button><button aria-pressed={week} onClick={()=>setWeek(true)}>주간</button></div><span>{start} ~ {end}</span></div>}
+  {!today&&<div className="plan-actions"><div className="segmented" role="group" aria-label="보기">{([['day','일간'],['week','주간'],['month','월간']] as const).map(([v,l])=><button key={v} aria-pressed={mode===v} onClick={()=>setMode(v)}>{l}</button>)}</div>{mode==='week'&&<span>{start} ~ {end}</span>}</div>}
+  {!today&&mode==='month'&&<MonthGrid plans={data.plans} subjects={subjects} day={day} choose={d=>choose?.(d)} minutesOf={minutesOf}/>}
+  {!today&&mode==='month'&&<h3 className="month-day">{new Date(day+'T12:00:00').toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'})}{minutesOf&&<small> · 공부 {Math.floor(minutesOf(day)/60)}시간 {Math.round(minutesOf(day))%60}분</small>}</h3>}
   <div className="plan-summary"><p>{plans.filter(p=>p.done).length} / {plans.length} 완료</p><button className="glass-button" onClick={()=>openEditor(null)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>계획 추가</button></div>
   {plans.length===0&&<p className="empty">선택한 기간에 등록된 학습 계획이 없어요.</p>}
   {plans.map(p=>{const color=subjects.find(s=>s.id===p.subject)?.color||'#a78bfa',spent=p.actualSeconds+(sessions||[]).filter(s=>s.plan===p.id).flatMap(s=>s.spans).reduce((a,v)=>a+v[1],0)/1000;return <article className="plan-item" data-done={p.done||undefined} key={p.id}>
    <button className="plan-check" aria-pressed={p.done} aria-label={p.done?'미완료로 변경':'완료'} onClick={()=>update(p.id,{done:!p.done})} style={{['--c' as string]:color}}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
    <div className="plan-body">
     <strong><i style={{background:color}}/>{p.title}</strong>
-    <p>{!today&&p.day+' · '}{p.startTime&&p.startTime+' · '}{subjects.find(s=>s.id===p.subject)?.name} · 예상 {p.estimate}분 · 실제 {Math.floor(spent/60)}분 {Math.floor(spent)%60}초</p>
-    {p.target>0&&<div className="plan-progress"><div className="bar"><b style={{width:Math.min(100,p.progress/p.target*100)+'%',background:color}}/></div><label>진도 <input aria-label="풀거나 읽은 수량" type="number" inputMode="numeric" min="0" max={p.target} value={p.progress} onChange={e=>update(p.id,{progress:Math.max(0,Math.min(p.target,Number(e.target.value)||0))})}/> / {p.target}</label></div>}
+    <p>{[week?new Date(p.day+'T12:00:00').toLocaleDateString('ko-KR',{month:'numeric',day:'numeric',weekday:'short'}):'',p.startTime,subjects.find(s=>s.id===p.subject)?.name,p.estimate+'분',spent>=60?Math.floor(spent/60)+'분 함':''].filter(Boolean).join(' · ')}</p>
+    {p.target>0&&<div className="plan-progress"><div className="bar"><b style={{width:Math.min(100,p.progress/p.target*100)+'%',background:color}}/></div><div className="stepper"><button className="glass-button round" aria-label="진도 하나 빼기" onClick={()=>update(p.id,{progress:Math.max(0,p.progress-1)})}>−</button><output aria-label="진도">{p.progress}/{p.target}</output><button className="glass-button round" aria-label="진도 하나 더하기" onClick={()=>update(p.id,{progress:Math.min(p.target,p.progress+1)})}>+</button></div></div>}
     <div className="plan-actions">{!today&&<button className="text" onClick={()=>openEditor(p)}>수정</button>}{!p.done&&<button className="text" onClick={()=>{const d=new Date(p.day+'T12:00:00');d.setDate(d.getDate()+1);update(p.id,{day:dayKey(d),carriedFrom:p.day});}}>다음 날로 이월</button>}</div>
    </div>
    <button className="tinted round plan-play" aria-label={p.title+' 집중 시작'} disabled={running||p.done} onClick={()=>focus(p)}><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg></button>
@@ -53,4 +56,25 @@ export function Planner({sessions,data,save,subjects,day,today,focus,running}:{d
    {subjects.map(s=><label className="goal-row" key={s.id}>{s.name} <input aria-label={s.name+' 목표 시간'} type="number" inputMode="numeric" min="0" max="1440" value={data.goals[s.id]||0} onChange={e=>save({...data,goals:{...data.goals,[s.id]:Math.min(1440,Math.max(0,Number(e.target.value)||0))}})}/> 분</label>)}
   </>}
  </section>;
+}
+
+/** The month at a glance: up to three plans a day (title on wide screens, bar on narrow), a check when every plan of a past day is done. */
+export function MonthGrid({plans,subjects,day,choose,minutesOf}:{plans:Plan[];subjects:Subject[];day:string;choose:(day:string)=>void;minutesOf?:(day:string)=>number}){
+ const [month,setMonth]=useState(day.slice(0,7));
+ const [y,m]=month.split('-').map(Number),first=new Date(y,m-1,1),days=new Date(y,m,0).getDate(),lead=first.getDay(),today=dayKey();
+ const inMonth=plans.filter(p=>p.day.startsWith(month)),byDay:Record<string,Plan[]>={};
+ for(const p of inMonth)(byDay[p.day]||=[]).push(p);
+ const studied=minutesOf?Array.from({length:days},(_,i)=>minutesOf(`${month}-${String(i+1).padStart(2,'0')}`)).reduce((a,b)=>a+b,0):0;
+ const shift=(n:number)=>{const d=new Date(y,m-1+n,1);setMonth(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`)};
+ const color=(id:string)=>subjects.find(s=>s.id===id)?.color||'#a78bfa';
+ return <div className="month">
+  <div className="month-head"><button className="glass-button round" aria-label="이전 달" onClick={()=>shift(-1)}>‹</button><div><strong>{y}년 {m}월</strong><small>계획 {inMonth.length}개 · 완료 {inMonth.filter(p=>p.done).length}{minutesOf?` · 공부 ${Math.floor(studied/60)}시간`:''}</small></div><button className="glass-button round" aria-label="다음 달" onClick={()=>shift(1)}>›</button><button className="glass-button" onClick={()=>{setMonth(today.slice(0,7));choose(today)}}>오늘</button></div>
+  <div className="month-week">{'일월화수목금토'.split('').map(d=><span key={d}>{d}</span>)}</div>
+  <div className="month-days">{Array.from({length:lead},(_,i)=><span key={'x'+i}/>)}{Array.from({length:days},(_,i)=>{const key=`${month}-${String(i+1).padStart(2,'0')}`,list=(byDay[key]||[]).sort((a,b)=>(a.startTime||'99').localeCompare(b.startTime||'99')),all=list.length>0&&list.every(p=>p.done)&&key<=today;
+   return <button key={key} className="month-day-cell" aria-pressed={key===day} data-today={key===today||undefined} data-weekday={(lead+i)%7} aria-label={`${m}월 ${i+1}일 계획 ${list.length}개${all?' 모두 완료':''}`} onClick={()=>choose(key)}>
+    <span className="num">{i+1}{all&&<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>}</span>
+    {list.slice(0,3).map(p=><span key={p.id} className="month-plan" data-done={p.done||undefined} style={{['--c' as string]:color(p.subject)}}><i/>{p.title}</span>)}
+    {list.length>3&&<small>+{list.length-3}</small>}
+   </button>})}</div>
+ </div>;
 }

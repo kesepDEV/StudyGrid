@@ -24,12 +24,6 @@ internal val accent=Color(0xFFB8A5FF)
 internal enum class Finish {Light,Regular,Dense}
 internal fun Modifier.glassSkin(finish:Finish):Modifier=liquidGlass(RoundedCornerShape(when(finish){Finish.Light->14.dp;Finish.Regular->24.dp;Finish.Dense->28.dp}))
 @Composable internal fun SectionTitle(text:String)=Text(text,fontSize=17.sp,fontWeight=FontWeight.SemiBold,color=ink)
-@Composable internal fun TopBar(status:String,click:()->Unit){
- Row(Modifier.fillMaxWidth().heightIn(min=42.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-  Row(verticalAlignment=Alignment.CenterVertically){Text("▦ ",color=accent,fontSize=19.sp);Text("StudyGrid",fontWeight=FontWeight.SemiBold,fontSize=16.sp)}
-  Box(Modifier.glassSkin(Finish.Light).clickable(onClick=click).padding(horizontal=12.dp,vertical=7.dp)){Text("◌  "+status,style=MaterialTheme.typography.bodySmall)}
- }
-}
 @Composable internal fun MenuRow(title:String,detail:String="",click:()->Unit){
  Row(Modifier.fillMaxWidth().clickable(onClick=click).heightIn(min=52.dp).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
   Text(title,Modifier.weight(1f),fontSize=16.sp,color=ink);if(detail.isNotEmpty())Text(detail,color=muted,fontSize=15.sp);LineGlyph("chevron",faint,16.dp)

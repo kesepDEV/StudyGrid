@@ -44,8 +44,8 @@ export function TodayTimeline({planner,rows,now,today,subjects,next,activePlan,s
   </div>});
  if(items.length)rowsOut.splice(at<0?rowsOut.length:at,0,nowLine);
  const left=plans.filter(p=>!p.done).length;
- return <section className="glass dash-card timeline" aria-label="오늘 할 일">
-  <div className="dash-head"><h2>오늘 할 일</h2>{!readOnly&&<button className="text" onClick={add}>계획 추가</button>}</div>
+ return <section className="glass dash-card timeline" aria-label={readOnly?'오늘 할 일':'이어서 할 일'}>
+  <div className="dash-head"><h2>{readOnly?'오늘 할 일':'이어서 할 일'}</h2>{!readOnly&&<button className="text" onClick={add}>계획 추가</button>}</div>
   <p className="dash-sub">{plans.length?`계획 ${plans.length - left}/${plans.length} 완료`:'오늘 계획이 없어요'}{calendarStatus==='연결됨'?` · 일정 ${todayEvents.length}`:calendarStatus==='미연결'?'':' · '+calendarStatus}</p>
   {items.length?<div className="tl-list">{rowsOut}</div>:<p className="empty">계획을 추가하거나 Google Calendar를 연결하면 여기 시간순으로 모여요.</p>}
  </section>;
@@ -61,36 +61,34 @@ export function MiniFocus({subject,color,title,elapsed,open,stop}:{subject:strin
 
 const hmText=(m:number)=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return h?(r?`${h}시간 ${r}분`:`${h}시간`):`${r}분`};
 
-/** Subject goals as "1시간 20분 / 2시간" bars; the header counts goals reached. */
-export function DashGoals({subjects,goals,minutes,edit}:{subjects:Subject[];goals:Record<string,number>;minutes:Record<string,number>;edit:()=>void}){
- const rows=subjects.filter(s=>goals[s.id]>0);
- const reached=rows.filter(s=>(minutes[s.id]||0)>=goals[s.id]).length;
- return <section className="glass dash-card" aria-label="과목별 목표">
-  <div className="dash-head"><h2>과목별 목표</h2>{rows.length?<small>{reached} / {rows.length} 달성</small>:<button className="text" onClick={edit}>목표 설정</button>}</div>
-  {!rows.length&&<p className="muted">과목별 시간을 정하면 진행률이 표시돼요.</p>}
-  {rows.map(s=>{const done=minutes[s.id]||0,goal=goals[s.id],ok=done>=goal;return <div className="dash-goal" key={s.id}>
-   <div><span><i style={{background:s.color}}/>{s.name}</span><small data-ok={ok||undefined}>{ok&&'✓ '}{hmText(done)} / {hmText(goal)}</small></div>
-   <div className="bar"><b style={{width:Math.min(100,done/goal*100)+'%',background:s.color}}/></div>
-  </div>})}
+/** Today by subject against each goal, and the day's 288 cells as one strip with a "now" mark (iPad Today Stack). */
+export function DashStudy({subjects,goals,minutes,ribbon,now,edit}:{subjects:Subject[];goals:Record<string,number>;minutes:Record<string,number>;ribbon:(string|null)[];now:number;edit:()=>void}){
+ const rows=subjects.filter(s=>(minutes[s.id]||0)>=1||goals[s.id]>0).sort((a,b)=>(minutes[b.id]||0)-(minutes[a.id]||0));
+ const set=rows.filter(s=>goals[s.id]>0),reached=set.filter(s=>(minutes[s.id]||0)>=goals[s.id]).length;
+ const total=Object.values(minutes).reduce((a,b)=>a+b,0);
+ const d=new Date(now),slot=d.getHours()*12+d.getMinutes()/5;
+ const clockOf=(m:number)=>`${Math.floor(m/60)}:${String(Math.round(m)%60).padStart(2,'0')}`;
+ return <section className="glass dash-card dash-study" aria-label="오늘 공부">
+  <div className="dash-head"><h2>오늘 공부</h2>{set.length?<small>과목별 목표 {reached} / {set.length}</small>:<button className="text" onClick={edit}>목표 설정</button>}</div>
+  {!rows.length&&<p className="muted">아직 기록이 없어요. 과목별 시간을 정하면 진행률이 표시돼요.</p>}
+  <div className="study-rows">{rows.map(s=>{const m=minutes[s.id]||0,g=goals[s.id]||0,ok=g>0&&m>=g;return <div className="study-row" key={s.id}>
+   <span><i style={{background:s.color}}/>{s.name}</span>
+   <div className="bar"><b style={{width:Math.min(100,g?m/g*100:total?m/total*100:0)+'%',background:s.color}}/></div>
+   <small data-ok={ok||undefined}>{clockOf(m)}{g?' / '+clockOf(g):''}</small>
+  </div>})}</div>
+  <div className="ribbon" role="img" aria-label={'오늘의 288칸 · '+hmText(total)}>
+   {ribbon.map((c,i)=>c&&<b key={i} style={{left:i/288*100+'%',background:c}}/>)}
+   <i style={{left:slot/288*100+'%'}}/>
+  </div>
+  <div className="dash-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
  </section>;
 }
 
-/** Hour columns stacked by subject colour, from 06 (or earlier if studied earlier) to 24. */
-export function DashHours({cells,day,subjects,now}:{cells:Record<string,{day:string;slot:number;subject:string|null;portions?:Record<string,number>}>;day:string;subjects:Subject[];now:number}){
- const hours:Record<string,number>[]=Array.from({length:24},()=>({}));
- for(const c of Object.values(cells)){if(c.day!==day||!c.subject)continue;const h=hours[Math.floor(c.slot/12)];
-  if(c.portions)for(const [id,ms] of Object.entries(c.portions))h[id]=(h[id]||0)+ms/60000;else h[c.subject]=(h[c.subject]||0)+5}
- const first=Math.min(6,...hours.map((h,i)=>Object.keys(h).length?i:24));
- const sum=(h:Record<string,number>)=>Object.values(h).reduce((a,b)=>a+b,0);
- const peak=hours.reduce((best,h,i)=>sum(h)>sum(hours[best])?i:best,0);
- const current=new Date(now).getHours();
- const color=(id:string)=>subjects.find(s=>s.id===id)?.color||'#71717A';
- const marks=[first,...[9,12,15,18,21].filter(x=>x>first+1),24];
- return <section className="glass dash-card" aria-label="시간대별 학습">
-  <div className="dash-head"><h2>시간대별 학습</h2>{sum(hours[peak])>0&&<small>집중 피크 {peak}시</small>}</div>
-  <div className="dash-hours" role="img" aria-label={hours.map((h,i)=>sum(h)?`${i}시 ${Math.round(sum(h))}분`:'').filter(Boolean).join(', ')||'아직 학습 기록이 없어요'}>
-   {hours.slice(first).map((h,i)=><i key={i} data-now={first+i===current||undefined}>{Object.entries(h).map(([id,m])=><b key={id} style={{height:Math.min(100,m/60*100)+'%',background:color(id)}}/>)}</i>)}
-  </div>
-  <div className="dash-axis">{marks.map(m=><span key={m}>{String(m).padStart(2,'0')}</span>)}</div>
+/** This week by day (Mon–Sun), today highlighted, with the change from last week. */
+export function DashWeek({week,last,today}:{week:number[];last:number;today:number}){
+ const peak=Math.max(1,...week),sum=week.reduce((a,b)=>a+b,0),diff=sum-last;
+ return <section className="glass dash-card dash-week" aria-label="이번 주">
+  <div className="dash-head"><h2>이번 주</h2><small data-ok={diff>0||undefined}>{diff===0?hmText(sum):(diff>0?'지난주보다 +':'지난주보다 −')+hmText(Math.abs(diff))}</small></div>
+  <div className="week-bars">{week.map((m,i)=><div key={i} data-today={i===today||undefined}><b style={{height:Math.max(4,m/peak*100)+'%'}} title={hmText(m)}/><span>{'월화수목금토일'[i]}</span></div>)}</div>
  </section>;
 }

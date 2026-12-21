@@ -1,6 +1,8 @@
 package app.studygrid
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.rememberScrollState
@@ -45,42 +47,81 @@ import java.time.format.DateTimeFormatter
  val totals=vm.todayMillis()
  val ms=totals.values.sum();val minutes=ms/60000
  val goal=vm.dailyTarget
- val next=vm.plans.firstOrNull { it.day==today && !it.done }
- val active=vm.plans.firstOrNull { it.id==vm.running?.planId }
  val plans=vm.plans.filter {it.day==today}
- val courses=vm.grid.subjects.filter{(totals[it.id]?:0L)>=60000L}
+ val next=plans.filter{!it.done}.sortedBy{it.startTime?:"99"}.firstOrNull()
+ val active=vm.plans.firstOrNull { it.id==vm.running?.planId }
  val run=vm.running
  val subject=vm.grid.subjects.find{it.id==(run?.subject?:next?.subject)}
- // Same "now" card as the PWA: ring, what's next (or running), one start button and quick subjects.
+ // Same "next" card as the iPad's Today Stack: ring, what's next (or running), one start button, quick subjects.
  Glass{
-  Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)){
-   TodayRing(vm.grid.subjects.filter{(totals[it.id]?:0L)>=60000L}.map{color(it.color) to (totals[it.id]?:0L)/60000L},goal.toLong(),hm(minutes),"",size=108.dp,width=9.dp)
-   Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){
-    Text(when{run!=null->"집중 중 · "+(subject?.name?:"");next!=null->"다음 계획"+(next.startTime?.let{" · $it"}?:"");plans.isNotEmpty()->"오늘 계획을 모두 마쳤어요";else->"자유 집중"},fontSize=12.sp,fontWeight=FontWeight.SemiBold,color=violetInk,letterSpacing=0.04.em)
-    Text(active?.title?:if(run!=null)"자유 집중" else next?.title?:"무엇을 공부할까요?",fontSize=18.sp,fontWeight=FontWeight.Bold,color=ink,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-    Text(when{run!=null->stopwatchText(vm.elapsed(run)+0*now)+" 경과"+(active?.let{" · 계획 ${it.estimate}분"}?:"");next!=null->(subject?.name?:"")+" · 예상 ${next.estimate}분";else->"과목을 고르면 바로 시작돼요"},fontSize=13.sp,color=muted)
-    Text(if(goal>0)"목표 ${hm(goal.toLong())} · ${ms/600/goal}%" else "목표 미설정",fontSize=12.sp,color=faint)
+  Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
+   TodayRing(vm.grid.subjects.filter{(totals[it.id]?:0L)>=60000L}.map{color(it.color) to (totals[it.id]?:0L)/60000L},goal.toLong(),hm(minutes),"",size=96.dp,width=9.dp)
+   Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+    Text(when{run!=null->"집중 중 · "+(subject?.name?:"");next!=null->"다음 계획"+(next.startTime?.let{" · $it"}?:"");plans.isNotEmpty()->"오늘 계획을 모두 마쳤어요";else->"자유 집중"},fontSize=11.sp,fontWeight=FontWeight.Bold,color=violetInk,letterSpacing=0.04.em)
+    Text(active?.title?:if(run!=null)"자유 집중" else next?.title?:"무엇을 공부할까요?",fontSize=17.sp,lineHeight=22.sp,fontWeight=FontWeight.Bold,color=ink,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    val p=active?:next
+    Text(when{run!=null->stopwatchText(vm.elapsed(run)+0*now)+" 경과"+(active?.let{" · 계획 ${it.estimate}분"}?:"")
+     p!=null->listOfNotNull(subject?.name,"${p.estimate}분",if(p.target>0)"진도 ${p.progress}/${p.target}" else null).joinToString(" · ")
+     else->"과목을 고르면 바로 시작돼요"},fontSize=12.sp,color=muted,maxLines=1)
+    Text(if(goal>0)"오늘 목표 ${hm(goal.toLong())}의 ${ms/600/goal}%" else "오늘 목표 미설정",fontSize=12.sp,color=faint)
    }
   }
   vm.remoteFocus?.takeIf{run==null}?.let{r->SubjectChip("다른 기기에서 "+(vm.grid.subjects.find{it.id==r.subject}?.name?:"공부")+" 집중 중 · "+java.time.Instant.ofEpochMilli(r.start).atZone(java.time.ZoneId.systemDefault()).toLocalTime().withSecond(0).withNano(0)+"부터",androidx.compose.ui.graphics.Color(0xFF4ADE80))}
-  Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
-   if(run!=null)GlassButton("집중 화면 열기",tinted=true,leading={PlayGlyph()},onClick=open)
-   else{
-    if(next!=null)GlassButton("이 계획 시작",tinted=true,leading={PlayGlyph()}){vm.startPlan(next);open()}
-    vm.grid.subjects.filterNot{it.archived}.forEach{s->SubjectChip(s.name,color(s.color)){quick(s.id)}}
-   }
+  when{
+   run!=null->PrimaryButton("집중 화면 열기",open)
+   next!=null->PrimaryButton("이 계획 시작"){vm.startPlan(next);open()}
+  }
+  if(run==null)Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
+   vm.grid.subjects.filterNot{it.archived}.forEach{s->SubjectChip(s.name,color(s.color)){quick(s.id)}}
   }
  }
 }
 
-@Composable internal fun Trend(vm:GridViewModel, day:LocalDate, period:Int){
- val values=(period-1 downTo 0).map {vm.grid.totals(day.minusDays(it.toLong()).toString()).values.sum()}
- val peak=values.maxOrNull()?.coerceAtLeast(1)?:1
- Row(Modifier.fillMaxWidth().height(62.dp),horizontalArrangement=Arrangement.spacedBy(3.dp),verticalAlignment=Alignment.Bottom){
-  values.forEach { Box(Modifier.weight(1f).height((2+58*it/peak).dp).background(MaterialTheme.colorScheme.primary)) }
+/** The one light, full-width button of a card (start this plan, open focus). */
+@Composable internal fun PrimaryButton(text:String,onClick:()->Unit){
+ Row(Modifier.fillMaxWidth().height(46.dp).clip(CircleShape).background(ink).clickable(role=androidx.compose.ui.semantics.Role.Button,onClick=onClick),
+  verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally)){
+  PlayGlyph(Color(0xFF15122A),14.dp);Text(text,fontSize=15.sp,fontWeight=FontWeight.Bold,color=Color(0xFF15122A))
  }
- Text("${day.minusDays(period.toLong()-1)} ~ $day · 최대 ${peak.takeIf {values.any {it>0}}?:0}분")
 }
+
+/** Today's study by subject against each goal, and the day's 288 cells as one strip with a "now" mark. */
+@Composable internal fun TodayStudy(vm:GridViewModel,now:Long){
+ val today=LocalDate.now();val day=today.toString()
+ val totals=vm.todayMillis()
+ val courses=vm.grid.subjects.filterNot{it.archived}.filter{(totals[it.id]?:0L)>=60000L||(vm.goals[it.id]?:0)>0}.sortedByDescending{totals[it.id]?:0L}
+ val set=courses.filter{(vm.goals[it.id]?:0)>0}
+ Glass{
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+   Text("오늘 공부",fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=ink2)
+   Text(if(set.isNotEmpty())"과목별 목표 ${set.count{(totals[it.id]?:0L)/60000>=(vm.goals[it.id]?:0)}} / ${set.size}" else hm(totals.values.sum()/60000),fontSize=13.sp,color=muted)
+  }
+  if(courses.isEmpty())Text("아직 기록이 없어요. 계획 탭에서 과목별 목표를 정할 수 있어요.",fontSize=13.sp,color=muted)
+  courses.forEach{s->
+   val goal=vm.goals[s.id]?:0;val m=(totals[s.id]?:0L)/60000;val tone=color(s.color)
+   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+    Row(Modifier.width(72.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){Box(Modifier.size(8.dp).background(tone,CircleShape));Text(s.name,fontSize=13.sp,color=ink,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)}
+    Box(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(Color.White.copy(.08f))){
+     val f=if(goal>0)(m.toFloat()/goal).coerceIn(0f,1f) else (m.toFloat()/maxOf(1L,totals.values.sum()/60000)).coerceIn(0f,1f)
+     Box(Modifier.fillMaxWidth(f).fillMaxHeight().clip(CircleShape).background(tone))
+    }
+    Text(stopwatchMinutes(m)+if(goal>0)" / "+stopwatchMinutes(goal.toLong()) else "",Modifier.widthIn(min=78.dp),fontSize=12.sp,color=if(goal>0&&m>=goal)Color(0xFF4ADE80) else muted,textAlign=androidx.compose.ui.text.style.TextAlign.End,maxLines=1)
+   }
+  }
+  val colors=vm.grid.subjects.associate{it.id to color(it.color)}
+  val cells=vm.display.cells
+  val local=java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
+  val slot=local.hour*12+local.minute/5f
+  Canvas(Modifier.fillMaxWidth().height(16.dp).clip(RoundedCornerShape(5.dp)).background(Color.White.copy(.07f)).semantics{contentDescription="오늘의 288칸"}){
+   val w=size.width/288f
+   for(i in 0 until 288){val c=cells[key(day,i)]?.subject?.let(colors::get)?:continue;drawRect(c,Offset(i*w,0f),androidx.compose.ui.geometry.Size(w+.6f,size.height))}
+   drawRect(Color.White,Offset(slot*w-1.dp.toPx()/2,0f),androidx.compose.ui.geometry.Size(1.dp.toPx(),size.height))
+  }
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){listOf("00","06","12","18","24").forEach{Text(it,fontSize=10.sp,color=faint)}}
+ }
+}
+/** 142 → "2:22". */
+internal fun stopwatchMinutes(m:Long)="${m/60}:"+"%02d".format(m%60)
 
 @Composable internal fun AmbientDisplay(vm:GridViewModel,now:Long,music:SpotifyLink,events:List<Agenda>,calendarStatus:String,exit:()->Unit){
  val view=LocalView.current

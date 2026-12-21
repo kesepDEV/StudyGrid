@@ -98,7 +98,9 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
  LaunchedEffect(courses){if(selected!=null && courses.none{it.id==selected})selected=courses.firstOrNull()?.id}
  val daily=grid.millis(day.toString())
  var ambient by remember { mutableStateOf(false) }
- LaunchedEffect(visible,ambient,vm.ambientLow){if(visible&&backgroundLoops)while(true){now=System.currentTimeMillis();delay(if(ambient&&vm.ambientLow)60000-now%60000 else 1000)}}
+ // The root clock ticks every second only while something shows seconds (a running session, Ambient);
+ // otherwise once a minute, so an idle Today screen is not recomposed sixty times a minute.
+ LaunchedEffect(visible,ambient,vm.ambientLow,vm.running!=null){if(visible&&backgroundLoops)while(true){now=System.currentTimeMillis();delay(if(ambient&&vm.ambientLow||!ambient&&vm.running==null)60000-now%60000 else 1000)}}
  var focusOpen by remember { mutableStateOf(false) }
  val haze=remember{dev.chrisbanes.haze.HazeState()}
  val music=remember(activity){SpotifyLink(activity)}
@@ -142,7 +144,9 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
   LightField(Modifier.matchParentSize().hazeSource(haze))
   Column(Modifier.fillMaxSize().padding(top=insets.calculateTopPadding()).verticalScroll(key(tab){ rememberScrollState() }).padding(bottom=insets.calculateBottomPadding()).padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
    LaunchedEffect(parentMode,tab){if(parentMode&&tab in 1..3)tab=0}
-   ScreenHeader(if(tab==0)(if(parentMode)"부모 모드" else todayCaption()) else null,if(tab==0)(if(parentMode)"자녀" else greeting(vm)) else listOf("오늘","계획","기록","분석","설정")[tab],if(vm.user==null)"기기에 저장" else sync.status,{tab=4;settingsPage="계정"}){if(tab==0&&!parentMode)GlassCircle("Ambient Mode",onClick={ambient=true}){LineGlyph("moon")}}
+   // The assistant's line changes with the half hour, today's goal and what is next (same rules as the widgets).
+   val line=if(tab==0&&!parentMode)remember(now/60000,vm.running,vm.plans,vm.grid){runCatching{TodayGlance.line(TodayGlance.compute(context,vm))}.getOrNull()} else null
+   ScreenHeader(if(tab==0)(if(parentMode)"부모 모드" else todayCaption()) else null,if(tab==0)(if(parentMode)"자녀" else greeting(vm)) else listOf("오늘","계획","기록","분석","설정")[tab],if(vm.user==null)"기기에 저장" else sync.status,{tab=4;settingsPage="계정"},line){if(tab==0&&!parentMode)GlassCircle("Ambient Mode",40.dp,onClick={ambient=true}){LineGlyph("moon",ink,19.dp)}}
    if(vm.serviceIssue.isNotEmpty())TextButton(onClick=vm::refreshNotification){Text(vm.serviceIssue)}
    if(vm.phase==FocusPhase.RecoveryRequired && vm.failure.isEmpty())Text("집중 세션을 일시정지 상태로 복구했어요. 기록에서 시간을 확인한 뒤 재개하거나 종료해 주세요.")
    if((tab==4 && vm.message!="기기에 저장") || vm.busy) Text(vm.message,fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -151,12 +155,11 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
     0,1->if(tab==0&&parentMode)ParentHome(guardians,now){link,status->liveScreen=liveUrl("role" to "guardian","child" to link.child,"name" to link.childName.ifBlank{"자녀"},"status" to status)} else {
      if(tab==0){TodayFocus(vm,now,{id->selected=id;vm.toggle(id);focusOpen=true}){focusOpen=true}}
      if(tab==0 && music.player?.isPaused==false)MusicRow(music,false,now)
+     if(tab==0)TodayStudy(vm,now)
      if(tab==0)TodayTimeline(vm,(events+tomorrow).distinct(),cal.label,now,{tab=1;day=LocalDate.now()}){plan->selected=plan.subject;vm.startPlan(plan);focusOpen=true}
-     else Plans(vm,day,false){plan->selected=plan.subject;vm.startPlan(plan);focusOpen=true}
+     else Plans(vm,day,false,{day=it}){plan->selected=plan.subject;vm.startPlan(plan);focusOpen=true}
      if(tab==0 && events.any{studySubject(it.title,grid.subjects)!=null})Glass{SectionTitle("캘린더 공부 계획");events.filter{studySubject(it.title,grid.subjects)!=null}.forEach{Text(agendaTime(it)+" · "+it.title.drop(3))}}
      if(tab==1)CalendarPlanner(vm,cal,day,connect)
-     if(tab==0 && vm.dailyTarget>0)Goals(vm,LocalDate.now())
-     if(tab==0)DayHours(vm,now)
     }
     2->{
      Column {

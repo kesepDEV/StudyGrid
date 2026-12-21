@@ -22,8 +22,8 @@ const at=(w:Row['start'])=>new Date(w.dateTime||w.date+'T00:00:00').getTime();
 const clock=(ms:number)=>new Date(ms).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
 const title=(e:Row)=>(e.summary?.startsWith('/sg')?e.summary.slice(3).trim():e.summary)||'제목 없음';
 const sameDay=(a:number,b:number)=>new Date(a).toDateString()===new Date(b).toDateString();
-const pad=(n:number)=>String(n).padStart(2,'0');
-export function stopwatch(seconds:number){const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;return h?`${h}:${pad(m)}:${pad(s)}`:`${m}:${pad(s)}`}
+import {stopwatch} from '../lib/clock';
+export {stopwatch};
 function until(start:number,now:number){const min=Math.ceil((start-now)/60000);if(min<60)return min+'분 후';const h=Math.floor(min/60),m=min%60;return h+'시간'+(m?' '+m+'분':'')+' 후'}
 function when(e:Row,now:number){
  const s=at(e.start),end=at(e.end),day=sameDay(s,now)?'':sameDay(s,now+86400000)?'내일 ':new Date(s).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})+' ';

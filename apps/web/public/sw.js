@@ -1,4 +1,4 @@
-const CACHE='studygrid-shell-v4', STATIC='studygrid-static-v1';
+const CACHE='studygrid-shell-v5', STATIC='studygrid-static-v1';
 // Content-hashed build files and versioned fonts never change, so serve them from the cache first.
 const immutable=p=>p.startsWith('/_next/static/')||p.startsWith('/fonts/pretendard-');
 const trim=async()=>{const c=await caches.open(STATIC),keys=await c.keys();await Promise.all(keys.slice(0,Math.max(0,keys.length-250)).map(k=>c.delete(k)))};

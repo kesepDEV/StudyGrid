@@ -99,6 +99,8 @@ internal fun Modifier.liquidGlass(shape:Shape=RoundedCornerShape(24.dp),tinted:B
    "pause"->{drawRoundRect(tint,Offset(6f*s,5f*s),androidx.compose.ui.geometry.Size(4f*s,14f*s),androidx.compose.ui.geometry.CornerRadius(1.5f*s));drawRoundRect(tint,Offset(14f*s,5f*s),androidx.compose.ui.geometry.Size(4f*s,14f*s),androidx.compose.ui.geometry.CornerRadius(1.5f*s))}
    "calendar"->{drawRoundRect(tint,Offset(4f*s,5f*s),androidx.compose.ui.geometry.Size(16f*s,15f*s),androidx.compose.ui.geometry.CornerRadius(3f*s),style=pen);drawPath(path(4f,10f,20f,10f),tint,style=pen);drawPath(path(8f,3f,8f,7f),tint,style=pen);drawPath(path(16f,3f,16f,7f),tint,style=pen)}
    "plus"->{drawPath(path(12f,5f,12f,19f),tint,style=pen);drawPath(path(5f,12f,19f,12f),tint,style=pen)}
+   "minus"->drawPath(path(5f,12f,19f,12f),tint,style=pen)
+   "cloud"->drawPath(Path().apply{moveTo(7f*s,18f*s);cubicTo(3.5f*s,18f*s,2.5f*s,13f*s,6f*s,11.6f*s);cubicTo(6.4f*s,7.2f*s,12.8f*s,5.4f*s,15.4f*s,9.4f*s);cubicTo(19.6f*s,9.2f*s,21.6f*s,14.6f*s,18f*s,17.6f*s);close()},tint,style=pen)
   }
  }
 }
@@ -110,16 +112,18 @@ internal fun Modifier.liquidGlass(shape:Shape=RoundedCornerShape(24.dp),tinted:B
  }
 }
 
-/** Large title with an optional caption above and the sync pill on the right. */
-@Composable internal fun ScreenHeader(caption:String?,title:String,status:String,statusClick:()->Unit,trailing:(@Composable ()->Unit)?=null){
- Row(Modifier.fillMaxWidth().padding(top=8.dp),verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+/** Large title, an optional caption above and assistant line below, and the save/sync state as one icon. */
+@Composable internal fun ScreenHeader(caption:String?,title:String,status:String,statusClick:()->Unit,line:String?=null,trailing:(@Composable ()->Unit)?=null){
+ Row(Modifier.fillMaxWidth().padding(top=8.dp),verticalAlignment=Alignment.Top,horizontalArrangement=Arrangement.spacedBy(10.dp)){
   Column(Modifier.weight(1f)){
    if(caption!=null)Text(caption,fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.onSurfaceVariant)
-   Text(title,fontSize=30.sp,lineHeight=35.sp,fontWeight=FontWeight.Bold,letterSpacing=(-.035).em,color=ink,style=androidx.compose.ui.text.TextStyle(lineBreak=androidx.compose.ui.text.style.LineBreak(androidx.compose.ui.text.style.LineBreak.Strategy.Balanced,androidx.compose.ui.text.style.LineBreak.Strictness.Strict,androidx.compose.ui.text.style.LineBreak.WordBreak.Phrase)))
+   Text(title,fontSize=28.sp,lineHeight=33.sp,fontWeight=FontWeight.Bold,letterSpacing=(-.03).em,color=ink,style=androidx.compose.ui.text.TextStyle(lineBreak=androidx.compose.ui.text.style.LineBreak(androidx.compose.ui.text.style.LineBreak.Strategy.Balanced,androidx.compose.ui.text.style.LineBreak.Strictness.Strict,androidx.compose.ui.text.style.LineBreak.WordBreak.Phrase)))
+   if(line!=null)Text(line,fontSize=13.sp,lineHeight=18.sp,color=muted,modifier=Modifier.padding(top=3.dp))
   }
-  Row(Modifier.heightIn(min=36.dp).liquidGlass(CircleShape).clickable(role=Role.Button,onClick=statusClick).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-   Box(Modifier.size(7.dp).background(if(status.contains("오류")||status.contains("오프라인"))Color(0xFFFBBF24) else if(status.contains("동기화"))Color(0xFF4ADE80) else faint,CircleShape))
-   Text(status,fontSize=12.sp,fontWeight=FontWeight.SemiBold,color=ink2,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.widthIn(max=120.dp))
+  val dot=if(status.contains("오류")||status.contains("오프라인"))Color(0xFFFBBF24) else if(status.contains("동기화"))Color(0xFF4ADE80) else faint
+  Box(Modifier.size(40.dp).liquidGlass(CircleShape).clickable(role=Role.Button,onClick=statusClick).semantics{contentDescription="저장 상태: $status"},contentAlignment=Alignment.Center){
+   LineGlyph("cloud",ink2,19.dp)
+   Box(Modifier.align(Alignment.TopEnd).padding(top=8.dp,end=8.dp).size(7.dp).background(dot,CircleShape))
   }
   trailing?.invoke()
  }
@@ -226,7 +230,7 @@ internal fun ringLabel(text:String)=androidx.compose.ui.text.buildAnnotatedStrin
      }
      Column(horizontalAlignment=Alignment.CenterHorizontally){
       Text(stopwatchText(elapsed),fontSize=72.sp,lineHeight=76.sp,fontWeight=FontWeight.ExtraLight,letterSpacing=(-.05).em,color=ink)
-      Text(when{run==null->"시작하면 시간이 쌓여요";plan!=null->"계획 ${plan.estimate}분 중 ${(progress*100).toInt()}%";else->"자유 집중"},fontSize=14.sp,color=ink2)
+      Text(when{run==null->"시작하면 시간이 쌓여요";plan!=null->"계획 ${plan.estimate}분 중 ${(progress*100).toInt()}%"+((target-elapsed)/60000).let{if(it>0)" · 남은 ${hm(it)}" else " · 시간 넘김"};else->"자유 집중"},fontSize=14.sp,color=ink2)
      }
     }
    }
@@ -234,15 +238,23 @@ internal fun ringLabel(text:String)=androidx.compose.ui.text.buildAnnotatedStrin
    FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),verticalArrangement=Arrangement.spacedBy(8.dp)){
     courses.forEach{s->SubjectChip(s.name,color(s.color),selected=run?.subject==s.id){choose(s.id);if(run==null)vm.toggle(s.id) else if(run.subject!=s.id)vm.switchTo(s.id)}}
    }
-   FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp,Alignment.CenterHorizontally),verticalArrangement=Arrangement.spacedBy(12.dp)){
-    if(run!=null){
-     GlassButton(if(run.paused)"재개" else "일시정지",big=true,leading={if(run.paused)PlayGlyph(ink) else LineGlyph("pause",ink,18.dp)},onClick=vm::pauseResume)
-     GlassButton("종료하고 기록",big=true,color=danger,leading={LineGlyph("stop",danger,16.dp)}){vm.toggle(run.subject)}
-    }else{
-     next?.let{p->GlassButton("다음 계획 · "+p.title,Modifier.widthIn(max=320.dp),tinted=true,big=true,leading={PlayGlyph()}){choose(p.subject);vm.startPlan(p)}}
+   // Problems or pages done, right where the work happens.
+   plan?.takeIf{it.target>0}?.let{p->
+    Row(Modifier.fillMaxWidth().widthIn(max=440.dp).liquidGlass(RoundedCornerShape(20.dp)).padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+     Text("진도",Modifier.weight(1f),fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=ink)
+     GlassCircle("진도 하나 빼기",38.dp,onClick={vm.updatePlan(p.copy(progress=(p.progress-1).coerceAtLeast(0)))}){LineGlyph("minus",ink,16.dp)}
+     Text("${p.progress} / ${p.target}",fontSize=17.sp,fontWeight=FontWeight.Bold,color=ink,modifier=Modifier.widthIn(min=70.dp),textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+     GlassCircle("진도 하나 더하기",38.dp,onClick={vm.updatePlan(p.copy(progress=(p.progress+1).coerceAtMost(p.target)))}){LineGlyph("plus",ink,16.dp)}
     }
    }
-   Text((if(run!=null)"다른 과목을 누르면 지금 기록을 마치고 바로 전환돼요 · " else "")+"오늘 총 "+hm(today/60000),textAlign=androidx.compose.ui.text.style.TextAlign.Center,fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+   if(run!=null)Row(Modifier.fillMaxWidth().widthIn(max=440.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+    GlassButton(if(run.paused)"재개" else "일시정지",Modifier.weight(1f),big=true,leading={if(run.paused)PlayGlyph(ink) else LineGlyph("pause",ink,18.dp)},onClick=vm::pauseResume)
+    Row(Modifier.weight(1f).height(56.dp).clip(CircleShape).background(ink).clickable(role=Role.Button){vm.toggle(run.subject)}.semantics{contentDescription="종료하고 기록"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally)){
+     LineGlyph("stop",Color(0xFF15122A),14.dp);Text("종료",fontSize=17.sp,fontWeight=FontWeight.Bold,color=Color(0xFF15122A))
+    }
+   } else next?.let{p->Box(Modifier.widthIn(max=440.dp)){PrimaryButton("다음 계획 · "+p.title){choose(p.subject);vm.startPlan(p)}}}
+   val after=vm.plans.filter{it.day==LocalDate.now()&&!it.done&&it.id!=run?.planId&&it.id!=next?.id}.sortedBy{it.startTime?:"99"}.firstOrNull()
+   Text(listOfNotNull(after?.let{"다음 · "+(it.startTime?.let{t->"$t "}?:"")+it.title},"오늘 "+hm(today/60000)+(if(vm.dailyTarget>0)" (${today/600/vm.dailyTarget}%)" else "")).joinToString("  ·  ")+(if(run!=null)"\n다른 과목을 누르면 지금 기록을 마치고 바로 전환돼요" else ""),textAlign=androidx.compose.ui.text.style.TextAlign.Center,fontSize=13.sp,lineHeight=19.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
    Column(Modifier.fillMaxWidth().widthIn(max=440.dp).liquidGlass(RoundedCornerShape(28.dp)).padding(14.dp)){
     if(music.player?.track!=null)MusicRow(music,true,now) else {Text("Spotify",fontSize=12.sp,fontWeight=FontWeight.SemiBold,color=faint);Text(when(music.label){"연결됨"->"재생 중인 곡이 없어요";"미연결"->"연결되지 않음";else->music.label},color=ink2)}
    }
