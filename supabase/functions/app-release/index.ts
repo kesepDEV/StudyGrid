@@ -1,5 +1,6 @@
 // Publishes a new StudyGrid APK for silent in-app updates (apps/android/.../Updater.kt).
-// Called only by the GitHub Actions build of kesepDEV/StudyGrid main, proven with its OIDC token (no stored secret).
+// Called only by the GitHub Actions build of the StudyGrid repository's main, proven with its OIDC token (no stored secret).
+// The repository is matched by its numeric id, which stays the same if the GitHub account or repository is renamed.
 // upload  {versionCode,versionName}        -> signed upload URL for app/StudyGrid-<code>.apk, or {skip} if not newer
 // publish {versionCode,versionName,sha256} -> writes app/latest.json and pushes {type:update} to Android devices
 import {createClient} from 'npm:@supabase/supabase-js@2';
@@ -10,6 +11,7 @@ const secret=(()=>{try{return JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')||'
 const admin=createClient(Deno.env.get('SUPABASE_URL')!,secret,{auth:{persistSession:false,autoRefreshToken:false}});
 const github=createRemoteJWKSet(new URL('https://token.actions.githubusercontent.com/.well-known/jwks'));
 const bucket=admin.storage.from('app');
+const REPOSITORY_ID='1467743885'; // github.com/kesepDEV/StudyGrid at the time of writing
 const reply=(status:number,body:unknown)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
 
 async function published():Promise<number>{
@@ -22,7 +24,7 @@ Deno.serve(async req=>{
  if(req.method!=='POST')return reply(405,{error:'method'});
  try{
   const {payload}=await jwtVerify((req.headers.get('authorization')||'').replace(/^Bearer\s+/i,''),github,{issuer:'https://token.actions.githubusercontent.com',audience:'studygrid-release'});
-  if(payload.repository!=='kesepDEV/StudyGrid'||payload.ref!=='refs/heads/main'||payload.event_name!=='push')return reply(403,{error:'source'});
+  if(String(payload.repository_id)!==REPOSITORY_ID||payload.ref!=='refs/heads/main'||payload.event_name!=='push')return reply(403,{error:'source'});
  }catch{return reply(401,{error:'token'})}
  const body=await req.json().catch(()=>({})) as {action?:string;versionCode?:number;versionName?:string;sha256?:string};
  const code=Number(body.versionCode),name=String(body.versionName||'');
