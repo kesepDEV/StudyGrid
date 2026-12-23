@@ -14,16 +14,16 @@
     "@supabase/auth-js": "^2.121.0",
     "firebase": "13.5.1",
     "next": "^16.5.3",
-    "qrcode-generator": "1.4.4",
+    "qrcode-generator": "1.5.2",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.17",
-    "@types/node": "^24.0.0",
-    "@types/react": "^19.2.0",
+    "@electric-sql/pglite": "^0.6.3",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.2.0",
-    "tsx": "^4.20.0",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.3"
   }
 }
