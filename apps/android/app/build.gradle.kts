@@ -40,7 +40,7 @@ dependencies {
  implementation("androidx.compose.foundation:foundation")
  implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0")
  implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.0")
- implementation("com.squareup.okhttp3:okhttp:4.12.0")
+ implementation("com.squareup.okhttp3:okhttp:5.5.1")
  implementation("dev.chrisbanes.haze:haze:1.6.4")
  implementation("com.google.zxing:core:3.5.3")
  implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
