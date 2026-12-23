@@ -1,5 +1,5 @@
 // LIVE requests between a guardian and a linked child.
-// request {child}            guardian: ring the child (push), at most once every 10 minutes per child
+// request {child}            guardian: ring the child (push); COOLDOWN sets a minimum gap (none now)
 // respond {id,answer}        child: 'accept' | 'wait' (keeps the request up to 2 minutes) | 'decline'
 // offer {id,sdp}             child: camera offer after accepting
 // answer {id,sdp}            guardian: answer; the LIVE is on
@@ -17,7 +17,7 @@ function reply(req:Request,status:number,body:unknown){
   ...(allowed.has(origin)||origin.endsWith('-hsdylanyu.vercel.app')?{'Access-Control-Allow-Origin':origin}:{}),
   'Access-Control-Allow-Headers':'authorization, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'}});
 }
-// TESTING: the 10-minute limit between requests is off while LIVE is being tested; set back to 10*60_000 afterwards.
+// No limit between requests: the student chose to allow a guardian to ask again at any time (COOLDOWN in ms).
 const RING=60_000,WAIT=120_000,COOLDOWN=0;
 type Row={id:string;guardian_id:string;child_id:string;guardian_name:string;state:string;created_at:string;wait_until:string|null};
 /** Ringing or waiting requests that ran out of time are missed. */
@@ -28,9 +28,14 @@ Deno.serve(async req=>{
  const {data:{user}}=await admin.auth.getUser((req.headers.get('authorization')||'').replace(/^Bearer\s+/i,''));
  if(!user)return reply(req,401,{error:'signin'});
  const body=await req.json().catch(()=>({})) as {action?:string;child?:string;id?:string;answer?:string;sdp?:string;reason?:string};
+ // A WebRTC description is a few KB; anything far larger is not one.
+ if(typeof body.sdp==='string'&&body.sdp.length>20000)return reply(req,413,{error:'sdp'});
  const table=admin.from('live_requests'),stamp=()=>new Date().toISOString();
  // Short-lived Cloudflare TURN credentials so a LIVE also connects across different networks (phone data, school Wi-Fi).
  if(body.action==='ice'){
+  // TURN relays are paid traffic: only accounts in a guardian link (either side) get credentials.
+  const {count}=await admin.from('guardian_links').select('child_id',{count:'exact',head:true}).or(`guardian_id.eq.${user.id},child_id.eq.${user.id}`);
+  if(!count)return reply(req,403,{error:'link'});
   const id=Deno.env.get('CF_TURN_KEY_ID'),token=Deno.env.get('CF_TURN_API_TOKEN');
   if(!id||!token)return reply(req,200,{iceServers:[]});
   const r=await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${id}/credentials/generate-ice-servers`,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({ttl:3600})});

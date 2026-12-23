@@ -9,6 +9,8 @@ import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.webkit.WebResourceRequest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,6 +44,8 @@ import java.time.Instant
  * implementation. The page borrows the session through window.StudyGridHost and asks for the camera
  * only on the child's side (video only; the microphone is never requested).
  */
+private const val LIVE_HOST="stdgrid.vercel.app"
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable internal fun LiveWebView(url:String,token:()->String?,close:()->Unit){
  BackHandler(onBack=close)
@@ -49,15 +53,22 @@ import java.time.Instant
  AndroidView({context->WebView(context).apply{
   settings.javaScriptEnabled=true;settings.domStorageEnabled=true;settings.mediaPlaybackRequiresUserGesture=false
   setBackgroundColor(android.graphics.Color.BLACK)
+  // The session is lent only to StudyGrid's own page: other sites never load here, and token() answers
+  // only while the page on screen is stdgrid.vercel.app (the bridge is called off the main thread).
+  val trusted=java.util.concurrent.atomic.AtomicBoolean(false)
+  webViewClient=object:WebViewClient(){
+   override fun shouldOverrideUrlLoading(view:WebView,request:WebResourceRequest)=request.url.let{it.scheme!="https"||it.host!=LIVE_HOST}
+   override fun onPageStarted(view:WebView,url:String?,favicon:android.graphics.Bitmap?){trusted.set(android.net.Uri.parse(url.orEmpty()).let{it.scheme=="https"&&it.host==LIVE_HOST})}
+  }
   addJavascriptInterface(object{
-   @JavascriptInterface fun token():String=token().orEmpty()
+   @JavascriptInterface fun token():String=if(trusted.get())token().orEmpty() else ""
    @JavascriptInterface fun close(){main.post(close)}
   },"StudyGridHost")
   webChromeClient=object:WebChromeClient(){
    override fun onPermissionRequest(request:PermissionRequest){
     val video=request.resources.filter{it==PermissionRequest.RESOURCE_VIDEO_CAPTURE}.toTypedArray()
     val allowed=context.checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED
-    main.post{if(video.isNotEmpty()&&allowed&&request.origin.host=="stdgrid.vercel.app")request.grant(video) else request.deny()}
+    main.post{if(video.isNotEmpty()&&allowed&&request.origin.scheme=="https"&&request.origin.host==LIVE_HOST)request.grant(video) else request.deny()}
    }
   }
   loadUrl(url)

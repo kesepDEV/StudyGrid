@@ -37,6 +37,12 @@ Deno.serve(async req=>{
   return reply(req,500,{error:'invite'});
  }
 
+ // A 6-digit code must not be guessable by trying many: at most 10 tries per account per 10 minutes.
+ const since=new Date(Date.now()-10*60_000).toISOString();
+ const {count}=await admin.from('guardian_attempts').select('user_id',{count:'exact',head:true}).eq('user_id',user.id).gt('at',since);
+ if((count||0)>=10)return reply(req,429,{error:'too-many'});
+ await admin.from('guardian_attempts').insert({user_id:user.id});
+ await admin.from('guardian_attempts').delete().lt('at',new Date(Date.now()-864e5).toISOString());
  const code=String(body.code||'').replace(/\D/g,'');
  const {data:invite}=await invites.select('*').eq('code',code).maybeSingle();
  if(!invite)return reply(req,404,{error:'expired'});
