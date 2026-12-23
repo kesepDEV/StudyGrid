@@ -262,22 +262,29 @@ struct LiveWebView: UIViewRepresentable {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
-        let script = "window.StudyGridHost={token:function(){return \(JSON.quote(token))},close:function(){window.webkit.messageHandlers.studygrid.postMessage('close')}};"
+        // The session is lent only to StudyGrid's own page (the navigation delegate keeps every other site out).
+        let script = "if(location.origin==='https://stdgrid.vercel.app')window.StudyGridHost={token:function(){return \(JSON.quote(token))},close:function(){window.webkit.messageHandlers.studygrid.postMessage('close')}};"
         config.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.userContentController.add(context.coordinator, name: "studygrid")
         let web = WKWebView(frame: .zero, configuration: config)
         web.uiDelegate = context.coordinator
+        web.navigationDelegate = context.coordinator
         web.isOpaque = false; web.backgroundColor = .black
         web.load(URLRequest(url: URL(string: "https://stdgrid.vercel.app/live?role=child&id=" + id)!))
         return web
     }
     func updateUIView(_ view: WKWebView, context: Context) {}
-    final class Coordinator: NSObject, WKScriptMessageHandler, WKUIDelegate {
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate {
         let close: () -> Void
         init(close: @escaping () -> Void) { self.close = close }
         func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) { DispatchQueue.main.async { self.close() } }
         func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-            decisionHandler(type == .camera ? .grant : .deny)
+            decisionHandler(type == .camera && origin.protocol == "https" && origin.host == "stdgrid.vercel.app" ? .grant : .deny)
+        }
+        /// Only StudyGrid's own pages load here; any other link is refused.
+        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            let url = action.request.url
+            decisionHandler(url?.scheme == "https" && url?.host == "stdgrid.vercel.app" || url?.scheme == "about" ? .allow : .cancel)
         }
     }
 }

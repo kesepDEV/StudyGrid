@@ -11,9 +11,9 @@
     "preview": "node scripts/preview.mjs"
   },
   "dependencies": {
-    "@supabase/auth-js": "^2.119.2",
-    "firebase": "11.10.0",
-    "next": "^16.0.0",
+    "@supabase/auth-js": "^2.121.0",
+    "firebase": "13.5.1",
+    "next": "^16.5.3",
     "qrcode-generator": "1.4.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
