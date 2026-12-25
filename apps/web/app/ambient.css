@@ -155,3 +155,8 @@
 .amb-chips i{width:8px;height:8px;border-radius:50%}
 .amb-stop i{width:10px;height:10px;border-radius:2px;background:#F87171}
 @media (prefers-reduced-motion:reduce){.amb-tools,.amb-tools[data-open=true]{transition:none}}
+/* 숫자 전환은 저전력·동작 줄이기에서도 항상 부드럽게 (짧고 작아서 부담이 거의 없음) */
+.amb .amb-roll .amb-roll-old{animation:amb-out .7s ease!important}
+.amb .amb-roll .amb-roll-new{animation:amb-fade .7s ease both!important}
+.amb .amb-roll.quick .amb-roll-old{animation:amb-out .18s cubic-bezier(.4,0,1,1)!important}
+.amb .amb-roll.quick .amb-roll-new{animation:amb-in .32s cubic-bezier(.2,.7,.2,1) .06s both!important}
