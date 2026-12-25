@@ -31,13 +31,14 @@ function when(e:Row,now:number){
 }
 
 /** Digits that change cross-fade in place, quietly; unchanged digits stay still.
- * Not for seconds: a 0.7s fade every second leaves two digits on screen most of the time. */
-function Roll({text}:{text:string}){
+ * quick (seconds): the old digit is gone in 0.18s and the new one settles in 0.32s, so a digit that changes
+ * every second never sits on top of another. */
+function Roll({text,quick}:{text:string;quick?:boolean}){
  const last=useRef(text),prev=useRef(text);
  if(last.current!==text){prev.current=last.current;last.current=text}
  const old=prev.current;
  return <>{[...text].map((c,i)=>{const was=old.length===text.length?old[i]:undefined;
-  return /\d/.test(c)&&was!==undefined&&was!==c?<span className="amb-roll" key={i+':'+c}><span className="amb-roll-old" aria-hidden>{was}</span><span className="amb-roll-new">{c}</span></span>:<span key={i}>{c}</span>;})}</>;
+  return /\d/.test(c)&&was!==undefined&&was!==c?<span className={quick?'amb-roll quick':'amb-roll'} key={i+':'+c}><span className="amb-roll-old" aria-hidden>{was}</span><span className="amb-roll-new">{c}</span></span>:<span key={i}>{c}</span>;})}</>;
 }
 
 /** 2시간 15분 → 숫자와 단위를 나눠 위계를 만든다. 0시간이면 분만 표시. */
@@ -125,7 +126,7 @@ export function Ambient({cal,settings,task,elapsed,goal,subject,studied,focusing
    </header>
    <div className="amb-main">
     <div className="amb-hero-wrap" aria-label={'지금 집중 '+sw}>
-     <p className="amb-hero amb-num"><Roll text={hm}/><sup>{ss}</sup></p>
+     <p className="amb-hero amb-num"><Roll text={hm}/><sup><Roll text={ss} quick/></sup></p>
      {plan!=null&&<div className="amb-plan"><div className="amb-bar"><i style={{width:plan*100+'%'}}/></div><p className="amb-meta">계획 {Math.floor(planMinutes!/60)?Math.floor(planMinutes!/60)+'시간 ':''}{planMinutes!%60?planMinutes!%60+'분':''} 중 <b>{Math.round(plan*100)}%</b></p></div>}
     </div>
     <aside className="amb-side">

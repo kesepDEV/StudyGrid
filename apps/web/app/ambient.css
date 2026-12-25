@@ -141,6 +141,9 @@
 .amb-roll-new{animation:amb-fade .7s ease both}
 @keyframes amb-fade{from{opacity:0}}
 @keyframes amb-out{to{opacity:0}}
+.amb-roll.quick .amb-roll-old{animation:amb-out .18s cubic-bezier(.4,0,1,1) forwards}
+.amb-roll.quick .amb-roll-new{display:inline-block;animation:amb-in .32s cubic-bezier(.2,.7,.2,1) .06s both}
+@keyframes amb-in{from{opacity:0;transform:translateY(.12em)}}
 
 /* The touch menu fades in and out instead of popping */
 .amb-tools{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s ease,visibility 0s linear .4s}
