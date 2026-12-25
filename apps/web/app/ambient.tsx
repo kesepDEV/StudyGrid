@@ -30,7 +30,8 @@ function when(e:Row,now:number){
  return e.start.dateTime?day+clock(s)+' – '+clock(end):(day||'오늘 ')+'종일';
 }
 
-/** Digits that change cross-fade in place, quietly; unchanged digits stay still. */
+/** Digits that change cross-fade in place, quietly; unchanged digits stay still.
+ * Not for seconds: a 0.7s fade every second leaves two digits on screen most of the time. */
 function Roll({text}:{text:string}){
  const last=useRef(text),prev=useRef(text);
  if(last.current!==text){prev.current=last.current;last.current=text}
@@ -124,7 +125,7 @@ export function Ambient({cal,settings,task,elapsed,goal,subject,studied,focusing
    </header>
    <div className="amb-main">
     <div className="amb-hero-wrap" aria-label={'지금 집중 '+sw}>
-     <p className="amb-hero amb-num"><Roll text={hm}/><sup><Roll text={ss}/></sup></p>
+     <p className="amb-hero amb-num"><Roll text={hm}/><sup>{ss}</sup></p>
      {plan!=null&&<div className="amb-plan"><div className="amb-bar"><i style={{width:plan*100+'%'}}/></div><p className="amb-meta">계획 {Math.floor(planMinutes!/60)?Math.floor(planMinutes!/60)+'시간 ':''}{planMinutes!%60?planMinutes!%60+'분':''} 중 <b>{Math.round(plan*100)}%</b></p></div>}
     </div>
     <aside className="amb-side">
