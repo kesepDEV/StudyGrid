@@ -138,8 +138,8 @@
 /* Changed digits cross-fade in place: the old one fades out under the new one */
 .amb-roll{position:relative;display:inline-block}
 .amb-roll-old{position:absolute;inset:0;opacity:0;pointer-events:none}
-@keyframes amb-xout{from{opacity:1;filter:blur(0)}to{opacity:0;filter:blur(.07em)}}
-@keyframes amb-xin{from{opacity:0;filter:blur(.07em)}to{opacity:1;filter:blur(0)}}
+@keyframes amb-xout{from{opacity:1}to{opacity:0}}
+@keyframes amb-xin{from{opacity:0}to{opacity:1}}
 
 /* The touch menu fades in and out instead of popping */
 .amb-tools{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s ease,visibility 0s linear .4s}
