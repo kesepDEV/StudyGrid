@@ -137,11 +137,11 @@
 
 /* Changed digits cross-fade in place: the old one fades out under the new one */
 .amb-roll{position:relative;display:inline-block}
-.amb-roll-old{position:absolute;inset:0;animation:amb-out .7s ease forwards}
+.amb-roll-old{position:absolute;inset:0;opacity:0;pointer-events:none;animation:amb-out .7s ease}
 .amb-roll-new{animation:amb-fade .7s ease both}
 @keyframes amb-fade{from{opacity:0}}
-@keyframes amb-out{to{opacity:0}}
-.amb-roll.quick .amb-roll-old{animation:amb-out .18s cubic-bezier(.4,0,1,1) forwards}
+@keyframes amb-out{from{opacity:1}to{opacity:0}}
+.amb-roll.quick .amb-roll-old{animation:amb-out .18s cubic-bezier(.4,0,1,1)}
 .amb-roll.quick .amb-roll-new{display:inline-block;animation:amb-in .32s cubic-bezier(.2,.7,.2,1) .06s both}
 @keyframes amb-in{from{opacity:0;transform:translateY(.12em)}}
 
