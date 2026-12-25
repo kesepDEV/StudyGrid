@@ -1,5 +1,6 @@
 'use client';
-import {useState,useRef} from 'react';
+import {readPlans,type ParsedPlan} from '../lib/quick-add';
+import {useState,useRef,type FormEvent} from 'react';
 import {dayKey,Subject,Store,totals} from '../lib/model';
 
 export type Plan={id:string;title:string;subject:string;day:string;estimate:number;actualSeconds:number;done:boolean;progress:number;target:number;startTime?:string;carriedFrom?:string};
@@ -32,6 +33,7 @@ export function Planner({sessions,data,save,subjects,day,choose,minutesOf,today,
   {!today&&<div className="plan-actions"><div className="segmented" role="group" aria-label="보기">{([['day','일간'],['week','주간'],['month','월간']] as const).map(([v,l])=><button key={v} aria-pressed={mode===v} onClick={()=>setMode(v)}>{l}</button>)}</div>{mode==='week'&&<span>{start} ~ {end}</span>}</div>}
   {!today&&mode==='month'&&<MonthGrid plans={data.plans} subjects={subjects} day={day} choose={d=>choose?.(d)} minutesOf={minutesOf}/>}
   {!today&&mode==='month'&&<h3 className="month-day">{new Date(day+'T12:00:00').toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'})}{minutesOf&&<small> · 공부 {Math.floor(minutesOf(day)/60)}시간 {Math.round(minutesOf(day))%60}분</small>}</h3>}
+  <QuickAdd subjects={subjects} day={day} add={items=>save({...data,plans:[...data.plans,...items.map(i=>({id:crypto.randomUUID(),title:i.title,subject:i.subject!,day:i.day,startTime:i.startTime,estimate:i.estimate,actualSeconds:0,done:false,progress:0,target:i.target}))]})}/>
   <div className="plan-summary"><p>{plans.filter(p=>p.done).length} / {plans.length} 완료</p><button className="glass-button" onClick={()=>openEditor(null)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>계획 추가</button></div>
   {plans.length===0&&<p className="empty">선택한 기간에 등록된 학습 계획이 없어요.</p>}
   {plans.map(p=>{const color=subjects.find(s=>s.id===p.subject)?.color||'#a78bfa',spent=p.actualSeconds+(sessions||[]).filter(s=>s.plan===p.id).flatMap(s=>s.spans).reduce((a,v)=>a+v[1],0)/1000;return <article className="plan-item" data-done={p.done||undefined} key={p.id}>
@@ -76,5 +78,28 @@ export function MonthGrid({plans,subjects,day,choose,minutesOf}:{plans:Plan[];su
     {list.slice(0,3).map(p=><span key={p.id} className="month-plan" data-done={p.done||undefined} style={{['--c' as string]:color(p.subject)}}><i/>{p.title}</span>)}
     {list.length>3&&<small>+{list.length-3}</small>}
    </button>})}</div>
+ </div>;
+}
+
+/** One line → plans ("내일 7시 수학 2시간, 영어 단어 50개"). Shows what it understood before adding. */
+export function QuickAdd({subjects,day,add}:{subjects:Subject[];day:string;add:(items:ParsedPlan[])=>void}){
+ const [text,setText]=useState(''),[items,setItems]=useState<ParsedPlan[]|null>(null),[busy,setBusy]=useState(false),[via,setVia]=useState<'rule'|'ai'>('rule');
+ const live=subjects.filter(s=>!s.archived);
+ async function read(e:FormEvent){e.preventDefault();if(!text.trim()||busy)return;setBusy(true);
+  try{const r=await readPlans(text,live,day);setItems(r.items);setVia(r.via)}finally{setBusy(false)}}
+ const fix=(i:number,c:Partial<ParsedPlan>)=>setItems(list=>list&&list.map((p,j)=>j===i?{...p,...c}:p));
+ const ready=!!items?.length&&items.every(i=>i.subject&&i.title.trim());
+ const label=(d:string)=>new Date(d+'T12:00:00').toLocaleDateString('ko-KR',{month:'numeric',day:'numeric',weekday:'short'});
+ return <div className="quick-add">
+  <form onSubmit={read} className="quick-line"><input aria-label="한 줄로 계획 추가" placeholder="예: 내일 7시 수학 2시간, 영어 단어 50개" maxLength={300} value={text} onChange={e=>{setText(e.target.value);setItems(null)}}/><button className="tinted" disabled={busy||!text.trim()}>{busy?'읽는 중…':'읽기'}</button></form>
+  {items&&(items.length===0?<p className="muted">계획으로 읽을 내용이 없어요. 과목이나 할 일을 넣어 주세요.</p>:<div className="quick-preview">
+   {items.map((p,i)=><div className="quick-item" key={i}>
+    <input aria-label="할 일" value={p.title} maxLength={100} onChange={e=>fix(i,{title:e.target.value})}/>
+    <select aria-label="과목" value={p.subject||''} data-missing={!p.subject||undefined} onChange={e=>fix(i,{subject:e.target.value||null})}><option value="">과목 선택</option>{live.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>
+    <small>{[label(p.day),p.startTime,p.estimate+'분',p.target?p.target+'개':''].filter(Boolean).join(' · ')}</small>
+    <button type="button" className="text danger" aria-label="빼기" onClick={()=>setItems(list=>list&&list.filter((_,j)=>j!==i))}>빼기</button>
+   </div>)}
+   <div className="sheet-actions"><small className="muted">{via==='ai'?'AI가 읽었어요 · 틀리면 고쳐서 추가해요':'날짜·시간·과목을 확인해요'}</small><button className="glass-button" onClick={()=>setItems(null)}>취소</button><button className="tinted" disabled={!ready} onClick={()=>{if(!items)return;add(items);setItems(null);setText('')}}>{items.length}개 추가</button></div>
+  </div>)}
  </div>;
 }

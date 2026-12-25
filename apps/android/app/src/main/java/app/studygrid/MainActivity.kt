@@ -103,7 +103,7 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
  LaunchedEffect(visible,ambient,vm.ambientLow,vm.running!=null){if(visible&&backgroundLoops)while(true){now=System.currentTimeMillis();delay(if(ambient&&vm.ambientLow||!ambient&&vm.running==null)60000-now%60000 else 1000)}}
  var focusOpen by remember { mutableStateOf(false) }
  val haze=remember{dev.chrisbanes.haze.HazeState()}
- val music=remember(activity){SpotifyLink(activity)}
+ val music=remember(activity){MediaLink(activity)}
  DisposableEffect(music){onDispose{music.dispose()}}
  LaunchedEffect(music,visible){music.visibility(visible)}
  val cal=remember(activity,vm.user){CalendarLink(activity,vm.user?:"guest")}
@@ -197,7 +197,7 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
       HorizontalDivider();var pushResult by remember{mutableStateOf("")}
       TextButton(onClick={if(android.os.Build.VERSION.SDK_INT>=33&&activity.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),7);scope.launch{pushResult=runCatching{val token=google.saved()!!.getString("access_token");Push.register(token);val r=Push.test(token);if(r.optInt("sent")>0)"이 기기로 테스트 알림을 보냈어요" else "보내지 못했어요 · "+r.optString("error","알 수 없음")}.getOrElse{"보내지 못했어요 · "+it.message}}}){Text("푸시 알림 테스트")}
       if(pushResult.isNotEmpty())Text(pushResult,fontSize=13.sp,color=muted)}
-     Glass{MenuRow("계정",""){settingsPage="계정"};HorizontalDivider();MenuRow("연동 서비스","Spotify · Calendar"){settingsPage="연동 서비스"}}
+     Glass{MenuRow("계정",""){settingsPage="계정"};HorizontalDivider();MenuRow("연동 서비스","음악 · Calendar"){settingsPage="연동 서비스"}}
      Glass{MenuRow("데이터 관리","JSON 백업 · 복원"){settingsPage="데이터 관리"}}
      if(settingsPage=="데이터 관리")StudioSheet("데이터 관리",{settingsPage=""}){BackupMenu(vm)}
      // Silent updates need "allow installs from StudyGrid" once; re-read when the user comes back from Settings.
@@ -205,7 +205,8 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
      Glass{MenuRow("자동 업데이트",if(canInstall)"켜짐" else "설치 권한 허용 필요"){
       if(canInstall)Updater.schedule(activity) else activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,android.net.Uri.parse("package:"+activity.packageName)))}}
      if(android.os.Build.VERSION.SDK_INT>=36)Glass{NowBarRow(activity,visible)}
-     Glass{MenuRow("튜토리얼 다시 보기",""){tutorial=true}}
+     Glass{MenuRow("의견 보내기","버그 · 불편한 점 · 원하는 기능"){settingsPage="의견 보내기"};HorizontalDivider();MenuRow("튜토리얼 다시 보기",""){tutorial=true}}
+     if(settingsPage=="의견 보내기")StudioSheet("의견 보내기",{settingsPage=""}){FeedbackForm()}
      Text("StudyGrid "+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.bodySmall,color=muted)
      if(settingsPage=="연동 서비스")StudioSheet("연동 서비스",{settingsPage=""}){LinksMenu(activity,music,cal,connect,vm)}
      if(settingsPage=="과목 관리")SubjectManager(vm){settingsPage=""}

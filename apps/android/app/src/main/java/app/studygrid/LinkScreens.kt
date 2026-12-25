@@ -24,12 +24,12 @@ import kotlinx.coroutines.delay
  return visible
 }
 
-@Composable internal fun LinksMenu(activity:Activity,music:SpotifyLink,cal:CalendarLink,connect:()->Unit,vm:GridViewModel){
+@Composable internal fun LinksMenu(activity:Activity,music:MediaLink,cal:CalendarLink,connect:()->Unit,vm:GridViewModel){
  val prefs=activity.getSharedPreferences("integration",0)
  var actions by remember{mutableStateOf(prefs.getBoolean("actions",true))}
  var today by remember{mutableStateOf(prefs.getBoolean("today",true))}
- SectionTitle("Spotify");Text(music.label)
- Row{TextButton(onClick={music.stop();music.start(true)}){Text(if(music.enabled)"다시 연결" else "Spotify 연결")};if(music.enabled)TextButton(onClick=music::unlink){Text("연결 해제")}}
+ SectionTitle("음악");Text(if(music.enabled)(if(music.player!=null)music.player!!.track.name+" · "+music.source else "켜짐 · 멜론, 유튜브 뮤직, Spotify 등 어떤 앱이든 보여요") else "꺼짐 · 알림 접근 권한을 켜면 재생 중인 곡이 보여요")
+ Row{TextButton(onClick={music.stop();music.start(true)}){Text(if(music.enabled)"권한 설정 열기" else "음악 연결")}}
  HorizontalDivider();SectionTitle("Google Calendar");Text(cal.label)
  Text("선택한 캘린더의 일정을 읽어 기록 위에 표시해요.",color=muted)
  Row{TextButton(onClick=connect){Text(if(cal.enabled)"다시 연결" else "Google 계정 연결")};if(cal.enabled)TextButton(onClick=cal::unlink){Text("연결 해제")}}

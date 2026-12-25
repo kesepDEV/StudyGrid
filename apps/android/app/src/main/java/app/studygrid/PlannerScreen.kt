@@ -56,6 +56,7 @@ internal fun Plans(vm: GridViewModel, day: LocalDate, today: Boolean, choose: (L
     }
    }
   }
+  if (!today) QuickAddBox(vm, day)
   if (!today && mode == 2) MonthPlans(vm, day, choose)
   if (!today && mode == 2) Text(day.format(java.time.format.DateTimeFormatter.ofPattern("d일 EEEE", java.util.Locale.KOREAN)) + " · 계획 ${plans.size}" + (if (plans.isNotEmpty()) " · 완료 ${plans.count { it.done }}" else "") + " · " + hm(vm.display.millis(day.toString()).values.sum() / 60000), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.padding(top = 4.dp))
   if(plans.isNotEmpty()&&mode!=2)Text("${plans.count{it.done}} / ${plans.size} 완료",color=muted,fontSize=14.sp)

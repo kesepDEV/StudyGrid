@@ -42,7 +42,7 @@ private enum class Step{Welcome,Sync,Spotify,StudentDone,ParentSync,Invite,Updat
 private val student=listOf(Step.Welcome,Step.Sync,Step.Spotify,Step.StudentDone)
 private val parent=listOf(Step.ParentSync,Step.Invite,Step.Updates,Step.ParentDone)
 
-@Composable internal fun OnboardingScreen(activity:Activity,google:GoogleSession,music:SpotifyLink,guardians:Guardians,visible:Boolean,close:()->Unit){
+@Composable internal fun OnboardingScreen(activity:Activity,google:GoogleSession,music:MediaLink,guardians:Guardians,visible:Boolean,close:()->Unit){
  var role by remember{mutableStateOf<String?>(null)};var index by remember{mutableIntStateOf(0)}
  val steps=if(role=="parent")parent else student
  fun finish(){Onboarding.finish(activity,role);close()}
@@ -63,9 +63,9 @@ private val parent=listOf(Step.ParentSync,Step.Invite,Step.Updates,Step.ParentDo
       Step.Sync,Step.ParentSync->Page("🔐","Google 계정으로 로그인",if(r=="parent")"자녀와 연결하려면 로그인이 필요해요. 자녀가 쓰는 계정과 다른, 보호자 본인 계정으로 로그인해 주세요." else "로그인하면 휴대폰·태블릿·PC 어디서든 같은 기록을 이어서 볼 수 있어요. 기기를 바꿔도 그대로예요."){
        Card{GoogleAccount(activity,google)}
        if(google.user!=null)Done("로그인했어요")}
-      Step.Spotify->Page("🎧","Spotify 연결","공부하면서 듣는 음악을 StudyGrid 안에서 바로 넘기고 멈출 수 있어요. 지금 안 해도 설정 › 연동 서비스에서 언제든 연결할 수 있어요."){
-       Card{Text(music.label,color=ink2);GlassButton(if(music.enabled)"다시 연결" else "Spotify 연결",tinted=!music.enabled){music.stop();music.start(true)}}
-       if(music.enabled)Done("Spotify가 연결됐어요")}
+      Step.Spotify->Page("🎧","음악 연결","멜론, 유튜브 뮤직, Spotify 등 지금 듣는 음악을 StudyGrid 안에서 보고 넘길 수 있어요. 다음 화면에서 StudyGrid의 알림 접근을 켜주세요. 알림 내용은 읽지 않아요. 지금 안 해도 설정 › 연동 서비스에서 켤 수 있어요."){
+       Card{Text(music.label,color=ink2);GlassButton(if(music.enabled)"권한 설정 열기" else "음악 연결",tinted=!music.enabled){music.stop();music.start(true)}}
+       if(music.enabled)Done("음악이 연결됐어요")}
       Step.StudentDone->Page("🚀","준비 끝!","오른쪽 아래 집중 버튼을 눌러 오늘 첫 집중을 시작해 보세요.\n보호자와 연결하려면 설정 › 보호자에서 QR을 찍으면 돼요."){}
       Step.Invite->Page("👨‍👩‍👧","자녀 추가하기","① 아래에서 ‘자녀 추가’를 누르면 QR과 6자리 코드가 나와요.\n② 자녀 휴대폰 StudyGrid에서 설정 › 보호자 › QR 찍기.\n③ 자녀가 공유 내용을 확인하고 ‘연결하기’를 누르면 끝.\n코드는 10분 동안 한 번만 쓸 수 있어요."){
        Card{GuardianSettings(activity,guardians,inviteOnly=true)}
