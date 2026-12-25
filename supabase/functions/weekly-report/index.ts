@@ -1,6 +1,6 @@
 // Sunday-night weekly report push (21:00 KST, pg_cron in supabase/migrations/20261212000100_weekly_report.sql).
 // For every student who studied in the last two weeks: this week's total, the change from last week and the top
-// subject, to the student and to each linked guardian. The cron job leaves a one-time token in report_runs;
+// subject, to the student and to each linked guardian (who also sees how many LIVE checks they confirmed this week). The cron job leaves a one-time token in report_runs;
 // a call without a fresh token does nothing.
 // sync.js is a copy of shared/sync.js (the change-log reconcile used by the apps).
 import {createClient} from 'npm:@supabase/supabase-js@2';
@@ -69,7 +69,13 @@ Deno.serve(async req=>{
   if(dry)continue;
   sent+=(await send(admin,user,{type:'weekly',title:`이번 주 ${hm(total)} 공부했어요`,body},undefined,12*3600).catch(()=>({sent:0}))).sent;
   const {data:links}=await admin.from('guardian_links').select('guardian_id,child_name').eq('child_id',user);
-  for(const l of links||[])sent+=(await send(admin,l.guardian_id,{type:'weekly',title:`${l.child_name||'자녀'} 주간 리포트 · ${hm(total)}`,body},undefined,12*3600).catch(()=>({sent:0}))).sent;
+  // LIVE checks this guardian confirmed ("확인했어요") with this child during the week (KST Monday 00:00 onward).
+  const weekStart=new Date(Date.parse(mon+'T00:00:00Z')-KST).toISOString();
+  for(const l of links||[]){
+   const {count}=await admin.from('live_requests').select('id',{count:'exact',head:true}).eq('guardian_id',l.guardian_id).eq('child_id',user).eq('ended_by','guardian:confirmed').gte('created_at',weekStart);
+   const lines=[body,count?`LIVE 확인 ${count}회`:null].filter(Boolean).join(' · ');
+   sent+=(await send(admin,l.guardian_id,{type:'weekly',title:`${l.child_name||'자녀'} 주간 리포트 · ${hm(total)}`,body:lines},undefined,12*3600).catch(()=>({sent:0}))).sent;
+  }
  }
  return reply(200,{week:[mon,sun],users:results.length,sent,...(dry?{results}:{})});
 });
