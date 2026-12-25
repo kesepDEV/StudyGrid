@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {useCalendar} from './Calendar';
 import {SpotifyPlayer} from './SpotifyPlayer';
+import {Roll} from './Roll';
 import type {AmbientSettings} from './planner';
 import {duration} from '../lib/model';
 import './ambient.css';
@@ -33,13 +34,6 @@ function when(e:Row,now:number){
 /** Digits that change cross-fade in place, quietly; unchanged digits stay still.
  * quick (seconds): the old digit is gone in 0.18s and the new one settles in 0.32s, so a digit that changes
  * every second never sits on top of another. */
-function Roll({text,quick}:{text:string;quick?:boolean}){
- const last=useRef(text),prev=useRef(text);
- if(last.current!==text){prev.current=last.current;last.current=text}
- const old=prev.current;
- return <>{[...text].map((c,i)=>{const was=old.length===text.length?old[i]:undefined;
-  return /\d/.test(c)&&was!==undefined&&was!==c?<span className={quick?'amb-roll quick':'amb-roll'} key={i+':'+c}><span className="amb-roll-old" aria-hidden>{was}</span><span className="amb-roll-new">{c}</span></span>:<span key={i}>{c}</span>;})}</>;
-}
 
 /** 2시간 15분 → 숫자와 단위를 나눠 위계를 만든다. 0시간이면 분만 표시. */
 function Amount({value,className='amb-amount'}:{value:string;className?:string}){

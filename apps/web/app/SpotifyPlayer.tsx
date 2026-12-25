@@ -1,5 +1,6 @@
 'use client';
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
+import {Roll} from './Roll';
 import {authorizeSpotify,currentTrack,disconnectSpotify,playback,spotifyConnected,type Track} from '../lib/spotify';
 
 export function SpotifyPlayer({ambient=false,controls=true}:{ambient?:boolean;controls?:boolean}){
@@ -18,6 +19,14 @@ export function SpotifyPlayer({ambient=false,controls=true}:{ambient?:boolean;co
   }
   void poll();return()=>{live=false;abort.abort();clearTimeout(timer)};
  },[linked,revision]);
+ // Ambient: 재생 중엔 매 프레임 막대를, 0.25초마다 시간을 다시 계산해 끊김 없이 흐르게 한다.
+ const bar=useRef<HTMLElement>(null),[,tick]=useState(0);
+ useEffect(()=>{
+  if(!ambient||!track?.playing||!track.duration)return;
+  let frame=0;const step=()=>{const pos=Math.min(track.duration,track.position+Date.now()-track.observed);if(bar.current)bar.current.style.width=pos/track.duration*100+'%';frame=requestAnimationFrame(step)};
+  frame=requestAnimationFrame(step);const text=setInterval(()=>tick(n=>n+1),250);
+  return()=>{cancelAnimationFrame(frame);clearInterval(text)};
+ },[ambient,track]);
  async function action(command:'previous'|'next'|'play'|'pause'){
   setBusy(true);try{await playback(command);refresh(n=>n+1)}catch(e){setMessage((e as Error).message)}finally{setBusy(false)}
  }
@@ -32,8 +41,8 @@ export function SpotifyPlayer({ambient=false,controls=true}:{ambient?:boolean;co
    <div className="amb-track">
     <p className="amb-title amb-line">{track.name}</p>
     <p className="amb-meta amb-line">{track.artist}{track.playing?'':' · 일시정지'}</p>
-    <div className="amb-bar" role="progressbar" aria-label="재생 진행률" aria-valuemin={0} aria-valuemax={track.duration||1} aria-valuenow={pos}><i style={{width:(track.duration?pos/track.duration*100:0)+'%'}}/></div>
-    <p className="amb-times amb-num"><span>{time(pos)}</span><span>-{time(track.duration-pos)}</span></p>
+    <div className="amb-bar" role="progressbar" aria-label="재생 진행률" aria-valuemin={0} aria-valuemax={track.duration||1} aria-valuenow={pos}><i ref={bar} style={{width:(track.duration?pos/track.duration*100:0)+'%'}}/></div>
+    <p className="amb-times amb-num"><span><Roll text={time(pos)} quick/></span><span>-<Roll text={time(track.duration-pos)} quick/></span></p>
    </div>
    {controls&&<div className="amb-actions">{(['previous',track.playing?'pause':'play','next'] as const).map((cmd,i)=><button key={cmd} disabled={busy} onClick={e=>{e.stopPropagation();void action(cmd)}}>{['이전 곡',track.playing?'일시정지':'재생','다음 곡'][i]}</button>)}<a href={track.url} target="_blank" rel="noreferrer" onClick={e=>e.stopPropagation()}>Spotify에서 열기</a></div>}
    {controls&&message&&<p className="amb-meta amb-faint" role="status">{message}</p>}
