@@ -1,6 +1,6 @@
 'use client';
 import {DockSettings,useDockOptions} from './DockSettings';
-import {useCalendar,CalendarPanel,StudyAgenda,plannedSlots} from './Calendar';
+import {useCalendar,CalendarPanel,plannedSlots,studySubject} from './Calendar';
 import dynamic from 'next/dynamic';
 import {readLocal,writeLocal,snapshot,project,commit} from '../lib/backup';
 import {SpotifyPlayer} from './SpotifyPlayer';
@@ -142,6 +142,8 @@ export default function Home(){
  const trend=Array.from({length:period},(_,i)=>{const d=new Date(from);d.setDate(d.getDate()+i);return Object.values(totals(store,dayKey(d))).reduce((a,b)=>a+b,0)});
  const [calRange,setCalRange]=useState("day");
  const cal=useCalendar(ambientOpen||tab==="today"?dayKey():day,ambientOpen||tab==="today"?"ambient":calRange);
+ const calendarPlans=useMemo(()=>cal.rows.flatMap(e=>{const s=studySubject(e.summary,store.subjects);if(!s)return [];const a=new Date(e.start.dateTime||e.start.date+'T00:00:00'),b=new Date(e.end.dateTime||e.end.date+'T00:00:00'),rest=e.summary.slice(3).trim();
+  return [{key:e.source+e.id,title:rest.startsWith(s.name)?rest.slice(s.name.length).trim()||s.name:rest,subject:s.id,day:dayKey(a),startTime:e.start.dateTime?a.toTimeString().slice(0,5):'',minutes:Math.max(0,Math.round((+b-+a)/60000))}]}),[cal.rows,store.subjects]);
  const planned=useMemo(()=>plannedSlots(cal.rows,store.subjects,day),[cal.rows,store.subjects,day]);
  useEffect(()=>{
   const follow=()=>{const h=location.hash,open=h==='#ambient';if(ambientWas.current&&!open&&h!=='#focus')setTab('today');setAmbientOpen(open);setFocusOpen(h==='#focus')};
@@ -210,7 +212,7 @@ export default function Home(){
   </div>
  </>}
 
- {tab==='plan'&&<div className="plan-layout"><Planner sessions={rawStore.sessions} key={'plan'+plannerKey} data={planner} save={savePlan} subjects={courses} day={day} choose={setDay} minutesOf={d=>Object.values(totals(store,d)).reduce((a,b)=>a+b,0)} today={false} focus={startPlan} running={false}/><div className="stack"><StudyAgenda cal={cal} subjects={store.subjects}/><CalendarPanel cal={cal} day={day} range={calRange} setRange={setCalRange} planner={planner} save={savePlan} subjects={store.subjects}/></div></div>}
+ {tab==='plan'&&<div className="plan-layout"><Planner sessions={rawStore.sessions} key={'plan'+plannerKey} calendar={calendarPlans} onMode={setCalRange} data={planner} save={savePlan} subjects={courses} day={day} choose={setDay} minutesOf={d=>Object.values(totals(store,d)).reduce((a,b)=>a+b,0)} today={false} focus={startPlan} running={false}/><div className="stack"><CalendarPanel cal={cal} day={day} range={calRange} setRange={setCalRange} planner={planner} save={savePlan} subjects={store.subjects}/></div></div>}
 
  {tab==='grid'&&<div className="record-layout"><section className="glass grid-panel"><div className="panel-heading"><div><h2>하루의 기록</h2><p className="muted">한 칸 5분 · 누르거나 드래그해서 칠하기</p></div><JumpToHour/></div><p className="record-sum"><strong>{hm(daily)}</strong> 기록 · 계획 {planner.plans.filter(p=>p.day===day).reduce((a,p)=>a+p.estimate,0)}분</p><div className="grid-scroll"><div className="calendar-layer" aria-hidden="true"/><div className="minute-labels"><span/>{Array.from({length:12},(_,i)=><span key={i}>{String(i*5).padStart(2,'0')}</span>)}</div><div className="timegrid" onPointerLeave={()=>{drag.current=false}}>{Array.from({length:24},(_,hour)=><div className="hour-row" key={hour}><span className="hour">{String(hour).padStart(2,'0')}</span>{Array.from({length:12},(_,minute)=>{const slot=hour*12+minute,id=store.cells[cellKey(day,slot)]?.subject,subject=store.subjects.find(s=>s.id===id);return <button key={slot} className="cell" data-plan={!subject&&planned.has(slot)||undefined} style={{background:subject?.color||(planned.has(slot)?planned.get(slot)!.color+"4d":undefined)}} aria-label={`${hour}시 ${minute*5}분 ${subject?.name||'미기록'}`} aria-pressed={!!subject} onPointerDown={e=>{if(e.pointerType==='mouse'){e.preventDefault();drag.current=true;mark(slot);}}} onPointerEnter={()=>{if(drag.current)mark(slot)}} onClick={e=>{if(e.detail===0||!('PointerEvent'in window)||e.nativeEvent instanceof PointerEvent&&e.nativeEvent.pointerType!=='mouse')mark(slot)}}/>})}</div>)}</div></div></section>
   <aside className="brush glass"><h2>칠할 과목</h2><div className="subject-list">{courses.map(s=><button key={s.id} className={selected===s.id?'subject chosen':'subject'} aria-pressed={selected===s.id} onClick={()=>setSelected(s.id)}><i style={{background:s.color}}/>{s.name}<span>{hm(totals(store,day)[s.id]||0)}</span></button>)}<button className={selected===null?'subject chosen':'subject'} aria-pressed={selected===null} onClick={()=>setSelected(null)}><Icon name="erase" size={16}/>지우개</button></div>{addSubject}</aside></div>}
