@@ -4,6 +4,7 @@ import {useCalendar,CalendarPanel,StudyAgenda,plannedSlots} from './Calendar';
 import dynamic from 'next/dynamic';
 import {readLocal,writeLocal,snapshot,project,commit} from '../lib/backup';
 import {SpotifyPlayer} from './SpotifyPlayer';
+import {FeedbackPanel} from './Feedback';
 import {DayActivity, RecordList, Sidebar} from './Workspace';
 import {LiquidDock} from './LiquidDock';
 import {useEffect,useMemo,useRef,useState} from 'react';
@@ -226,8 +227,9 @@ export default function Home(){
   {!parentMode&&<section className="settings-group"><h2>Ambient Mode</h2><div className="glass list"><label className="row">텍스트 밝기 <span className="muted">{ambient.brightness}%</span><input type="range" min="5" max="100" value={ambient.brightness} onChange={e=>{const v={...ambient,brightness:Number(e.target.value)};writeLocal(plannerKey+'-ambient',v,user);setAmbient(v)}}/></label>{Object.entries(ambientItems).map(([id,label])=>{const key=id as keyof typeof ambientItems;return <label className="row ambient-row" key={id}><span className="grow">{label}</span><input type="checkbox" checked={ambient.visible[key]} onChange={e=>{const v={...ambient,visible:{...ambient.visible,[key]:e.target.checked}};writeLocal(plannerKey+'-ambient',v,user);setAmbient(v)}}/></label>})}<label className="row ambient-row"><span className="grow">저전력 모드<small className="muted block">1분마다 갱신 · 위치 이동과 애니메이션 끔 · 이 기기에만 적용</small></span><input type="checkbox" checked={lowPower} onChange={e=>{setLowPower(e.target.checked);localStorage.setItem('studygrid-ambient-low',String(e.target.checked))}}/></label><button className="row link" onClick={openAmbient}><span className="grow">Ambient 열기</span><Icon name="chevron" size={16}/></button></div></section>}
   <section className="settings-group"><h2>데이터</h2><div className="glass account"><BackupPanel key={user||"guest"} current={()=>snapshot(rawStore,planner,ambient)} owner={user} running={!!running}/></div></section>
   {tab==='account'&&<section className="settings-group"><h2>고급</h2><DockSettings {...dockOptions}/></section>}
+  <section className="settings-group"><h2>의견 보내기</h2><FeedbackPanel version="4.1.0"/></section>
   <button className="glass-button" onClick={()=>setTutorial(true)}>튜토리얼 다시 보기</button>
-  <p className="version">StudyGrid 4.0.1</p>
+  <p className="version">StudyGrid 4.1.0</p>
  </div>
  <footer className="page-footer">© 2026 Hyunseung Yu. All rights reserved.</footer></section>
  {running&&!focusOpen&&!ambientOpen&&<MiniFocus subject={store.subjects.find(s=>s.id===running.subject)?.name||'공부'} color={store.subjects.find(s=>s.id===running.subject)?.color||'#A78BFA'} title={active?.title||'자유 집중'} elapsed={stopwatch(elapsed)} open={openFocus} stop={toggleTimer}/>}

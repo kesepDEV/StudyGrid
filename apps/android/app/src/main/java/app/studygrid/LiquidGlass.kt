@@ -195,7 +195,7 @@ internal fun ringLabel(text:String)=androidx.compose.ui.text.buildAnnotatedStrin
 
 /** Full-screen focus session that drives the existing timer (start, pause/resume, end). */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun FocusScreen(vm:GridViewModel,now:Long,selected:String?,choose:(String)->Unit,music:SpotifyLink,close:()->Unit,ambient:()->Unit){
+@Composable internal fun FocusScreen(vm:GridViewModel,now:Long,selected:String?,choose:(String)->Unit,music:MediaLink,close:()->Unit,ambient:()->Unit){
  androidx.activity.compose.BackHandler(onBack=close)
  val run=vm.running
  val courses=vm.grid.subjects.filterNot{it.archived}
@@ -256,7 +256,7 @@ internal fun ringLabel(text:String)=androidx.compose.ui.text.buildAnnotatedStrin
    val after=vm.plans.filter{it.day==LocalDate.now()&&!it.done&&it.id!=run?.planId&&it.id!=next?.id}.sortedBy{it.startTime?:"99"}.firstOrNull()
    Text(listOfNotNull(after?.let{"다음 · "+(it.startTime?.let{t->"$t "}?:"")+it.title},"오늘 "+hm(today/60000)+(if(vm.dailyTarget>0)" (${today/600/vm.dailyTarget}%)" else "")).joinToString("  ·  ")+(if(run!=null)"\n다른 과목을 누르면 지금 기록을 마치고 바로 전환돼요" else ""),textAlign=androidx.compose.ui.text.style.TextAlign.Center,fontSize=13.sp,lineHeight=19.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
    Column(Modifier.fillMaxWidth().widthIn(max=440.dp).liquidGlass(RoundedCornerShape(28.dp)).padding(14.dp)){
-    if(music.player?.track!=null)MusicRow(music,true,now) else {Text("Spotify",fontSize=12.sp,fontWeight=FontWeight.SemiBold,color=faint);Text(when(music.label){"연결됨"->"재생 중인 곡이 없어요";"미연결"->"연결되지 않음";else->music.label},color=ink2)}
+    if(music.player?.track!=null)MusicRow(music,true,now) else {Text("음악",fontSize=12.sp,fontWeight=FontWeight.SemiBold,color=faint);Text(when(music.label){"연결됨"->"재생 중인 곡이 없어요";"미연결"->"설정 › 연동 서비스에서 켜요";else->music.label},color=ink2)}
    }
   }
  }

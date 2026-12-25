@@ -123,7 +123,7 @@ import java.time.format.DateTimeFormatter
 /** 142 → "2:22". */
 internal fun stopwatchMinutes(m:Long)="${m/60}:"+"%02d".format(m%60)
 
-@Composable internal fun AmbientDisplay(vm:GridViewModel,now:Long,music:SpotifyLink,events:List<Agenda>,calendarStatus:String,exit:()->Unit){
+@Composable internal fun AmbientDisplay(vm:GridViewModel,now:Long,music:MediaLink,events:List<Agenda>,calendarStatus:String,exit:()->Unit){
  val view=LocalView.current
  val activity=androidx.compose.ui.platform.LocalContext.current as android.app.Activity
  DisposableEffect(activity,view){
@@ -404,10 +404,10 @@ internal fun ambientWhen(e:Agenda,now:Long):String{
  return prefix+clockText(e.start)+" – "+clockText(e.end)+(if(day==today)" · "+until else "")
 }
 
-@Composable private fun AmbientMusic(link:SpotifyLink,controls:Boolean,now:Long,t:AmbientType,shade:Float,narrow:Boolean){
+@Composable private fun AmbientMusic(link:MediaLink,controls:Boolean,now:Long,t:AmbientType,shade:Float,narrow:Boolean){
  val state=link.player;val track=state?.track
  if(state==null||track==null){
-  Column{Text("Spotify",style=t.label());Text(when(link.label){"미연결"->"연결되지 않음";"연결됨"->"재생 중인 곡이 없어요";else->link.label},style=t.meta(),modifier=Modifier.padding(top=4.dp))}
+  Column{Text(if(link.source.isBlank())"음악" else link.source,style=t.label());Text(when(link.label){"미연결"->"알림 접근을 켜면 보여요";"연결됨"->"재생 중인 곡이 없어요";else->link.label},style=t.meta(),modifier=Modifier.padding(top=4.dp))}
   return
  }
  val pos=remember(state,now){(state.playbackPosition+if(state.isPaused)0L else (android.os.SystemClock.elapsedRealtime()-link.observed).coerceAtLeast(0)).coerceAtMost(track.duration.coerceAtLeast(0))}
@@ -436,7 +436,6 @@ internal fun ambientWhen(e:Agenda,now:Long):String{
     TextButton(onClick={link.control("play")}){Text(if(state.isPaused)"재생" else "일시정지",color=tool)}
     TextButton(enabled=state.next,onClick={link.control("next")}){Text("다음 곡",color=tool)}
    }
-   if(!state.next||!state.prev)Text("곡 이동은 Spotify 재생 권한에 따라 제한돼요.",style=t.meta(.46f))
   }
  }
 }

@@ -22,7 +22,9 @@ export function SpotifyPlayer({ambient=false,controls=true}:{ambient?:boolean;co
   setBusy(true);try{await playback(command);refresh(n=>n+1)}catch(e){setMessage((e as Error).message)}finally{setBusy(false)}
  }
  if(ambient){
-  if(!linked||!track)return <div className="amb-music"><p className="amb-label">Spotify</p><p className="amb-meta">{!linked?'연결되지 않음':message||'재생 중인 곡이 없어요'}</p>{controls&&linked&&<div className="amb-actions"><button onClick={e=>{e.stopPropagation();refresh(n=>n+1)}}>다시 확인</button></div>}</div>;
+  // Not linked: show nothing (Spotify on the web is an advanced, bring-your-own-app option).
+  if(!linked)return null;
+  if(!track)return <div className="amb-music"><p className="amb-label">Spotify</p><p className="amb-meta">{!linked?'연결되지 않음':message||'재생 중인 곡이 없어요'}</p>{controls&&linked&&<div className="amb-actions"><button onClick={e=>{e.stopPropagation();refresh(n=>n+1)}}>다시 확인</button></div>}</div>;
   const pos=Math.min(track.duration,track.position+(track.playing?Math.max(0,Date.now()-track.observed):0));
   const time=(ms:number)=>{const s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
   return <div className="amb-music" aria-label="Spotify">
@@ -39,6 +41,6 @@ export function SpotifyPlayer({ambient=false,controls=true}:{ambient?:boolean;co
  }
  return <section className="spotify-panel" aria-label="Spotify">{!ambient&&<h3>Spotify</h3>}
  {linked?<>{track&&<><a className="spotify-track" href={track.url} target="_blank" rel="noreferrer">{track.art&&<img width={80} height={80} src={track.art} alt="앨범 표지"/>}<strong>{track.name}</strong><span>{track.artist} · {ambient?(track.playing?'재생 중':'일시정지'):'Spotify'}</span></a><progress aria-label="재생 진행률" max={track.duration||1} value={Math.min(track.duration,track.position+(track.playing?Math.max(0,Date.now()-track.observed):0))}/>{controls&&<div className="music-actions">{(['previous',track.playing?'pause':'play','next'] as const).map((cmd,i)=><button key={cmd} disabled={busy} onClick={()=>void action(cmd)}>{['이전 곡',track.playing?'일시정지':'재생','다음 곡'][i]}</button>)}</div>}</>}{controls&&message&&<button onClick={()=>refresh(n=>n+1)}>다시 확인</button>}{!ambient&&<button onClick={()=>{disconnectSpotify();setLinked(false);setTrack(null);setMessage('')}}>연결 해제</button>}</>:
- <details><summary>Spotify 연결 설정</summary><label>공개 Client ID<input value={id} autoComplete="off" onChange={e=>setId(e.target.value.trim())}/></label><button onClick={()=>{localStorage.setItem('studygrid.spotify.client',id);void authorizeSpotify(id).catch(e=>setMessage(e.message))}}>Spotify 연결</button></details>}
+ <details><summary>고급 · 내 Spotify 앱으로 연결</summary><p className="muted">Spotify는 개인 개발자 앱을 5명까지만 쓸 수 있게 막아서, 웹에서는 직접 만든 Spotify 개발자 앱의 Client ID가 필요해요. 안드로이드 앱은 어떤 음악 앱이든 키 없이 보여줘요.</p><label>공개 Client ID<input value={id} autoComplete="off" onChange={e=>setId(e.target.value.trim())}/></label><button onClick={()=>{localStorage.setItem('studygrid.spotify.client',id);void authorizeSpotify(id).catch(e=>setMessage(e.message))}}>Spotify 연결</button></details>}
  {message&&<p role="status">{message}</p>}</section>;
 }

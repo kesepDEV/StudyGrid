@@ -7,8 +7,6 @@
 -keepattributes Signature,*Annotation*,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable
 
 # Spotify App Remote (local AAR without consumer rules): its protocol types go through Gson.
--keep class com.spotify.** { *; }
--dontwarn com.spotify.**
 
 # Credential Manager loads the Play services provider by reflection.
 -if class androidx.credentials.CredentialManager

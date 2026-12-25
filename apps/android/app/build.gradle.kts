@@ -13,8 +13,7 @@ android {
    buildConfigField("String",name,"\"$value\"")
   }
   testInstrumentationRunner="app.studygrid.ReliabilityProbe"
-  applicationId="app.studygrid";minSdk=26;targetSdk=35;versionCode=37;versionName="4.0.1"
-  buildConfigField("String","SPOTIFY_CLIENT_ID","\"${local.getProperty("spotify.clientId","").ifBlank { "a0692352b3fa41a9beca1814d42f6aee" }}\"")
+  applicationId="app.studygrid";minSdk=26;targetSdk=35;versionCode=38;versionName="4.1.0"
   buildConfigField("String","SUPABASE_URL","\"${local.getProperty("supabase.url","")}\"")
   buildConfigField("String","SUPABASE_KEY","\"${local.getProperty("supabase.key","")}\"")
  }
@@ -31,7 +30,6 @@ dependencies {
  implementation("androidx.credentials:credentials:1.3.0")
  implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
  implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
- implementation(files("libs/spotify-app-remote-release-0.8.0.aar"))
  implementation("com.google.code.gson:gson:2.11.0")
  implementation("com.google.android.gms:play-services-auth:21.3.0")
  implementation(platform("androidx.compose:compose-bom:2025.04.01"))

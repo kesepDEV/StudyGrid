@@ -12,7 +12,7 @@ data class Plan(
 )
 
 val ambientItems = linkedMapOf(
- "clock" to "시계", "spotify" to "Spotify 현재 재생", "calendarNow" to "현재 일정",
+ "clock" to "시계", "spotify" to "지금 재생 중인 음악", "calendarNow" to "현재 일정",
  "calendarNext" to "다음 일정", "task" to "진행 중인 과제", "focus" to "집중 시간", "goal" to "목표 달성률"
 )
 
