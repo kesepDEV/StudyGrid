@@ -173,13 +173,25 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
       if(cal.overlay && events.isNotEmpty())TextButton(onClick={detail=events}){Text("▧ Google Calendar · ${events.size}개 일정")}
       val zone=java.time.ZoneId.systemDefault()
       val slots=remember(day,zone,events,cal.overlay){agendaSlots(day,zone,if(cal.overlay)events else emptyList())}
+      val labels=remember(slots,grid.subjects){planLabels(slots,grid.subjects)}
       repeat(24){hour->
+       Box(Modifier.fillMaxWidth()){
        Row(Modifier.fillMaxWidth().padding(vertical=2.dp),horizontalArrangement=Arrangement.spacedBy(3.dp),verticalAlignment=Alignment.CenterVertically){
         Text("%02d".format(hour),fontSize=11.sp,modifier=Modifier.width(24.dp))
         repeat(12){minute->val slot=hour*12+minute;val subject=grid.subjects.find {it.id==grid.cells[key(day.toString(),slot)]?.subject}
          val overlap=slots.getOrNull(slot).orEmpty()
          Box(Modifier.weight(1f).height(26.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF29282D)).drawWithContent{val c=grid.cells[key(day.toString(),slot)];var x=0f;c?.shares?.forEach{(id,ms)->val w=(ms/300000f).coerceIn(0f,1f)*size.width;drawRect(color(grid.subjects.find{it.id==id}?.color?:"#999999"),androidx.compose.ui.geometry.Offset(x,0f),androidx.compose.ui.geometry.Size(w.coerceAtLeast(1f),size.height));x+=w};if(c?.subject==null)overlap.firstNotNullOfOrNull{studySubject(it.title,grid.subjects)}?.let{drawRect(color(it.color).copy(alpha=.30f))};drawContent()}.semantics {contentDescription="${hour}시 ${minute*5}분 ${subject?.name?:"미기록"}"} .then(if(overlap.isEmpty())Modifier.clickable{vm.paint(day.toString(),slot,selected)} else Modifier.combinedClickable(onClick={detail=overlap},onLongClick={vm.paint(day.toString(),slot,selected)})))
         }
+       }
+       // /sg 계획 이름을 칸 위에 겹쳐 표시 (터치는 아래 칸으로 통과)
+       labels.filter{it.hour==hour}.forEach{l->
+        BoxWithConstraints(Modifier.matchParentSize().padding(vertical=2.dp)){
+         val cw=(maxWidth-24.dp-36.dp)/12
+         Box(Modifier.offset(x=27.dp+(cw+3.dp)*l.from).width(cw*l.len+3.dp*(l.len-1)).fillMaxHeight(),contentAlignment=Alignment.Center){
+          Text(l.text,fontSize=10.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,color=Color.White.copy(alpha=.92f),modifier=Modifier.padding(horizontal=4.dp))
+         }
+        }
+       }
        }
       }
       Spacer(Modifier.height(14.dp));Text("오늘의 집중  ${elapsedText(daily.values.sum())}",fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.primary)

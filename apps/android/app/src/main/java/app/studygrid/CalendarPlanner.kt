@@ -19,3 +19,18 @@ internal fun studySubject(title:String,subjects:List<Subject>):Subject?{
  events.forEach{e->studySubject(e.title,vm.grid.subjects)?.let{s->Text(e.title.drop(3));Text(java.time.Instant.ofEpochMilli(e.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()+" · "+agendaTime(e),color=muted)}}
  }
 }
+
+/** Grid label for a /sg event: one per event, on the hour row where it covers the most cells (earliest on a tie). */
+internal data class PlanLabel(val hour:Int,val from:Int,val len:Int,val text:String,val color:String)
+internal fun planLabels(slots:List<List<Agenda>>,subjects:List<Subject>):List<PlanLabel>{
+ if(slots.isEmpty())return emptyList()
+ val owner=slots.map{l->l.firstOrNull{studySubject(it.title,subjects)!=null}}
+ val best=LinkedHashMap<Agenda,PlanLabel>()
+ for(hour in 0 until 24){var m=0
+  while(m<12){val e=owner.getOrNull(hour*12+m);if(e==null){m++;continue}
+   var n=m;while(n<12&&owner.getOrNull(hour*12+n)==e)n++
+   val cur=best[e];if(cur==null||n-m>cur.len){val s=studySubject(e.title,subjects)!!;val rest=e.title.drop(3).trim();val tail=(if(rest.startsWith(s.name))rest.drop(s.name.length) else rest).trim()
+    best[e]=PlanLabel(hour,m,n-m,if(tail.isEmpty())s.name else s.name+" · "+tail,s.color)}
+   m=n}}
+ return best.values.toList()
+}
