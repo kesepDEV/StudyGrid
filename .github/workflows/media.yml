@@ -1,0 +1,41 @@
+name: PC media helper
+# Builds StudyGridMedia.exe (Windows media → StudyGrid web) and publishes main builds to the media-builds branch.
+on:
+ push:
+  branches: [main]
+  paths: ['apps/media-helper/**', '.github/workflows/media.yml']
+ pull_request:
+  paths: ['apps/media-helper/**', '.github/workflows/media.yml']
+ workflow_dispatch:
+permissions:
+ contents: write
+concurrency:
+ group: media-${{ github.ref }}
+ cancel-in-progress: true
+jobs:
+ windows:
+  runs-on: windows-latest
+  defaults:
+   run:
+    shell: bash
+    working-directory: apps/media-helper
+  steps:
+   - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+   - name: Build
+     run: |
+      rustup target add x86_64-pc-windows-msvc
+      cargo build --release --locked --target x86_64-pc-windows-msvc
+      ls -l target/x86_64-pc-windows-msvc/release/StudyGridMedia.exe
+   - name: Publish to the media-builds branch
+     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+     env:
+      TOKEN: ${{ github.token }}
+     run: |
+      out=$(mktemp -d)
+      cp target/x86_64-pc-windows-msvc/release/StudyGridMedia.exe "$out/"
+      echo "$GITHUB_SHA" > "$out/COMMIT"
+      cd "$out"
+      git init -q -b media-builds
+      git add .
+      git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "StudyGridMedia.exe (${GITHUB_SHA::7})"
+      git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" media-builds
