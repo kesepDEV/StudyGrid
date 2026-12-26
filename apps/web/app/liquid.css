@@ -222,6 +222,9 @@ main.studio-shell{position:relative;z-index:1;min-height:100dvh;padding:max(20px
 .time-picker input{min-height:38px}
 .minute-labels,.hour-row{display:grid;grid-template-columns:26px repeat(12,minmax(0,1fr));gap:4px}
 .minute-labels{margin-bottom:6px}
+.hour-row{position:relative}
+/* /sg 계획 이름: 칸 위에 겹쳐 쓰고 클릭은 칸으로 그대로 통과 */
+.plan-label{position:absolute;top:0;bottom:0;z-index:1;left:calc(30px + var(--a) * ((100% - 74px) / 12 + 4px));width:calc(var(--k) * (100% - 74px) / 12 + (var(--k) - 1) * 4px);display:block;line-height:24px;text-align:center;padding:0 6px;box-sizing:border-box;pointer-events:none;font-size:11px;font-weight:650;letter-spacing:-.01em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 0 6px color-mix(in srgb,var(--bg,#000) 55%,transparent)}
 .minute-labels span,.hour{font-size:10px;font-weight:600;color:var(--faint);text-align:center;font-variant-numeric:tabular-nums;align-self:center}
 .hour{text-align:left}
 .timegrid{display:grid;gap:4px;user-select:none;-webkit-user-select:none}

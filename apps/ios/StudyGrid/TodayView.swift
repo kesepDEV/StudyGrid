@@ -70,6 +70,7 @@ struct SubjectChips: View {
 /// 24 rows × 12 five-minute cells. Drag across cells to paint them with the chosen subject (or erase).
 struct GridCard: View {
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var calendar: CalendarFeed
     let day: String
     let tool: String?
     @Binding var erasing: Bool
@@ -86,9 +87,11 @@ struct GridCard: View {
                 let comps = Calendar.current.dateComponents([.hour, .minute], from: ctx.date)
                 let nowSlot = day == Clock.key() ? (comps.hour! * 12 + comps.minute! / 5) : -1
                 let paint = erasing ? nil : tool.flatMap { subjects[$0] }
+                let plan = GridPlan(calendar.events, model.data.subjects, day: day)
                 GeometryReader { geo in
                     let label: CGFloat = 30, gap: CGFloat = 3
                     let w = (geo.size.width - label - gap * 11) / 12, h: CGFloat = 22
+                    ZStack(alignment: .topLeading) {
                     Canvas { g, _ in
                         for hour in 0..<24 {
                             let y = CGFloat(hour) * (h + gap)
@@ -120,12 +123,22 @@ struct GridCard: View {
                                     }
                                 } else {
                                     g.fill(path, with: .color(slot < nowSlot || (nowSlot < 0 && day < Clock.key()) ? Color(.tertiarySystemFill) : Color(.quaternarySystemFill)))
+                                    if let tint = plan.tint[slot] { g.fill(path, with: .color(tint.opacity(0.3))) }
                                 }
                                 if slot == nowSlot { g.stroke(path, with: .color(.primary), lineWidth: 1.5) }
                             }
                         }
                     }
                     .contentShape(Rectangle())
+                    // /sg 계획 이름을 칸 위에 겹쳐 표시 (드래그는 아래 Canvas로 통과)
+                    ForEach(plan.labels) { l in
+                        Text(l.text).font(.caption2.weight(.semibold)).lineLimit(1).truncationMode(.tail)
+                            .padding(.horizontal, 4)
+                            .frame(width: CGFloat(l.len) * w + CGFloat(l.len - 1) * gap, height: h)
+                            .offset(x: label + CGFloat(l.from) * (w + gap), y: CGFloat(l.hour) * (h + gap))
+                            .allowsHitTesting(false)
+                    }
+                    }
                     .gesture(DragGesture(minimumDistance: 0).onChanged { v in
                         let col = Int((v.location.x - label) / (w + gap)), row = Int(v.location.y / (h + gap))
                         guard (0..<12).contains(col), (0..<24).contains(row), v.location.x >= label else { return }
@@ -139,6 +152,56 @@ struct GridCard: View {
             }
         }
     }
+}
+
+/// /sg 캘린더 일정: 칸별 과목 색과, 일정마다 가장 넓게 걸친 시간 줄에 하나씩 붙는 이름.
+struct GridPlan {
+    struct Label: Identifiable { let id: String, hour: Int, from: Int, len: Int, text: String }
+    var tint: [Color?] = Array(repeating: nil, count: 288)
+    var labels: [Label] = []
+
+    init(_ events: [CalEvent], _ subjects: [Subject], day: String) {
+        let start = Calendar.current.startOfDay(for: Clock.date(day)), end = start.addingTimeInterval(86400)
+        var owner: [String?] = Array(repeating: nil, count: 288), found: [String: (CalEvent, Subject)] = [:]
+        for e in events {
+            guard let s = studySubject(e.title, subjects) else { continue }
+            found[e.id] = (e, s)
+            var t = max(start.timeIntervalSince1970, (e.start.timeIntervalSince1970 / 300).rounded(.down) * 300)
+            while t < min(end.timeIntervalSince1970, e.end.timeIntervalSince1970) {
+                let c = Calendar.current.dateComponents([.hour, .minute], from: Date(timeIntervalSince1970: t))
+                let i = c.hour! * 12 + c.minute! / 5
+                if (0..<288).contains(i), owner[i] == nil { owner[i] = e.id; tint[i] = s.tint }
+                t += 300
+            }
+        }
+        var best: [String: Label] = [:], order: [String] = []
+        for hour in 0..<24 {
+            var m = 0
+            while m < 12 {
+                guard let id = owner[hour * 12 + m], let pair = found[id] else { m += 1; continue }
+                let (e, s) = pair
+                var n = m
+                while n < 12 && owner[hour * 12 + n] == id { n += 1 }
+                if best[id] == nil { order.append(id) }
+                if (best[id]?.len ?? 0) < n - m {
+                    let rest = String(e.title.dropFirst(3)).trimmingCharacters(in: .whitespaces)
+                    let tail = (rest.hasPrefix(s.name) ? String(rest.dropFirst(s.name.count)) : rest).trimmingCharacters(in: .whitespaces)
+                    best[id] = Label(id: id, hour: hour, from: m, len: n - m, text: tail.isEmpty ? s.name : s.name + " · " + tail)
+                }
+                m = n
+            }
+        }
+        labels = order.compactMap { best[$0] }
+    }
+}
+
+/// 제목이 /sg로 시작하고 바로 뒤에 등록된 과목 이름(가장 긴 일치)이 오면 그 과목. 보관된 과목은 제외. 웹·안드로이드와 같은 규칙.
+func studySubject(_ title: String, _ subjects: [Subject]) -> Subject? {
+    guard title.hasPrefix("/sg") else { return nil }
+    let rest = String(title.dropFirst(3))
+    return subjects.filter { s in
+        !s.archived && !s.name.isEmpty && rest.hasPrefix(s.name) && (rest.count == s.name.count || rest.dropFirst(s.name.count).first?.isWhitespace == true)
+    }.max { $0.name.count < $1.name.count }
 }
 
 // MARK: Side cards

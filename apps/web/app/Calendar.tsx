@@ -174,6 +174,18 @@ export function plannedSlots(rows:Event[],subjects:Subject[],day:string){
   for(let t=Math.max(+start,Math.floor(stamp(e.start)/300000)*300000);t<Math.min(+end,stamp(e.end));t+=300000){const d=new Date(t);const i=d.getHours()*12+Math.floor(d.getMinutes()/5);if(!slots.has(i))slots.set(i,s)}
  }return slots
 }
+/** Grid labels for /sg events: one per event, on the hour row where it covers the most cells (earliest on a tie). */
+export type PlanLabel={key:string;hour:number;from:number;len:number;text:string;color:string};
+export function planLabels(rows:Event[],subjects:Subject[],day:string):PlanLabel[]{
+ const start=new Date(day+'T00:00:00'),end=new Date(start);end.setDate(end.getDate()+1);
+ const owner:(Event|undefined)[]=Array(288).fill(undefined);
+ for(const e of rows){if(!studySubject(e.summary,subjects))continue;
+  for(let t=Math.max(+start,Math.floor(stamp(e.start)/300000)*300000);t<Math.min(+end,stamp(e.end));t+=300000){const d=new Date(t),i=d.getHours()*12+Math.floor(d.getMinutes()/5);if(!owner[i])owner[i]=e}}
+ const best=new Map<Event,PlanLabel>();
+ for(let hour=0;hour<24;hour++)for(let m=0;m<12;){const e=owner[hour*12+m];if(!e){m++;continue}let n=m;while(n<12&&owner[hour*12+n]===e)n++;
+  const cur=best.get(e);if(!cur||n-m>cur.len){const s=studySubject(e.summary,subjects)!,rest=e.summary.slice(3).trim(),tail=(rest.startsWith(s.name)?rest.slice(s.name.length):rest).trim();best.set(e,{key:e.source+e.id,hour,from:m,len:n-m,text:tail?s.name+' · '+tail:s.name,color:s.color})}m=n}
+ return [...best.values()];
+}
 export function CalendarPanel({cal,range,setRange}:{cal:Calendar;day:string;planner:PlannerData;save:(d:PlannerData)=>void;subjects:Subject[];range:string;setRange:(s:string)=>void}){
  return <section className="glass cal-panel"><Script src="https://accounts.google.com/gsi/client"/><h2>Google Calendar</h2><p>{cal.status}</p><button data-cal-connect onClick={()=>cal.authorize()}>읽기 연결</button>{cal.list.length>0&&<><button onClick={cal.disconnect}>연결 해제</button><button onClick={cal.refresh}>새로고침</button>{cal.list.map(c=><label key={c.id}><input type="checkbox" checked={cal.selected.includes(c.id)} onChange={e=>cal.select(e.target.checked?[...cal.selected,c.id]:cal.selected.filter(id=>id!==c.id))}/>{c.summary}</label>)}<select aria-label="계획 범위" value={range} onChange={e=>setRange(e.target.value)}><option value="day">선택일</option><option value="week">주간</option><option value="month">월간</option></select></>}</section>
 }
