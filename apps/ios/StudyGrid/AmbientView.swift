@@ -8,12 +8,16 @@ struct AmbientView: View {
     @State var menu = false
     @State var touched = Date()
     @AppStorage("ambient-drift") var drift = true
-    @State var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+    @AppStorage("ambient-brightness") var brightness = 60
+    @AppStorage("ambient-night") var night = true
+    @State var systemLowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+    private var lowPower: Bool { night && systemLowPower }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
             let now = Int64(ctx.date.timeIntervalSince1970 * 1000)
-            let shade = max(0.3, Double(model.data.json["settings"]["brightness"].int ?? 60) / 100)
+            // 아이패드 전용 밝기 (웹·안드로이드와 따로)
+            let shade = max(0.3, Double(brightness) / 100)
             GeometryReader { geo in
                 let short = geo.size.height < 560, narrow = geo.size.width < geo.size.height
                 let pad = max(24, geo.size.width * 0.05)
@@ -43,7 +47,7 @@ struct AmbientView: View {
         .preferredColorScheme(.dark)
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
-        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled }
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in systemLowPower = ProcessInfo.processInfo.isLowPowerModeEnabled }
     }
 
     private var accent: Color { model.data.subject(model.running?.subject)?.tint ?? Color(hex: "#A78BFA") }
@@ -122,14 +126,14 @@ private struct FocusFace: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("오늘 공부").font(.system(size: 13, weight: .medium)).opacity(0.55)
                     amountText(today).quiet(hm(today))
-                    if goal > 0 { Text("목표의 \(Int(today / Double(goal) * 100))%").font(.system(size: 15)).opacity(0.6) }
+                    if goal > 0 && AmbientPrefs.on("ambient-show-goal") { Text("목표의 \(Int(today / Double(goal) * 100))%").font(.system(size: 15)).opacity(0.6) }
                     AgendaBlock(date: date).padding(.top, 22)
                     AmbientMusic().padding(.top, 22)
                 }
                 .frame(width: narrow ? nil : 280, alignment: .leading)
             }
             Spacer(minLength: 0)
-            Ribbon(data: live, now: now, date: date)
+            if AmbientPrefs.on("ambient-show-ribbon") { Ribbon(data: live, now: now, date: date) }
         }
     }
 }
@@ -153,11 +157,12 @@ private struct IdleFace: View {
                     Text(clock(date)).font(.system(size: hero, weight: .ultraLight)).monospacedDigit().tracking(-hero * 0.04).lineLimit(1).minimumScaleFactor(0.5).quiet(clock(date))
                     HStack(alignment: .lastTextBaseline, spacing: 28) {
                         VStack(alignment: .leading, spacing: 6) { Text("오늘 공부").font(.system(size: 13, weight: .medium)).opacity(0.55); amountText(today).quiet(hm(today)) }
-                        if goal > 0 { Text("목표의 \(Int(today / Double(goal) * 100))%").font(.system(size: 15)).opacity(0.6) }
+                        if goal > 0 && AmbientPrefs.on("ambient-show-goal") { Text("목표의 \(Int(today / Double(goal) * 100))%").font(.system(size: 15)).opacity(0.6) }
                     }
                 }
                 if !narrow { Spacer() }
                 VStack(alignment: .leading, spacing: 10) {
+                    if AmbientPrefs.on("ambient-show-week") {
                     Text("이번 주 · " + hm(week.reduce(0, +))).font(.system(size: 13, weight: .medium)).opacity(0.55)
                     let top = max(1, week.max() ?? 1), idx = days.firstIndex(of: Clock.key(date)) ?? 0
                     HStack(alignment: .bottom, spacing: 10) {
@@ -168,13 +173,14 @@ private struct IdleFace: View {
                             }.frame(maxWidth: .infinity)
                         }
                     }.frame(height: 112, alignment: .bottom)
+                    }
                     AgendaBlock(date: date).padding(.top, 22)
                     AmbientMusic().padding(.top, 22)
                 }
                 .frame(width: narrow ? nil : 280)
             }
             Spacer(minLength: 0)
-            Ribbon(data: model.data, now: now, date: date)
+            if AmbientPrefs.on("ambient-show-ribbon") { Ribbon(data: model.data, now: now, date: date) }
         }
     }
 }
@@ -200,10 +206,11 @@ private struct NightFace: View {
 /// The event happening now, or the next one today.
 private struct AgendaBlock: View {
     @EnvironmentObject var calendar: CalendarFeed
+    @AppStorage("ambient-show-calendar") var show = true
     let date: Date
     var body: some View {
         let a = calendar.agenda(at: date), lead = a.current ?? a.next
-        if calendar.status == "연결됨" || lead != nil {
+        if show && (calendar.status == "연결됨" || lead != nil) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(lead != nil && lead == a.current ? "지금 일정" : "다음").font(.system(size: 13, weight: .medium)).opacity(0.55)
                 if let e = lead {
@@ -217,7 +224,8 @@ private struct AgendaBlock: View {
 
 private struct AmbientMusic: View {
     @EnvironmentObject var spotify: SpotifyLink
-    var body: some View { NowPlaying(spotify: spotify, controls: false, ambient: true) }
+    @AppStorage("ambient-show-music") var show = true
+    var body: some View { if show { NowPlaying(spotify: spotify, controls: false, ambient: true) } }
 }
 
 /// Today's 288 five-minute cells, painted in subject colours, with a breathing neon cursor at now.
@@ -312,4 +320,9 @@ private struct AmbientMenu: View {
         .contentShape(Rectangle())
         .onTapGesture { touch() }
     }
+}
+
+/// 아이패드 전용 Ambient 표시 항목 (UserDefaults, 동기화하지 않음). 설정 화면의 @AppStorage와 같은 키.
+enum AmbientPrefs {
+    static func on(_ key: String) -> Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
 }

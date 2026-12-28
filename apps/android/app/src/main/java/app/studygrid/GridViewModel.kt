@@ -87,8 +87,10 @@ class GridViewModel(app:Application):AndroidViewModel(app) {
   }.getOrNull() }
   val g = root.optJSONObject("goals") ?: org.json.JSONObject()
   goals = g.keys().asSequence().associateWith { g.optInt(it) }
-  brightness = root.optInt("brightness", 30)
-  val v = root.optJSONObject("visible")
+  // Ambient 밝기·표시 항목은 이 기기에만 저장한다 (웹·아이패드와 따로). 처음엔 기존 값을 이어받는다.
+  val local=ambientLocal()
+  brightness = if(local.contains("brightness")) local.getInt("brightness",30) else root.optInt("brightness", 30)
+  val v = local.getString("visible",null)?.let{runCatching{org.json.JSONObject(it)}.getOrNull()} ?: root.optJSONObject("visible")
   visible = defaultVisibility().mapValues { (key, default) -> v?.optBoolean(key, default) ?: default }
  }
  private fun plannerJson():org.json.JSONObject {
@@ -123,12 +125,13 @@ class GridViewModel(app:Application):AndroidViewModel(app) {
   savePlanner()
  }
  fun goal(id:String, minutes:Int) { goals = goals+(id to minutes); savePlanner() }
- fun ambientBrightness(value:Int) { brightness=value; savePlanner() }
+ fun ambientBrightness(value:Int) { brightness=value; ambientLocal().edit().putInt("brightness",value).apply(); savePlanner() }
+ private fun ambientLocal()=getApplication<android.app.Application>().getSharedPreferences("ambient-local",0)
  private val motion=app.getSharedPreferences("ambient-motion",0)
  /** Ambient low-power mode, kept on this device only: once-a-minute redraws, the lowest refresh rate, no drift. */
  var ambientLow by mutableStateOf(motion.getBoolean("low",false));private set
  fun ambientLow(value:Boolean){ambientLow=value;motion.edit().putBoolean("low",value).apply()}
- fun ambientItem(id:String, value:Boolean) { visible=visible+(id to value); savePlanner() }
+ fun ambientItem(id:String, value:Boolean) { visible=visible+(id to value); ambientLocal().edit().putString("visible",org.json.JSONObject(visible).toString()).apply(); savePlanner() }
  fun startPlan(plan:Plan) {
   if(plan.done || running?.planId==plan.id)return
   switchTo(plan.subject,plan.id)
