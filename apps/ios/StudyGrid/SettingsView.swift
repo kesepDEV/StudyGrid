@@ -6,6 +6,15 @@ struct SettingsView: View {
     @AppStorage("aura-theme") var auraTheme = AuraTheme.dream.rawValue
     @AppStorage("aura-motion") var auraMotion = true
     @AppStorage("nickname") var nickname = ""
+    // Ambient · 이 아이패드 전용 (동기화하지 않음)
+    @AppStorage("ambient-brightness") var ambBrightness = 60
+    @AppStorage("ambient-show-calendar") var ambCalendar = true
+    @AppStorage("ambient-show-music") var ambMusic = true
+    @AppStorage("ambient-show-week") var ambWeek = true
+    @AppStorage("ambient-show-goal") var ambGoal = true
+    @AppStorage("ambient-show-ribbon") var ambRibbon = true
+    @AppStorage("ambient-drift") var ambDrift = true
+    @AppStorage("ambient-night") var ambNight = true
     @EnvironmentObject var calendar: CalendarFeed
     @EnvironmentObject var spotify: SpotifyLink
     @State var editing: Subject?
@@ -49,6 +58,17 @@ struct SettingsView: View {
                 LabeledContent("홈 화면 위젯", value: WidgetSnapshot.shared ? "연결됨" : "데이터 공유 안 됨")
                 Text(WidgetSnapshot.group + " · " + (Bundle.main.bundleIdentifier ?? "") + " · 프로필 " + WidgetSnapshot.provisionedGroups().joined(separator: ",")).font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)
             } header: { Text("잠금화면 · 위젯") } footer: { Text("집중 중엔 항상 타이머·계획 진도·남은 시간이 뜨고, 이걸 켜두면 쉬는 동안에도 오늘 남은 계획과 다음 일정이 보여요. 앱을 연 상태에서 새로 띄울 수 있어요.") }
+            Section {
+                LabeledContent("텍스트 밝기", value: "\(ambBrightness)%")
+                Slider(value: Binding(get: { Double(ambBrightness) }, set: { ambBrightness = Int($0) }), in: 30...100, step: 5)
+                Toggle("지금·다음 일정", isOn: $ambCalendar)
+                Toggle("재생 중인 음악", isOn: $ambMusic)
+                Toggle("이번 주 그래프", isOn: $ambWeek)
+                Toggle("오늘 목표 %", isOn: $ambGoal)
+                Toggle("하루 리본(5분 칸)", isOn: $ambRibbon)
+                Toggle("위치 이동 (화면 잔상 방지)", isOn: $ambDrift)
+                Toggle("저전력 모드일 때 빨간 야간 화면", isOn: $ambNight)
+            } header: { Text("Ambient · 이 아이패드") } footer: { Text("이 설정은 아이패드에만 적용돼요. 웹·안드로이드의 Ambient 설정과 따로예요.") }
             Section("과목") {
                 ForEach(model.data.subjects.filter { !$0.archived }) { s in
                     Button { editing = s } label: {
