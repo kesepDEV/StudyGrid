@@ -94,6 +94,7 @@ struct RootView: View {
                 try? await Task.sleep(nanoseconds: 3_000_000_000)
             }
         }
+        .modifier(TimerGuard(ambient: false))
         .sheet(item: $live.request) { r in LiveRequestSheet(inbox: live, req: r) }
         .fullScreenCover(isPresented: Binding(get: { live.active != nil }, set: { if !$0 { live.active = nil } })) {
             if let id = live.active { LiveWebView(id: id, token: live.activeToken) { live.active = nil }.ignoresSafeArea().background(Color.black) }

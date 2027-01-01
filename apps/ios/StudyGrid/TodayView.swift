@@ -204,12 +204,24 @@ func studySubject(_ title: String, _ subjects: [Subject]) -> Subject? {
     }.max { $0.name.count < $1.name.count }
 }
 
+extension CalEvent {
+    /// "/sg수학 수1" → "수학 · 수1"; other titles stay as they are.
+    @MainActor var clean: String {
+        guard title.hasPrefix("/sg") else { return title }
+        let rest = String(title.dropFirst(3)).trimmingCharacters(in: .whitespaces)
+        guard let s = studySubject(title, AppModel.current?.data.subjects ?? []) else { return rest.isEmpty ? "(제목 없음)" : rest }
+        let tail = String(rest.dropFirst(s.name.count)).trimmingCharacters(in: .whitespaces)
+        return tail.isEmpty ? s.name : s.name + " · " + tail
+    }
+}
+
 // MARK: Side cards
 
 struct SessionsCard: View {
     @EnvironmentObject var model: AppModel
     let day: String
     @State var confirm: Session?
+    @State var trimming: Session?
     var body: some View {
         let start = Int64(Clock.date(day).timeIntervalSince1970 * 1000), end = start + 86_400_000
         let rows = model.data.sessions.flatMap { s in s.spans.filter { $0.start < end && $0.start + $0.ms > start }.map { (s, $0) } }.sorted { $0.1.start < $1.1.start }
@@ -225,15 +237,23 @@ struct SessionsCard: View {
                     }
                     Spacer()
                     Text(hm(Double(span.ms) / 60000)).font(.subheadline).foregroundStyle(.secondary)
+                    Menu {
+                        Button("끝난 시각 수정", systemImage: "clock.arrow.circlepath") { trimming = s }
+                        Button("기록 삭제", systemImage: "trash", role: .destructive) { confirm = s }
+                    } label: { Image(systemName: "ellipsis").frame(width: 36, height: 36).contentShape(Rectangle()) }.foregroundStyle(.secondary).accessibilityLabel("기록 편집")
                 }
                 .contentShape(Rectangle())
                 .contextMenu { Button("기록 삭제", systemImage: "trash", role: .destructive) { confirm = s } }
             }
         }
+        .sheet(item: $trimming) { s in
+            EndTimeSheet(title: "기록 수정", subject: model.data.subject(s.subject)?.name ?? "공부", start: s.spans.map(\.start).min() ?? 0, end: s.spans.map { $0.start + $0.ms }.max() ?? 0,
+                         save: { model.data.trimSession(s.id, end: $0) })
+        }
         .confirmationDialog("이 집중 기록을 삭제할까요?", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), titleVisibility: .visible) {
             Button("삭제", role: .destructive) { if let c = confirm { model.data.removeSession(c.id) } }
         } message: { Text("이 기록 때문에 지웠던 칸도 함께 되돌아가요.") }
     }
-    private func time(_ ms: Int64) -> String { let f = DateFormatter(); f.dateFormat = "HH:mm"; return f.string(from: Date(timeIntervalSince1970: Double(ms) / 1000)) }
+    private func time(_ ms: Int64) -> String { return Clock.hhmm(Date(timeIntervalSince1970: Double(ms) / 1000)) }
 }
 

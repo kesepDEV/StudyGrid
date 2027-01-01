@@ -95,14 +95,40 @@ struct StudyData: Equatable {
     }
     mutating func addSession(_ r: Running, end: Int64 = Clock.now) {
         var parts = r.parts
-        if let s = r.since, end > s { parts.append([s, end - s]) }
-        parts = parts.filter { $0[1] > 0 }
+        if let s = r.since { parts.append([s, end - s]) }
+        parts = parts.map { [$0[0], min($0[1], end - $0[0])] }.filter { $0[1] > 0 }
         guard !parts.isEmpty else { return }
         var list = json["sessions"].array
         list.append(["id": .string(r.id), "subject": .string(r.subject), "plan": .str(r.planId), "spans": .array(parts.map { [.num($0[0]), .num($0[1])] })])
         json["sessions"] = .array(list)
     }
-    mutating func removeSession(_ id: String) { json["sessions"] = .array(json["sessions"].array.filter { $0["id"].string != id }) }
+    /// Deletes a session and the erasures made over it afterwards, so other sessions in that time show again.
+    mutating func removeSession(_ id: String) {
+        guard let target = sessions.first(where: { $0.id == id }) else { return }
+        var cleared: [String: Int64] = [:]  // "day:slot" → when the span over it began
+        for span in target.spans {
+            var t = span.start - span.start % 300_000
+            while t < span.start + span.ms {
+                let d = Date(timeIntervalSince1970: Double(t) / 1000), c = Calendar.current.dateComponents([.hour, .minute], from: d)
+                cleared["\(Clock.key(d)):\(c.hour! * 12 + c.minute! / 5)"] = span.start
+                t += 300_000
+            }
+        }
+        json["manualRecords"] = .array(json["manualRecords"].array.filter { r in
+            guard r["subject"].string == nil, let from = cleared["\(r["day"].string ?? ""):\(r["slot"].int ?? -1)"] else { return true }
+            return (r["updatedAt"].int64 ?? 0) < from
+        })
+        json["sessions"] = .array(json["sessions"].array.filter { $0["id"].string != id })
+    }
+    /// Moves the end of a saved session earlier.
+    mutating func trimSession(_ id: String, end: Int64) {
+        var list = json["sessions"].array
+        guard let i = list.firstIndex(where: { $0["id"].string == id }) else { return }
+        let spans = Session(list[i]).spans.filter { $0.start < end }.map { (start: $0.start, ms: min($0.ms, end - $0.start)) }
+        guard !spans.isEmpty else { return }
+        list[i]["spans"] = .array(spans.map { [.num($0.start), .num($0.ms)] })
+        json["sessions"] = .array(list)
+    }
 
     mutating func upsertSubject(id: String?, name: String, color: String, archived: Bool = false) {
         var list = json["subjects"].array

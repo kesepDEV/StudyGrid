@@ -16,6 +16,8 @@ internal class DeviceSync(val activity:Activity,val vm:GridViewModel,val google:
  private val engine=WebView(activity).apply{settings.javaScriptEnabled=true;settings.blockNetworkLoads=true;settings.allowFileAccess=false;settings.allowContentAccess=false}
  private val script=activity.assets.open("sync.js").bufferedReader().use{it.readText()}
  private val http=OkHttpClient()
+ /** Newest change id, and when everything was last read, after a complete sync of this account. */
+ private var seen:Triple<String,String,Long>?=null
  private val wake=Channel<Unit>(Channel.CONFLATED)
  var status by mutableStateOf("기기에 저장");private set
  private val device=prefs.getString("device",null)?:java.util.UUID.randomUUID().toString().also{prefs.edit().putString("device",it).apply()}
@@ -61,6 +63,10 @@ internal class DeviceSync(val activity:Activity,val vm:GridViewModel,val google:
   check(prefs.edit().putString(id,collected.toString()).commit())
   val pending=collected.getJSONArray("pending")
   for(i in 0 until pending.length() step 100){val batch=JSONArray();for(n in i until minOf(i+100,pending.length()))batch.put(pending.getJSONObject(n));request(token,"on_conflict=user_id,change_id",batch)}
+  // Most cycles find nothing new: ask for the newest change only, and read the whole history when it moved
+  // (or every ten minutes, in case two devices' writes landed out of order).
+  val head=JSONArray(request(token,"select=change_id&user_id=eq."+id+"&order=received_at.desc&limit=1")).optJSONObject(0)?.optString("change_id").orEmpty()
+  if(pending.length()==0&&seen?.let{it.first==id&&it.second==head&&System.currentTimeMillis()-it.third<600_000}==true){status="동기화됨";return}
   val events=JSONArray()
   var cursor=""
   while(true){val page=JSONArray(request(token,"select=*&user_id=eq."+id+"&order=change_id&limit=500"+cursor))
@@ -77,6 +83,7 @@ internal class DeviceSync(val activity:Activity,val vm:GridViewModel,val google:
    remote.put("base",eval("flatten("+vm.backup().getJSONObject("data")+")"))
   }
   check(prefs.edit().putString(id,result.getJSONObject("journal").toString()).commit())
+  seen=Triple(id,head,System.currentTimeMillis())
   status="동기화됨"
  }
  /**

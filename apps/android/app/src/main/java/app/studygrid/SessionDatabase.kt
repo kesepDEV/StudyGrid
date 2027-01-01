@@ -37,6 +37,10 @@ internal class SessionDatabase(context:Context,name:String="focus.db"):SQLiteOpe
   }finally{db.endTransaction()}
  }
  fun removeClosed(owner:String,id:String)=writableDatabase.delete("focus","owner=? AND id=? AND closed=1",arrayOf(owner,id))
+ fun replaceSpans(owner:String,id:String,parts:List<Span>){
+  val spans=JSONArray();parts.forEach{spans.put(JSONArray().put(it.start).put(it.ms))}
+  writableDatabase.update("focus",ContentValues().apply{put("spans",spans.toString())},"owner=? AND id=? AND closed=1",arrayOf(owner,id))
+ }
  fun put(owner:String,r:Running,closed:Boolean){
   val spans=JSONArray();r.parts.forEach{spans.put(JSONArray().put(it.start).put(it.ms))}
   val v=ContentValues().apply{put("owner",owner);put("id",r.id);put("subject",r.subject);put("plan",r.planId);put("start",r.start);put("anchor",r.anchor);put("epoch",r.epoch);put("paused",if(r.paused)1 else 0);put("spans",spans.toString());put("closed",if(closed)1 else 0)}

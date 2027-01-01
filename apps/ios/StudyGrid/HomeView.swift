@@ -16,6 +16,7 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
+                    LongRunCard()
                     if wide {
                         HStack(alignment: .top, spacing: 16) {
                             NowCard().frame(width: geo.size.width * 0.4)
@@ -129,7 +130,7 @@ struct NowCard: View {
             Button { r.paused ? model.resume() : model.pause() } label: {
                 Label(r.paused ? "재개" : "일시정지", systemImage: r.paused ? "play.fill" : "pause.fill").frame(maxWidth: .infinity, minHeight: 50)
             }.buttonStyle(.plain).font(.headline).glassPill(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            Button { model.finish() } label: {
+            Button { model.stop() } label: {
                 Label("종료", systemImage: "stop.fill").frame(maxWidth: .infinity, minHeight: 50).foregroundStyle(Color(uiColor: .systemBackground))
                     .background(Color(uiColor: .label), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }.buttonStyle(.plain).font(.headline)
@@ -288,7 +289,7 @@ struct NextCard: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var calendar: CalendarFeed
     var add: () -> Void
-    private struct Item: Identifiable { var id: String; var time: Date?; var label: String; var title: String; var detail: String; var color: Color; var plan: Plan?; var event: Bool; var done: Bool }
+    private struct Item: Identifiable { var id: String; var time: Date?; var label: String; var title: String; var detail: String; var color: Color; var plan: Plan?; var event: Bool; var done: Bool; var study: String? = nil }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { ctx in
@@ -339,6 +340,10 @@ struct NextCard: View {
                     Button { model.start(p.subject, plan: p.id) } label: { Image(systemName: "play.fill").font(.caption).frame(width: 30, height: 30) }
                         .buttonStyle(.plain).glassPill(Circle()).accessibilityLabel(p.title + " 시작")
                 }
+                if let id = it.study, model.running == nil {
+                    Button { model.start(id) } label: { Image(systemName: "play.fill").font(.caption).frame(width: 30, height: 30) }
+                        .buttonStyle(.plain).glassPill(Circle()).accessibilityLabel(it.title + " 시작")
+                }
             }
             .padding(.horizontal, 10).padding(.vertical, 9)
             .background { if it.event { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(it.color.opacity(0.6), lineWidth: 1.5) } else { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(it.color.opacity(0.14)) } }
@@ -347,7 +352,7 @@ struct NextCard: View {
     }
 
     private func build(_ now: Date) -> [Item] {
-        let today = Clock.key(now), f = DateFormatter(); f.dateFormat = "HH:mm"
+        let today = Clock.key(now), f = Clock.timeFormat
         var out: [Item] = model.data.plans.filter { $0.day == today }.map { p in
             let s = model.data.subject(p.subject)
             let time = p.startTime.flatMap { t -> Date? in
@@ -357,9 +362,11 @@ struct NextCard: View {
             let detail = [s?.name, hm(Double(p.estimate)), p.target > 0 ? "\(p.progress)/\(p.target)" : nil].compactMap { $0 }.joined(separator: " · ")
             return Item(id: "p" + p.id, time: time, label: p.startTime ?? "–", title: p.title, detail: detail, color: s?.tint ?? .accentColor, plan: p, event: false, done: p.done)
         }
+        let subjects = model.data.subjects
         out += calendar.events.filter { !$0.allDay && Calendar.current.isDate($0.start, inSameDayAs: now) && $0.end > now.addingTimeInterval(-3600) }.map { e in
-            Item(id: "e" + e.id, time: e.start, label: f.string(from: e.start), title: e.title, detail: "캘린더 · " + f.string(from: e.start) + "–" + f.string(from: e.end),
-                 color: Color(hex: e.color ?? "#3b82f6"), plan: nil, event: true, done: false)
+            let study = studySubject(e.title, subjects)
+            return Item(id: "e" + e.id, time: e.start, label: f.string(from: e.start), title: e.clean, detail: "캘린더 · " + f.string(from: e.start) + "–" + f.string(from: e.end),
+                 color: study?.tint ?? Color(hex: e.color ?? "#3b82f6"), plan: nil, event: true, done: false, study: e.end > now ? study?.id : nil)
         }
         return out.sorted { ($0.time ?? .distantFuture) < ($1.time ?? .distantFuture) }
     }

@@ -6,7 +6,7 @@ import {dayKey,Subject,Store,totals} from '../lib/model';
 export type Plan={id:string;title:string;subject:string;day:string;estimate:number;actualSeconds:number;done:boolean;progress:number;target:number;startTime?:string;carriedFrom?:string};
 export type PlannerData={calendarLinks?:import("../../../shared/backup").Link[];plans:Plan[];goals:Record<string,number>};
 /** A Google Calendar event whose title starts with /sg and a subject: shown with the plans, read-only. */
-export type CalendarPlan={key:string;title:string;subject:string;day:string;startTime:string;minutes:number};
+export type CalendarPlan={key:string;title:string;subject:string;day:string;startTime:string;minutes:number;start:number;end:number};
 export const emptyPlanner=():PlannerData=>({plans:[],goals:{}});
 export const ambientItems={clock:'시계',spotify:'Spotify 현재 재생',calendarNow:'현재 일정',calendarNext:'다음 일정',task:'진행 중인 과제',focus:'집중 시간',goal:'목표 달성률'};
 export type AmbientSettings={brightness:number;visible:Record<keyof typeof ambientItems,boolean>};
@@ -18,17 +18,17 @@ export function GoalSummary({data,store,day}:{data:PlannerData;store:Store;day:s
   return <div className="goal-bar" key={s.id}><div><span><i style={{background:s.color}}/>{s.name}</span><small>{actual} / {goal}분 · {Math.round(actual/goal*100)}%</small></div><div className="bar"><b style={{width:Math.min(100,actual/goal*100)+'%',background:s.color}}/></div></div>;
  })}</div>;
 }
-export function Planner({sessions,data,save,subjects,day,choose,minutesOf,today,focus,running,calendar=[],onMode}:{calendar?:CalendarPlan[];onMode?:(mode:'day'|'week'|'month')=>void;data:PlannerData;save:(value:PlannerData)=>void;subjects:Subject[];day:string;choose?:(day:string)=>void;minutesOf?:(day:string)=>number;today:boolean;focus:(plan:Plan)=>void;running:boolean;sessions?:import("../../../shared/backup").Session[]}){
+export function Planner({sessions,data,save,subjects,day,choose,minutesOf,today,focus,running,calendar=[],onMode,startCalendar}:{startCalendar?:(c:CalendarPlan)=>void;calendar?:CalendarPlan[];onMode?:(mode:'day'|'week'|'month')=>void;data:PlannerData;save:(value:PlannerData)=>void;subjects:Subject[];day:string;choose?:(day:string)=>void;minutesOf?:(day:string)=>number;today:boolean;focus:(plan:Plan)=>void;running:boolean;sessions?:import("../../../shared/backup").Session[]}){
  // 'day' · 'week' · 'month' (the month grid picks the day whose plans are listed under it)
  const [mode,pickMode]=useState<'day'|'week'|'month'>('day'),setMode=(v:'day'|'week'|'month')=>{pickMode(v);onMode?.(v)},week=mode==='week',[title,setTitle]=useState(''),[subject,setSubject]=useState(''),[estimate,setEstimate]=useState('30'),[target,setTarget]=useState('0');
- const [startTime,setStartTime]=useState('');
+ const [startTime,setStartTime]=useState(''),[planDay,setPlanDay]=useState(day);
  const sheet=useRef<HTMLDialogElement>(null),[editing,setEditing]=useState<Plan|null>(null);
- function openEditor(plan:Plan|null){setEditing(plan);setStartTime(plan?.startTime||'');setTitle(plan?.title||'');setSubject(plan?.subject||subjects[0]?.id||'');setEstimate(String(plan?.estimate||30));setTarget(String(plan?.target||0));sheet.current?.showModal();}
+ function openEditor(plan:Plan|null){setEditing(plan);setPlanDay(plan?.day||day);setStartTime(plan?.startTime||'');setTitle(plan?.title||'');setSubject(plan?.subject||subjects[0]?.id||'');setEstimate(String(plan?.estimate||30));setTarget(String(plan?.target||0));sheet.current?.showModal();}
  const selected=subjects.find(s=>s.id===subject)?.id||subjects[0]?.id;
  const first=new Date(day+'T12:00:00');first.setDate(first.getDate()-(first.getDay()+6)%7);
  const last=new Date(first);last.setDate(last.getDate()+6);
  const start=week&&!today?dayKey(first):day,end=week&&!today?dayKey(last):day;
- const plans=data.plans.filter(p=>p.day>=start&&p.day<=end).sort((a,b)=>a.day.localeCompare(b.day));
+ const plans=data.plans.filter(p=>p.day>=start&&p.day<=end).sort((a,b)=>(a.day+(a.startTime||'99')).localeCompare(b.day+(b.startTime||'99')));
  const events=calendar.filter(c=>c.day>=start&&c.day<=end).sort((a,b)=>(a.day+a.startTime).localeCompare(b.day+b.startTime));
  const update=(id:string,changes:Partial<Plan>)=>save({...data,plans:data.plans.map(p=>p.id===id?{...p,...changes}:p)});
  return <section className="glass plan-panel">
@@ -41,7 +41,7 @@ export function Planner({sessions,data,save,subjects,day,choose,minutesOf,today,
   {plans.length===0&&events.length===0&&<p className="empty">선택한 기간에 등록된 학습 계획이 없어요.</p>}
   {events.map(c=>{const sub=subjects.find(s=>s.id===c.subject),color=sub?.color||'#a78bfa';return <article className="plan-item cal-plan" key={c.key}>
    <span className="cal-mark" style={{['--c' as string]:color}} aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span>
-   <div className="plan-body"><strong><i style={{background:color}}/>{c.title}</strong><p>{[week?new Date(c.day+'T12:00:00').toLocaleDateString('ko-KR',{month:'numeric',day:'numeric',weekday:'short'}):'',c.startTime,sub?.name,c.minutes+'분','캘린더'].filter(Boolean).join(' · ')}</p></div><span/>
+   <div className="plan-body"><strong><i style={{background:color}}/>{c.title}</strong><p>{[week?new Date(c.day+'T12:00:00').toLocaleDateString('ko-KR',{month:'numeric',day:'numeric',weekday:'short'}):'',c.startTime,sub?.name,c.minutes+'분','캘린더'].filter(Boolean).join(' · ')}</p></div>{startCalendar&&c.day===dayKey()?<button className="tinted round plan-play" aria-label={c.title+' 집중 시작'} onClick={()=>startCalendar(c)}><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg></button>:<span/>}
   </article>})}
   {plans.map(p=>{const color=subjects.find(s=>s.id===p.subject)?.color||'#a78bfa',spent=p.actualSeconds+(sessions||[]).filter(s=>s.plan===p.id).flatMap(s=>s.spans).reduce((a,v)=>a+v[1],0)/1000;return <article className="plan-item" data-done={p.done||undefined} key={p.id}>
    <button className="plan-check" aria-pressed={p.done} aria-label={p.done?'미완료로 변경':'완료'} onClick={()=>update(p.id,{done:!p.done})} style={{['--c' as string]:color}}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
@@ -53,12 +53,14 @@ export function Planner({sessions,data,save,subjects,day,choose,minutesOf,today,
    </div>
    <button className="tinted round plan-play" aria-label={p.title+' 집중 시작'} disabled={running||p.done} onClick={()=>focus(p)}><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg></button>
   </article>})}
-  <dialog ref={sheet} aria-label="과제 편집"><form className="plan-form" onSubmit={e=>{e.preventDefault();if(!title.trim()||!selected)return;if(editing){update(editing.id,{title:title.trim(),subject:selected,startTime,estimate:Number(estimate),target:Number(target),progress:Math.min(editing.progress,Number(target))})}else save({...data,plans:[...data.plans,{id:crypto.randomUUID(),title:title.trim(),subject:selected,day,startTime,estimate:Number(estimate),actualSeconds:0,done:false,progress:0,target:Number(target)}]});sheet.current?.close();setTitle('');}}>
-    <h2>{editing?"계획 수정":"과제 추가"}</h2><small>{editing?.day||day}</small>
+  <dialog ref={sheet} aria-label="과제 편집"><form className="plan-form" onSubmit={e=>{e.preventDefault();if(!title.trim()||!selected)return;if(editing){update(editing.id,{title:title.trim(),subject:selected,day:planDay,startTime,estimate:Number(estimate),target:Number(target),progress:Math.min(editing.progress,Number(target))})}else save({...data,plans:[...data.plans,{id:crypto.randomUUID(),title:title.trim(),subject:selected,day:planDay,startTime,estimate:Number(estimate),actualSeconds:0,done:false,progress:0,target:Number(target)}]});sheet.current?.close();setTitle('');}}>
+    <h2>{editing?"계획 수정":"계획 추가"}</h2>
     <label>과제 또는 문제집<input required maxLength={100} value={title} onChange={e=>setTitle(e.target.value)}/></label>
     <label>과목<select value={selected} onChange={e=>setSubject(e.target.value)}>{subjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+    <label>날짜<input required type="date" value={planDay} onChange={e=>setPlanDay(e.target.value)}/></label>
     <label>시작 시간 (선택)<input type="time" value={startTime} onChange={e=>setStartTime(e.target.value)}/></label><label>예상 시간(분)<input required type="number" inputMode="numeric" min="1" max="1440" value={estimate} onChange={e=>setEstimate(e.target.value)}/></label>
     <label>문제 수 또는 페이지 수 (선택)<input type="number" inputMode="numeric" min="0" max="100000" value={target} onChange={e=>setTarget(e.target.value)}/></label>
+    {editing&&<button type="button" className="text danger" onClick={()=>{if(!window.confirm(`'${editing.title}' 계획을 삭제할까요? 이 계획으로 공부한 기록은 남아요.`))return;save({...data,plans:data.plans.filter(p=>p.id!==editing.id)});sheet.current?.close()}}>계획 삭제</button>}
     <div className="sheet-actions"><button type="button" className="glass-button" onClick={()=>sheet.current?.close()}>취소</button><button className="tinted">저장</button></div>
    </form></dialog>
    {!today&&<><h3>과목별 일일 목표</h3>

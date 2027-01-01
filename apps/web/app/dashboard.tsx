@@ -1,6 +1,7 @@
 'use client';
 import type {Subject} from '../lib/model';
 import type {Plan,PlannerData} from './planner';
+import {studySubject} from './Calendar';
 import {PlayGlyph} from './views';
 
 type When={date?:string;dateTime?:string};
@@ -12,13 +13,13 @@ const minutesOf=(t?:string)=>{if(!t)return null;const [h,m]=t.split(':').map(Num
 type Item={key:string;at:number|null;kind:'plan'|'event';plan?:Plan;row?:Row;tomorrow?:boolean};
 
 /** Today's plans and Calendar events on one time line, with a marker at the current time. */
-export function TodayTimeline({planner,rows,now,today,subjects,next,activePlan,start,toggle,add,calendarStatus,readOnly}:{
+export function TodayTimeline({planner,rows,now,today,subjects,next,activePlan,start,toggle,add,calendarStatus,readOnly,startSubject}:{startSubject?:(id:string)=>void;
  planner:PlannerData;rows:Row[];now:number;today:string;subjects:Subject[];next?:Plan;activePlan?:string;
  start:(p:Plan)=>void;toggle:(p:Plan)=>void;add:()=>void;calendarStatus:string;readOnly?:boolean}){
  const midnight=new Date(today+'T00:00:00').getTime(),tomorrowEnd=midnight+2*86400000;
  const linked=new Set((planner.calendarLinks||[]).filter(l=>l.state!=='deleted').map(l=>l.event));
  const plans=planner.plans.filter(p=>p.day===today);
- const events=rows.filter(e=>!linked.has(e.id)&&stamp(e.end)>midnight&&stamp(e.start)<tomorrowEnd&&!e.summary?.startsWith('/sg'));
+ const events=rows.filter(e=>!linked.has(e.id)&&stamp(e.end)>midnight&&stamp(e.start)<tomorrowEnd);
  const todayEvents=events.filter(e=>stamp(e.start)<midnight+86400000);
  const later=events.find(e=>stamp(e.start)>=midnight+86400000);
  const items:Item[]=[
@@ -33,8 +34,8 @@ export function TodayTimeline({planner,rows,now,today,subjects,next,activePlan,s
  const name=(id?:string)=>subjects.find(s=>s.id===id)?.name||'';
  const nowLine=<div className="tl-now" key="now" aria-label={'지금 '+clock(now)}><span>{clock(now)}</span><i/></div>;
  const rowsOut=items.map(i=>{
-  if(i.kind==='event'){const e=i.row!,past=!i.tomorrow&&stamp(e.end)<=now,allDay=!e.start.dateTime;
-   return <div className="tl-row" data-past={past||undefined} key={i.key}><span className="tl-time">{i.tomorrow?'내일':allDay?'종일':clock(stamp(e.start))}</span><span className="tl-lead" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg></span><div className="tl-body"><strong>{e.summary||'제목 없음'}</strong><small>Google Calendar · {allDay?(i.tomorrow?'내일 종일':'종일'):(i.tomorrow?new Date(stamp(e.start)).toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'})+' '+clock(stamp(e.start)):clock(stamp(e.start))+' – '+clock(stamp(e.end)))}</small></div></div>}
+  if(i.kind==='event'){const e=i.row!,past=!i.tomorrow&&stamp(e.end)<=now,allDay=!e.start.dateTime,study=studySubject(e.summary,subjects),raw=(e.summary||'').replace(/^\/sg\s*/,''),label=study&&raw.startsWith(study.name)?[study.name,raw.slice(study.name.length).trim()].filter(Boolean).join(' · '):raw;
+   return <div className="tl-row" data-past={past||undefined} key={i.key}><span className="tl-time">{i.tomorrow?'내일':allDay?'종일':clock(stamp(e.start))}</span><span className="tl-lead" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg></span><div className="tl-body"><strong>{label||'제목 없음'}</strong><small>Google Calendar · {allDay?(i.tomorrow?'내일 종일':'종일'):(i.tomorrow?new Date(stamp(e.start)).toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'})+' '+clock(stamp(e.start)):clock(stamp(e.start))+' – '+clock(stamp(e.end)))}</small></div></div>}
   const p=i.plan!,isNext=p.id===next?.id&&!activePlan,isActive=p.id===activePlan;
   return <div className="tl-row" data-done={p.done||undefined} data-next={isNext||isActive||undefined} key={i.key}>
    <span className="tl-time">{p.startTime||'–'}</span>
@@ -52,9 +53,10 @@ export function TodayTimeline({planner,rows,now,today,subjects,next,activePlan,s
 }
 
 /** Collapsed focus sheet: shown above the dock while a session runs and the sheet is closed. */
-export function MiniFocus({subject,color,title,elapsed,open,stop}:{subject:string;color:string;title:string;elapsed:string;open:()=>void;stop:()=>void}){
+export function MiniFocus({paused,pause,subject,color,title,elapsed,open,stop}:{paused:boolean;pause:()=>void;subject:string;color:string;title:string;elapsed:string;open:()=>void;stop:()=>void}){
  return <div className="mini-focus glass" role="region" aria-label="진행 중인 집중">
-  <button className="mini-open" onClick={open} aria-label="집중 시트 열기"><i style={{background:color}}/><span><strong>{title}</strong><small>{subject} · 눌러서 열기</small></span><b>{elapsed}</b></button>
+  <button className="mini-open" onClick={open} aria-label="집중 시트 열기"><i style={{background:color}}/><span><strong>{title}</strong><small>{subject} · {paused?'일시정지':'눌러서 열기'}</small></span><b>{elapsed}</b></button>
+  <button className="glass-button round" aria-label={paused?"재개":"일시정지"} onClick={pause}>{paused?<PlayGlyph size={14}/>:<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>}</button>
   <button className="glass-button round" aria-label="종료하고 기록" onClick={stop}><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor"/></svg></button>
  </div>;
 }

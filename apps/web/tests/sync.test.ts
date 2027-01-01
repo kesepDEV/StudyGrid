@@ -40,3 +40,29 @@ test("a later session wins where it overlaps an earlier, forgotten one",()=>{
  const total=cells.reduce((n,c)=>n+Object.values(c.portions||{}).reduce((a,b)=>a+b,0),0);
  assert.equal(total,7*h);
 });
+const id=()=>crypto.randomUUID();
+test("Ambient settings stay on the device and old setting entries are not turned into deletions",()=>{
+ const data=snapshot(emptyStore(),{plans:[],goals:{}},ambientDefaults).data;
+ const old={change_id:'s',kind:'setting',entity_id:'brightness',parent_ids:[],modified_at:new Date().toISOString(),deleted:false,payload:{value:100}};
+ const merged=reconcile(data,[...collect(data,{},id).pending!,old]);
+ assert.equal(merged.data.settings.brightness,ambientDefaults.brightness);
+ const legacy={base:{...merged.journal.base,'["setting","brightness"]':{value:100}},heads:{}};
+ assert.equal(collect({...data,...merged.data},legacy,id).pending!.length,0);
+});
+test("a new install's default subjects never undo a rename",()=>{
+ const data=snapshot(emptyStore(),{plans:[],goals:{}},ambientDefaults).data,first=collect(data,{},id).pending!,a=reconcile(data,first);
+ const renamed={...a.data,subjects:a.data.subjects.map(s=>s.id==='math'?{...s,name:'수학 II',color:'#ff0000'}:s)};
+ const edit=collect(renamed,a.journal,id).pending!;
+ // Android's default copies carry archived:false
+ const fresh=collect({...data,subjects:data.subjects.map(s=>({...s,archived:false}))},{},id).pending!;
+ const out=reconcile(data,[...first,...edit,...fresh]).data.subjects.find(s=>s.id==='math')!;
+ assert.equal(out.name,'수학 II');assert.equal(out.color,'#ff0000');
+});
+test("a store that failed to load does not delete everything",()=>{
+ const store=emptyStore();store.subjects.push({id:'phy',name:'물리',color:'#b45387'});store.sessions=[{id:'x',plan:null,subject:'phy',spans:[[1700000000000,1000]]}];
+ const data=snapshot(store,{plans:[],goals:{}},ambientDefaults).data,a=reconcile(data,collect(data,{},id).pending!);
+ const blank=snapshot(emptyStore(),{plans:[],goals:{}},ambientDefaults).data;
+ for(const d of [blank,{...blank,subjects:[]}])assert(!collect(d,a.journal,id).pending!.some(e=>e.deleted));
+ // Removing the only session by hand still syncs as a deletion.
+ assert.equal(collect({...a.data,sessions:[]},a.journal,id).pending!.filter(e=>e.deleted).length,1);
+});

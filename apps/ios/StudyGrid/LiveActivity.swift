@@ -49,7 +49,7 @@ import UIKit
             start: start ?? now, paused: r?.paused ?? false, pausedElapsed: Double(r?.elapsed(nowMs) ?? 0) / 1000,
             planStart: planStart, planEnd: planStart.flatMap { st in plan.map { st.addingTimeInterval(Double($0.estimate) * 60) } },
             progress: plan?.progress ?? 0, target: plan?.target ?? 0, todayMinutes: todayMinutes, goalMinutes: goal,
-            nextPlan: next?.title, nextPlanTime: next?.startTime, nextEvent: event?.title, nextEventTime: event.map { Clock.hhmm($0.start) },
+            nextPlan: next?.title, nextPlanTime: next?.startTime, nextEvent: event?.clean, nextEventTime: event.map { Clock.hhmm($0.start) },
             plansDone: todays.filter(\.done).count, plansTotal: todays.count)
 
         // Idle: only while something is left today and the person wants the day on the Lock Screen.
@@ -84,7 +84,7 @@ import UIKit
             return WidgetSnapshot.Upcoming(time: time, title: p.title, color: sub?.color ?? "#6366f1", event: false, detail: detail, planId: p.id)
         }
         out += events.filter { !$0.allDay && Calendar.current.isDate($0.start, inSameDayAs: now) && $0.end > now }.map {
-            WidgetSnapshot.Upcoming(time: $0.start, title: $0.title, color: $0.color ?? "#f472b6", event: true, detail: "일정", planId: nil)
+            WidgetSnapshot.Upcoming(time: $0.start, title: $0.clean, color: $0.color ?? "#f472b6", event: true, detail: "일정", planId: nil)
         }
         return Array(out.sorted { ($0.time ?? .distantFuture) < ($1.time ?? .distantFuture) }.prefix(8))
     }

@@ -12,7 +12,7 @@ export function DayActivity({store,day}:{store:Store;day:string}) {
  return <section className="activity-card"><h2>시간대별 학습</h2><div className="hour-bars" role="img" aria-label={hours.map((v,i)=>v?i+'시 '+v+'분':'').filter(Boolean).join(', ')||'아직 학습 기록이 없어요'}>{hours.map((n,i)=><i key={i} title={i+'시 · '+n+'분'}><b style={{height:Math.min(100,n/60*100)+'%'}}/></i>)}</div><div className="axis"><span>00시</span><span>06시</span><span>12시</span><span>18시</span><span>24시</span></div></section>;
 }
 const time=(slot:number)=>String(Math.floor(slot/12)).padStart(2,'0')+':'+String(slot%12*5).padStart(2,'0');
-export function RecordList({store,day,remove}:{store:Store;day:string;remove?:(id:string)=>void}) {
+export function RecordList({store,day,remove,edit}:{store:Store;day:string;remove?:(id:string)=>void;edit?:(id:string)=>void}) {
  const [subject,setSubject]=useState('');
  const blocks=useMemo(()=>{
   const rows:{start:number;end:number;id:string}[]=[];
@@ -30,5 +30,5 @@ export function RecordList({store,day,remove}:{store:Store;day:string;remove?:(i
   }
   return entries.filter(r=>!subject||r.id===subject).sort((a,b)=>a.order-b.order);
  },[store,day,subject]);
- return <section className="activity-card"><div className="panel-heading"><h2>시간순 학습 기록</h2><select aria-label="기록 과목" value={subject} onChange={e=>setSubject(e.target.value)}><option value="">전체 과목</option>{store.subjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div>{blocks.length?blocks.map(r=>{const course=store.subjects.find(s=>s.id===r.id);return <div className="record-line" key={r.key}><time>{r.label}</time><strong style={{borderColor:course?.color}}>{course?.name}</strong><span>{r.amount}</span>{remove&&r.sid?<button className="text danger record-remove" aria-label={`${course?.name||'과목'} ${r.label} 기록 삭제`} onClick={()=>remove(r.sid!)}>삭제</button>:<i/>}</div>}):<p className="muted">선택한 날짜와 과목에 기록이 없어요.</p>}</section>;
+ return <section className="activity-card"><div className="panel-heading"><h2>시간순 학습 기록</h2><select aria-label="기록 과목" value={subject} onChange={e=>setSubject(e.target.value)}><option value="">전체 과목</option>{store.subjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div>{blocks.length?blocks.map(r=>{const course=store.subjects.find(s=>s.id===r.id);return <div className="record-line" key={r.key}><time>{r.label}</time><strong style={{borderColor:course?.color}}>{course?.name}</strong><span>{r.amount}</span>{remove&&r.sid?<span className="record-tools">{edit&&<button className="text record-remove" aria-label={`${course?.name||'과목'} ${r.label} 끝난 시각 수정`} onClick={()=>edit(r.sid!)}>수정</button>}<button className="text danger record-remove" aria-label={`${course?.name||'과목'} ${r.label} 기록 삭제`} onClick={()=>remove(r.sid!)}>삭제</button></span>:<i/>}</div>}):<p className="muted">선택한 날짜와 과목에 기록이 없어요.</p>}</section>;
 }

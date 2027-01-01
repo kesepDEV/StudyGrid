@@ -42,6 +42,7 @@ struct AmbientView: View {
                 if menu && Date().timeIntervalSince(touched) > 6 { withAnimation(.easeInOut(duration: 0.4)) { menu = false } }
             }
         }
+        .modifier(TimerGuard(ambient: true))
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .preferredColorScheme(.dark)
@@ -75,7 +76,7 @@ private struct Quiet: ViewModifier {
 }
 private extension View { func quiet(_ v: String) -> some View { modifier(Quiet(value: v)) } }
 
-private func clock(_ d: Date) -> String { let f = DateFormatter(); f.dateFormat = "HH:mm"; return f.string(from: d) }
+private func clock(_ d: Date) -> String { Clock.hhmm(d) }
 private func amountText(_ minutes: Double) -> Text {
     let m = Int(minutes), unit = Font.system(size: 18, weight: .regular)
     let big = Font.system(size: 46, weight: .light).monospacedDigit()
@@ -214,7 +215,7 @@ private struct AgendaBlock: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(lead != nil && lead == a.current ? "지금 일정" : "다음").font(.system(size: 13, weight: .medium)).opacity(0.55)
                 if let e = lead {
-                    Text(e.title).font(.system(size: 19, weight: .medium)).lineLimit(2)
+                    Text(e.clean).font(.system(size: 19, weight: .medium)).lineLimit(2)
                     Text(e == a.current ? clock(e.end) + "까지" : clock(e.start) + " – " + clock(e.end)).font(.system(size: 15)).monospacedDigit().opacity(0.6)
                 } else { Text("예정된 일정이 없어요").font(.system(size: 15)).opacity(0.6) }
             }
@@ -246,7 +247,7 @@ private struct Ribbon: View {
                 GeometryReader { g in
                     ForEach(events) { e in
                         let from = max(0, e.start.timeIntervalSince(start) / 300), to = min(288, e.end.timeIntervalSince(start) / 300)
-                        Text(e.title).font(.system(size: 11, weight: .medium)).opacity(0.66).lineLimit(1).padding(.leading, 6).padding(.top, 2)
+                        Text(e.clean).font(.system(size: 11, weight: .medium)).opacity(0.66).lineLimit(1).padding(.leading, 6).padding(.top, 2)
                             .frame(width: max(0, g.size.width * (to - from) / 288), height: 20, alignment: .topLeading)
                             .overlay(UnevenRoundedRectangle(topLeadingRadius: 6, topTrailingRadius: 6).stroke(.white.opacity(0.4), lineWidth: 1).padding(.bottom, -1))
                             .clipped()
@@ -288,7 +289,7 @@ private struct AmbientMenu: View {
     var body: some View {
         VStack(spacing: 18) {
             if let r = model.running {
-                Button { model.finish(); hide() } label: {
+                Button { model.stop(ambient: true); hide() } label: {
                     HStack(spacing: 10) { RoundedRectangle(cornerRadius: 2).fill(Color(hex: "#F87171")).frame(width: 11, height: 11); Text("\(model.data.subject(r.subject)?.name ?? "공부") 집중 종료") }
                         .padding(.horizontal, 20).padding(.vertical, 12).background(.white.opacity(0.08), in: Capsule())
                 }

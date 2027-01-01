@@ -16,10 +16,16 @@ internal fun studySubject(title:String,subjects:List<Subject>):Subject?{
  val events=loadAgenda(cal,start,true,end)
  Glass{SectionTitle("캘린더 공부 계획");Text(cal.label,color=muted);TextButton(onClick=connect){Text("읽기 연결")}
  Row{listOf("일간","주간","월간").forEach{TextButton(onClick={range=it}){Text(it)}}}
- events.forEach{e->studySubject(e.title,vm.grid.subjects)?.let{s->Text(e.title.drop(3));Text(java.time.Instant.ofEpochMilli(e.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()+" · "+agendaTime(e),color=muted)}}
+ events.forEach{e->studySubject(e.title,vm.grid.subjects)?.let{s->Text(studyTitle(e.title,vm.grid.subjects));Text(java.time.Instant.ofEpochMilli(e.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()+" · "+agendaTime(e),color=muted)}}
  }
 }
 
+/** "/sg수학 수1" → "수학 · 수1"; other titles stay as they are. */
+internal fun studyTitle(title:String,subjects:List<Subject>):String{
+ if(!title.startsWith("/sg"))return title.ifBlank{"제목 없음"}
+ val rest=title.drop(3).trim();val s=studySubject(title,subjects)?:return rest.ifBlank{"제목 없음"}
+ val tail=rest.removePrefix(s.name).trim();return if(tail.isEmpty())s.name else s.name+" · "+tail
+}
 /** Grid label for a /sg event: one per event, on the hour row where it covers the most cells (earliest on a tie). */
 internal data class PlanLabel(val hour:Int,val from:Int,val len:Int,val text:String,val color:String)
 internal fun planLabels(slots:List<List<Agenda>>,subjects:List<Subject>):List<PlanLabel>{

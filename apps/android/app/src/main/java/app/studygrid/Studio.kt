@@ -87,6 +87,9 @@ internal fun Modifier.glassSkin(finish:Finish):Modifier=liquidGlass(RoundedCorne
   }else{
    courses.forEachIndexed{i,s->Row(verticalAlignment=Alignment.CenterVertically){Text("● ",color=color(s.color));Text(s.name,Modifier.weight(1f));TextButton(enabled=i>0,onClick={vm.swap(s,courses[i-1])}){Text("위")};TextButton(enabled=i<courses.lastIndex,onClick={vm.swap(s,courses[i+1])}){Text("아래")};TextButton(onClick={edit(s)}){Text("편집")}}}
    Button(onClick={edit(null)}){Text("＋ 과목 추가")}
+   val hidden=vm.grid.subjects.filter{it.archived}
+   if(hidden.isNotEmpty())Text("삭제한 과목",fontSize=13.sp,color=muted)
+   hidden.forEach{s->Row(verticalAlignment=Alignment.CenterVertically){Text("● ",color=color(s.color).copy(.5f));Text(s.name,Modifier.weight(1f),color=muted);TextButton(onClick={vm.storeSubject(s.copy(archived=false),s.name,s.color)}){Text("되돌리기")}}}
   }
  }
 }
