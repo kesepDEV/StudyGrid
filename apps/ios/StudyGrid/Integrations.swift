@@ -14,6 +14,9 @@ struct CalEvent: Identifiable, Hashable { var id: String, title: String, start: 
     @Published var status = "확인 중"
     private var token: (value: String, until: Date)?
     private var loaded = Date.distantPast
+    /// /sg events of the days the plan screen shows, for its list and month grid.
+    @Published var range: [CalEvent] = []
+    private var rangeKey = "", rangeAt = Date.distantPast
 
     init() { if ProcessInfo.processInfo.arguments.contains("-demo") { events = Demo.events; status = "연결됨" } }
 
@@ -24,24 +27,40 @@ struct CalEvent: Identifiable, Hashable { var id: String, title: String, start: 
         do {
             let access = try await googleToken(session)
             guard let access else { status = "미연결"; events = []; return }
+            let from = Calendar.current.startOfDay(for: Date())
+            events = try await fetch(access, from: from, to: from.addingTimeInterval(2 * 86400), max: 50); status = "연결됨"
+            Glance.shared.events = events
+        } catch { status = "연결 대기" }
+    }
+
+    /// The month around `day` (a week either side), kept five minutes.
+    func loadMonth(of day: String, _ model: AppModel) async {
+        if model.demo { range = Demo.events; return }
+        let key = String(day.prefix(7))
+        guard key != rangeKey || Date().timeIntervalSince(rangeAt) > 300 else { return }
+        guard let session = await model.auth.access(), let access = try? await googleToken(session) else { return }
+        let first = Clock.date(key + "-01")
+        guard let from = Calendar.current.date(byAdding: .day, value: -7, to: first), let to = Calendar.current.date(byAdding: .day, value: 38, to: first),
+              let got = try? await fetch(access, from: from, to: to, max: 2500), !Task.isCancelled else { return }
+        range = got.filter { $0.title.hasPrefix("/sg") }; rangeKey = key; rangeAt = Date()
+    }
+
+    private func fetch(_ access: String, from: Date, to: Date, max: Int) async throws -> [CalEvent] {
             var cals = try await google("users/me/calendarList", access, [:])["items"].array.filter { $0["selected"].bool != false }
             if cals.isEmpty { cals = [["id": "primary"]] }
-            let from = Calendar.current.startOfDay(for: Date()), to = from.addingTimeInterval(2 * 86400)
             let iso = ISO8601DateFormatter()
             var out: [CalEvent] = []
             for cal in cals.prefix(12) {
                 guard let id = cal["id"].string else { continue }
                 let items = try await google("calendars/" + (id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))) ?? id) + "/events", access,
-                                             ["timeMin": iso.string(from: from), "timeMax": iso.string(from: to), "singleEvents": "true", "orderBy": "startTime", "maxResults": "50"])["items"].array
+                                             ["timeMin": iso.string(from: from), "timeMax": iso.string(from: to), "singleEvents": "true", "orderBy": "startTime", "maxResults": String(max)])["items"].array
                 for e in items where e["status"].string != "cancelled" {
                     let allDay = e["start"]["date"].string != nil
                     guard let s = parse(e["start"]), let en = parse(e["end"]) else { continue }
                     out.append(CalEvent(id: (e["id"].string ?? UUID().uuidString) + id, title: e["summary"].string ?? "(제목 없음)", start: s, end: en, allDay: allDay, color: cal["backgroundColor"].string))
                 }
             }
-            events = out.sorted { $0.start < $1.start }; status = "연결됨"
-            Glance.shared.events = events
-        } catch { status = "연결 대기" }
+            return out.sorted { $0.start < $1.start }
     }
 
     private func parse(_ j: JSON) -> Date? {

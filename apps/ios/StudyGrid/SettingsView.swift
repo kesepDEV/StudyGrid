@@ -56,7 +56,7 @@ struct SettingsView: View {
             Section {
                 Toggle("쉬는 중에도 오늘 계획 표시", isOn: Binding(get: { Glance.lockScreenToday }, set: { UserDefaults.standard.set($0, forKey: "lockscreen-today"); model.refreshGlance() }))
                 LabeledContent("홈 화면 위젯", value: WidgetSnapshot.shared ? "연결됨" : "데이터 공유 안 됨")
-                Text(WidgetSnapshot.group + " · " + (Bundle.main.bundleIdentifier ?? "") + " · 프로필 " + WidgetSnapshot.provisionedGroups().joined(separator: ",")).font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)
+                if !WidgetSnapshot.shared { Text(WidgetSnapshot.group + " · " + (Bundle.main.bundleIdentifier ?? "") + " · 프로필 " + WidgetSnapshot.provisionedGroups().joined(separator: ",")).font(.caption2).foregroundStyle(.secondary).textSelection(.enabled) }
             } header: { Text("잠금화면 · 위젯") } footer: { Text("집중 중엔 항상 타이머·계획 진도·남은 시간이 뜨고, 이걸 켜두면 쉬는 동안에도 오늘 남은 계획과 다음 일정이 보여요. 앱을 연 상태에서 새로 띄울 수 있어요.") }
             Section {
                 LabeledContent("텍스트 밝기", value: "\(ambBrightness)%")
@@ -87,6 +87,7 @@ struct SettingsView: View {
                     }
                 }
             }
+            FeedbackSection()
             Section("정보") {
                 LabeledContent("버전", value: (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "-")
                 LabeledContent("기기", value: "iPad")
@@ -97,6 +98,31 @@ struct SettingsView: View {
         .navigationTitle("설정")
         .sheet(item: $editing) { s in SubjectEditor(subject: s) }
         .sheet(isPresented: $adding) { SubjectEditor(subject: nil) }
+    }
+}
+
+/// Testers' notes go to the feedback table (insert-only), as on the web.
+struct FeedbackSection: View {
+    @EnvironmentObject var model: AppModel
+    @State var text = ""
+    @State var state = ""
+    @State var sending = false
+    var body: some View {
+        Section {
+            TextField("불편한 점, 버그, 있었으면 하는 기능", text: $text, axis: .vertical).lineLimit(3...8)
+            Button(sending ? "보내는 중…" : "의견 보내기") { Task { await send() } }.disabled(sending || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            if !state.isEmpty { Text(state).font(.footnote).foregroundStyle(.secondary) }
+        } header: { Text("의견 보내기") }
+    }
+    private func send() async {
+        sending = true; defer { sending = false }
+        var r = URLRequest(url: URL(string: Config.supabase.absoluteString + "/rest/v1/feedback")!)
+        r.httpMethod = "POST"; r.setValue(Config.key, forHTTPHeaderField: "apikey"); r.setValue("application/json", forHTTPHeaderField: "Content-Type"); r.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+        if let token = await model.auth.access() { r.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+        let body: JSON = ["message": .string(String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))), "platform": "ipad", "version": .string((Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "-")]
+        r.httpBody = Data(body.text.utf8)
+        let code = ((try? await URLSession.shared.data(for: r))?.1 as? HTTPURLResponse)?.statusCode ?? 0
+        if (200..<300).contains(code) { text = ""; state = "고마워요! 잘 받았어요." } else { state = "보내지 못했어요. 인터넷 연결을 확인해 주세요." }
     }
 }
 

@@ -247,9 +247,10 @@ internal fun ringLabel(text:String)=androidx.compose.ui.text.buildAnnotatedStrin
      GlassCircle("진도 하나 더하기",38.dp,onClick={vm.updatePlan(p.copy(progress=(p.progress+1).coerceAtMost(p.target)))}){LineGlyph("plus",ink,16.dp)}
     }
    }
+   LongRunCard(vm,now)
    if(run!=null)Row(Modifier.fillMaxWidth().widthIn(max=440.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
     GlassButton(if(run.paused)"재개" else "일시정지",Modifier.weight(1f),big=true,leading={if(run.paused)PlayGlyph(ink) else LineGlyph("pause",ink,18.dp)},onClick=vm::pauseResume)
-    Row(Modifier.weight(1f).height(56.dp).clip(CircleShape).background(ink).clickable(role=Role.Button){vm.toggle(run.subject)}.semantics{contentDescription="종료하고 기록"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally)){
+    Row(Modifier.weight(1f).height(56.dp).clip(CircleShape).background(ink).clickable(role=Role.Button){vm.stop()}.semantics{contentDescription="종료하고 기록"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally)){
      LineGlyph("stop",Color(0xFF15122A),14.dp);Text("종료",fontSize=17.sp,fontWeight=FontWeight.Bold,color=Color(0xFF15122A))
     }
    } else next?.let{p->Box(Modifier.widthIn(max=440.dp)){PrimaryButton("다음 계획 · "+p.title){choose(p.subject);vm.startPlan(p)}}}

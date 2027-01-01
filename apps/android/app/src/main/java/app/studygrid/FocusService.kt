@@ -30,7 +30,18 @@ internal class FocusService:Service(){
  }
  // Refreshes today's total and the progress bar once a minute; the timer itself is a system chronometer.
  private val tick=Handler(Looper.getMainLooper())
- private val refresh=object:Runnable{override fun run(){vm.running?.let{if(!it.paused)getSystemService(NotificationManager::class.java).notify(241,notification(it))};tick.postDelayed(this,60_000)}}
+ private val refresh=object:Runnable{override fun run(){vm.running?.let{warnLong(it);if(!it.paused)getSystemService(NotificationManager::class.java).notify(241,notification(it))};tick.postDelayed(this,60_000)}}
+ private var warned=0L
+ /** Once per long stretch: a timer running for four hours without a pause is probably forgotten. */
+ private fun warnLong(r:Running){
+  if(r.paused||warned==r.start||!vm.forgotten())return
+  warned=r.start
+  val nm=getSystemService(NotificationManager::class.java)
+  nm.createNotificationChannel(NotificationChannel("timer-check","오래 켜진 타이머 확인",NotificationManager.IMPORTANCE_DEFAULT))
+  val open=PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE)
+  nm.notify(243,Notification.Builder(this,"timer-check").setSmallIcon(R.drawable.focus_status).setContentTitle("아직 공부 중이에요?")
+   .setContentText("타이머가 4시간 넘게 쉬지 않고 돌고 있어요. 눌러서 끝난 시각을 정할 수 있어요.").setContentIntent(open).setAutoCancel(true).build())
+ }
  override fun onCreate(){super.onCreate();tick.postDelayed(refresh,60_000)}
  override fun onDestroy(){tick.removeCallbacks(refresh);super.onDestroy()}
 

@@ -27,7 +27,7 @@ import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun Plans(vm: GridViewModel, day: LocalDate, today: Boolean, choose: (LocalDate) -> Unit = {}, onFocus: (Plan) -> Unit) {
+internal fun Plans(vm: GridViewModel, day: LocalDate, today: Boolean, choose: (LocalDate) -> Unit = {}, cal: CalendarLink? = null, onFocus: (Plan) -> Unit) {
  // 0 일간 · 1 주간 · 2 월간 (the month grid picks the day whose plans are listed under it)
  var mode by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
  val week = mode == 1
@@ -38,11 +38,13 @@ internal fun Plans(vm: GridViewModel, day: LocalDate, today: Boolean, choose: (L
  var target by remember { mutableStateOf("") }
  var editor by remember { mutableStateOf(false) }
  var editing by remember { mutableStateOf<Plan?>(null) }
- fun showEditor(p:Plan?){editing=p;time=p?.startTime.orEmpty();title=p?.title.orEmpty();subject=p?.subject.orEmpty();estimate=(p?.estimate?:30).toString();target=p?.target?.toString().orEmpty();editor=true}
+ var planDay by remember { mutableStateOf(day) }
+ var confirm by remember { mutableStateOf(false) }
+ fun showEditor(p:Plan?){editing=p;planDay=p?.day?:day;time=p?.startTime.orEmpty();title=p?.title.orEmpty();subject=p?.subject.orEmpty();estimate=(p?.estimate?:30).toString();target=p?.target?.toString().orEmpty();editor=true}
  val selected = vm.grid.subjects.firstOrNull { it.id == subject } ?: vm.grid.subjects.firstOrNull{!it.archived}
  val start = if (week && !today) day.minusDays(day.dayOfWeek.value - 1L) else day
  val end = if (week && !today) start.plusDays(6) else start
- val plans = vm.plans.filter { it.day in start..end }.sortedBy { it.day }
+ val plans = vm.plans.filter { it.day in start..end }.sortedWith(compareBy({ it.day }, { it.startTime ?: "99" }))
  Glass {
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
    SectionTitle(if(today)"오늘의 학습 계획" else "학습 계획")
@@ -57,7 +59,7 @@ internal fun Plans(vm: GridViewModel, day: LocalDate, today: Boolean, choose: (L
    }
   }
   if (!today) QuickAddBox(vm, day)
-  if (!today && mode == 2) MonthPlans(vm, day, choose)
+  if (!today && mode == 2) MonthPlans(vm, day, choose, cal)
   if (!today && mode == 2) Text(day.format(java.time.format.DateTimeFormatter.ofPattern("d일 EEEE", java.util.Locale.KOREAN)) + " · 계획 ${plans.size}" + (if (plans.isNotEmpty()) " · 완료 ${plans.count { it.done }}" else "") + " · " + hm(vm.display.millis(day.toString()).values.sum() / 60000), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = ink, modifier = Modifier.padding(top = 4.dp))
   if(plans.isNotEmpty()&&mode!=2)Text("${plans.count{it.done}} / ${plans.size} 완료",color=muted,fontSize=14.sp)
   if (plans.isEmpty()) Text(if(today)"오늘 등록된 계획이 없어요." else "선택한 기간에 계획이 없어요.",color=muted)
@@ -87,9 +89,9 @@ internal fun Plans(vm: GridViewModel, day: LocalDate, today: Boolean, choose: (L
    }
   }
  }
- if(editor) StudioSheet(if(editing==null)"과제 추가" else "계획 수정",{editor=false}){
+ if(editor) StudioSheet(if(editing==null)"계획 추가" else "계획 수정",{editor=false}){
 
-  Text((editing?.day?:day).toString(),style=MaterialTheme.typography.bodySmall)
+  CalendarChoice(planDay,vm.display){planDay=it}
   StudyInput(title, { title = it.take(100) }, label = { Text("과제 또는 문제집") }, singleLine = true)
   Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
    vm.grid.subjects.filter{!it.archived || it.id==editing?.subject}.forEach { item -> FilterChip(item.id == selected?.id, { subject = item.id }, { Text(item.name) }) }
@@ -99,12 +101,17 @@ internal fun Plans(vm: GridViewModel, day: LocalDate, today: Boolean, choose: (L
   StudyInput(target, { target = it.filter(Char::isDigit).take(6) }, label = { Text("문제 수 또는 페이지 수 (선택)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
   val minutes = estimate.toIntOrNull() ?: 0
   val quantity = target.toIntOrNull() ?: 0
-  Button(onClick = { selected?.let { vm.updatePlan((editing?.copy(title=title.trim(),subject=it.id,estimate=minutes,target=quantity,progress=minOf(editing!!.progress,quantity))?:newPlan(title, it.id, day, minutes, quantity)).copy(startTime=time.ifBlank{null}));editor=false } },
+  Button(onClick = { selected?.let { vm.updatePlan((editing?.copy(title=title.trim(),subject=it.id,estimate=minutes,target=quantity,progress=minOf(editing!!.progress,quantity))?:newPlan(title, it.id, planDay, minutes, quantity)).copy(day=planDay,startTime=time.ifBlank{null}));editor=false } },
    enabled = (time.isEmpty()||Regex("([01][0-9]|2[0-3]):[0-5][0-9]").matches(time)) && selected != null && title.isNotBlank() && minutes in 1..1440 && quantity in 0..100000) { Text("저장") }
+  editing?.let { p ->
+   TextButton({ confirm = true }) { Text("계획 삭제", color = danger) }
+   if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("계획 삭제") }, text = { Text("'${p.title}' 계획을 삭제할까요? 이 계획으로 공부한 기록은 남아요.") },
+    confirmButton = { TextButton({ vm.removePlan(p.id); confirm = false; editor = false }) { Text("삭제", color = danger) } }, dismissButton = { TextButton({ confirm = false }) { Text("취소") } })
+  }
  }
  if(!today) Glass {
   Text("과목별 일일 목표", style = MaterialTheme.typography.titleMedium)
-  vm.grid.subjects.forEach { item ->
+  vm.grid.subjects.filterNot { it.archived }.forEach { item ->
    StudyInput((vm.goals[item.id] ?: 0).toString(), { value ->
     if (value.isEmpty() || value.toIntOrNull() != null) vm.goal(item.id, (value.toIntOrNull() ?: 0).coerceIn(0, 1440))
    }, label = { Text("${item.name} 목표 시간(분)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
@@ -136,13 +143,16 @@ internal fun Plans(vm: GridViewModel, day: LocalDate, today: Boolean, choose: (L
  * The month at a glance: each day shows up to three plans as subject-coloured bars (dim until done), a check when
  * every plan of a past day is done, and today ringed. Tapping a day lists its plans below.
  */
-@Composable internal fun MonthPlans(vm: GridViewModel, day: LocalDate, choose: (LocalDate) -> Unit) {
+@Composable internal fun MonthPlans(vm: GridViewModel, day: LocalDate, choose: (LocalDate) -> Unit, cal: CalendarLink? = null) {
  var month by remember { mutableStateOf(java.time.YearMonth.from(day)) }
  LaunchedEffect(day) { if (java.time.YearMonth.from(day) != month) month = java.time.YearMonth.from(day) }
  val today = LocalDate.now()
  val first = month.atDay(1); val lead = first.dayOfWeek.value % 7 // Sunday first
  val inMonth = vm.plans.filter { java.time.YearMonth.from(it.day) == month }
  val byDay = inMonth.groupBy { it.day }
+ // /sg Calendar plans share the cells with the app's own plans.
+ val events = cal?.let { loadAgenda(it, month.atDay(1), true, month.plusMonths(1).atDay(1)) }.orEmpty()
+ val calDays = events.mapNotNull { e -> studySubject(e.title, vm.grid.subjects)?.let { java.time.Instant.ofEpochMilli(e.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate() to it } }.groupBy({ it.first }, { it.second })
  val colors = vm.grid.subjects.associate { it.id to color(it.color) }
  val studied = remember(vm.display, month) { (1..month.lengthOfMonth()).sumOf { vm.display.millis(month.atDay(it).toString()).values.sum() } / 60000 }
  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -169,7 +179,7 @@ internal fun Plans(vm: GridViewModel, day: LocalDate, today: Boolean, choose: (L
       Column(Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(12.dp))
        .then(if (picked) Modifier.background(violet.copy(.16f)).border(1.5.dp, violetInk.copy(.7f), RoundedCornerShape(12.dp)) else Modifier)
        .clickable(role = androidx.compose.ui.semantics.Role.Button) { choose(date) }
-       .semantics { contentDescription = "${month.monthValue}월 ${n}일 계획 ${plans.size}개" + if (allDone) " 모두 완료" else "" }
+       .semantics { contentDescription = "${month.monthValue}월 ${n}일 계획 ${plans.size + calDays[date].orEmpty().size}개" + if (allDone) " 모두 완료" else "" }
        .padding(horizontal = 5.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         Box(Modifier.size(22.dp).clip(CircleShape).then(if (isToday) Modifier.background(violet) else Modifier), contentAlignment = androidx.compose.ui.Alignment.Center) {
@@ -177,7 +187,9 @@ internal fun Plans(vm: GridViewModel, day: LocalDate, today: Boolean, choose: (L
         }
         if (allDone && date <= today) { Spacer(Modifier.weight(1f)); LineGlyph("check", Color(0xFF86EFAC), 11.dp) }
        }
-       plans.take(3).forEach { p -> Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background((colors[p.subject] ?: violet).copy(if (p.done) 1f else .55f))) }
+       val cals = calDays[date].orEmpty().take(3)
+       cals.forEach { s -> Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(color(s.color).copy(.8f))) }
+       plans.take(3 - cals.size).forEach { p -> Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background((colors[p.subject] ?: violet).copy(if (p.done) 1f else .55f))) }
       }
      }
     }

@@ -15,3 +15,17 @@ test("today's totals include only today's part of a running session",()=>{
  // Started 61 minutes before midnight: only the 12 minutes after midnight count today.
  assert.deepEqual(withRunning({},day,{start:midnight-61*60e3,subject:'bio'},midnight+12*60e3),{bio:12});
 });
+test('a paused timer keeps its finished stretches and a long one asks',async()=>{
+ const {runSpans,runElapsed,forgotten,trimSpans,withRunning}=await import('../lib/model');
+ const h=3600000,t=new Date('2026-12-01T10:00:00').getTime();
+ const paused={start:t,subject:'math',parts:[[t,h]] as [number,number][],since:null};
+ assert.equal(runElapsed(paused,t+9*h),h);assert.equal(forgotten(paused,t+9*h),false);
+ const resumed={...paused,since:t+2*h};
+ assert.deepEqual(runSpans(resumed,t+3*h),[[t,h],[t+2*h,h]]);
+ assert.deepEqual(runSpans(resumed,t+h/2),[[t,h/2]]);
+ assert.equal(withRunning({},'2026-12-01',resumed,t+3*h).math,120);
+ // A timer saved by an older version has neither parts nor since.
+ const old={start:t,subject:'math'};
+ assert.equal(runElapsed(old,t+5*h),5*h);assert.equal(forgotten(old,t+5*h),true);assert.equal(forgotten(old,t+3*h),false);
+ assert.deepEqual(trimSpans([[t,h],[t+2*h,h]],t+2.5*h),[[t,h],[t+2*h,h/2]]);
+});

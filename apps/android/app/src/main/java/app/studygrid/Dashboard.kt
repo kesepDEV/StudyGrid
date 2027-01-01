@@ -65,11 +65,11 @@ import kotlin.math.roundToInt
 private data class Line(val minute:Int?,val plan:Plan?=null,val event:Agenda?=null,val tomorrow:Boolean=false)
 
 /** Today's plans and Calendar events on one time line with a marker at the current time (same as the PWA). */
-@Composable internal fun TodayTimeline(vm:GridViewModel,events:List<Agenda>,calendar:String,now:Long,add:()->Unit,start:(Plan)->Unit){
+@Composable internal fun TodayTimeline(vm:GridViewModel,events:List<Agenda>,calendar:String,now:Long,add:()->Unit,startSubject:((String)->Unit)?=null,start:(Plan)->Unit){
  val zone=ZoneId.systemDefault();val today=LocalDate.now()
  val midnight=today.atStartOfDay(zone).toInstant().toEpochMilli();val day=86_400_000L
  val plans=vm.plans.filter{it.day==today}
- val shown=events.filter{it.end>midnight&&it.start<midnight+2*day&&!it.title.startsWith("/sg")}.distinctBy{it.source+it.id+it.start}
+ val shown=events.filter{it.end>midnight&&it.start<midnight+2*day}.distinctBy{it.source+it.id+it.start}
  val todays=shown.filter{it.start<midnight+day}
  val later=shown.filter{it.start>=midnight+day}.minByOrNull{it.start}
  val minute={t:String?->t?.split(":")?.let{p->runCatching{p[0].toInt()*60+p[1].toInt()}.getOrNull()}}
@@ -91,9 +91,10 @@ private data class Line(val minute:Int?,val plan:Plan?=null,val event:Agenda?=nu
    if(i==marker)NowLine(clock(now))
    val e=line.event
    if(e!=null){
-    val past=!line.tomorrow&&e.end<=now
-    TimelineRow(if(line.tomorrow)"내일" else if(e.allDay)"종일" else clock(e.start),dim=past,highlight=false,lead={LineGlyph("calendar",muted,16.dp)},title=e.title.ifBlank{"제목 없음"},
-     meta="Google Calendar · "+when{e.allDay->if(line.tomorrow)"내일 종일" else "종일";line.tomorrow->"내일 "+clock(e.start);else->clock(e.start)+" – "+clock(e.end)},done=false,action=null)
+    val past=!line.tomorrow&&e.end<=now;val study=studySubject(e.title,vm.grid.subjects)
+    TimelineRow(if(line.tomorrow)"내일" else if(e.allDay)"종일" else clock(e.start),dim=past,highlight=false,lead={LineGlyph("calendar",study?.let{color(it.color)}?:muted,16.dp)},title=studyTitle(e.title,vm.grid.subjects),
+     meta="Google Calendar · "+when{e.allDay->if(line.tomorrow)"내일 종일" else "종일";line.tomorrow->"내일 "+clock(e.start);else->clock(e.start)+" – "+clock(e.end)},done=false,
+     action=study?.takeIf{startSubject!=null&&!past&&!line.tomorrow&&vm.running==null}?.let{s->{GlassCircle(s.name+" 집중 시작",42.dp,onClick={startSubject!!(s.id)}){PlayGlyph(Color.White,15.dp)}}})
    }else{
     val p=line.plan!!;val course=vm.grid.subjects.find{it.id==p.subject};val tone=course?.let{color(it.color)}?:violet
     val isActive=p.id==active;val isNext=p.id==next?.id&&active==null

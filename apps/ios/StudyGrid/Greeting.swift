@@ -42,7 +42,7 @@ import Foundation
                 add("\(sub) \(hm(mins))째 집중 중", mins >= 50 ? "꽤 오래 달렸어요. 한 세트 끝나면 5분만 쉬어가요." : "지금 흐름 좋아요. 이대로만 가요.")
                 if let plan { add("「\(plan.title)」 진행 중", "예상 \(hm(Double(plan.estimate))) 중 \(hm(model.data.spent(plan) / 60 + mins))째예요.") }
                 if goal > 0 && left > 0 { add("목표까지 \(hm(left))", "지금 페이스면 오늘 목표 충분히 닿아요.") }
-                if let e = nextEvent { add("\(Clock.hhmm(e.start)) \(e.title)까지 \(until(e.start))", "그 전까지 이 흐름 지켜볼게요.") }
+                if let e = nextEvent { add("\(Clock.hhmm(e.start)) \(e.clean)까지 \(until(e.start))", "그 전까지 이 흐름 지켜볼게요.") }
             }
         } else {
             switch hour {
@@ -76,7 +76,7 @@ import Foundation
             if let p = nextPlan, let t = p.startTime { add("다음은 \(t) 「\(p.title)」", "\(model.data.subject(p.subject)?.name ?? "") \(hm(Double(p.estimate))) · 시간 되면 알려드릴게요.") }
             if let e = nextEvent {
                 let gap = e.start.timeIntervalSince(now) / 60
-                add("\(Clock.hhmm(e.start)) \(e.title)", gap >= 40 ? "\(until(e.start)) 남았어요. 그 전에 한 세트 충분해요." : "곧이에요. 준비해서 나가요.")
+                add("\(Clock.hhmm(e.start)) \(e.clean)", gap >= 40 ? "\(until(e.start)) 남았어요. 그 전에 한 세트 충분해요." : "곧이에요. 준비해서 나가요.")
             }
             if !plans.isEmpty && remaining.isEmpty { add("오늘 계획 전부 끝!", "\(plans.count)개 다 해냈어요. 정말 잘했어요.") }
         }

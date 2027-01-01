@@ -9,7 +9,7 @@ import './ambient.css';
 
 type Cal=ReturnType<typeof useCalendar>;
 type Row=Cal['rows'][number];
-interface Props { cal:Cal; settings:AmbientSettings;subjects?:{id:string;name:string;color:string}[];onStart?:(id:string)=>void;onStop?:()=>void;task:string;elapsed:number;goal:string;subject:string;studied:string;focusing?:boolean;exit:()=>void;lowPower?:boolean;
+interface Props { cal:Cal; settings:AmbientSettings;subjects?:{id:string;name:string;color:string}[];onStart?:(id:string)=>void;onStop?:()=>void;paused?:boolean;onPause?:()=>void;task:string;elapsed:number;goal:string;subject:string;studied:string;focusing?:boolean;exit:()=>void;lowPower?:boolean;
  /** Today's 288 five-minute cells as subject colours (null = empty), the running session included. */
  cells?:(string|null)[];
  /** Colour of the subject being studied now. */
@@ -75,7 +75,7 @@ function Ribbon({cells,events,now,night}:{cells:(string|null)[];events:{label:st
  </div>;
 }
 
-export function Ambient({cal,settings,task,elapsed,goal,subject,studied,focusing=elapsed>0,exit,lowPower=false,subjects=[],onStart,onStop,cells=[],accent='#A78BFA',planMinutes,week=[],legend=[]}:Props){
+export function Ambient({cal,settings,task,elapsed,goal,subject,studied,focusing=elapsed>0,exit,lowPower=false,subjects=[],onStart,onStop,paused=false,onPause,cells=[],accent='#A78BFA',planMinutes,week=[],legend=[]}:Props){
  const [controls,show]=useState(false),[interaction,touch]=useState(0);
  const [drift,setDrift]=useState(()=>localStorage.getItem('studygrid-ambient-drift')==='true');
  const root=useRef<HTMLElement>(null);
@@ -104,7 +104,7 @@ export function Ambient({cal,settings,task,elapsed,goal,subject,studied,focusing
   <div className="amb-stage" data-drift={drift&&!lowPower}>
   {lowPower?<>
    {/* Night: one red, the running time (or the clock) in the middle, the day as dots. */}
-   <div className="amb-top"><time className="amb-small-clock amb-num">{clock(now)}</time>{on&&<p className="amb-meta">{subject} 집중 중</p>}</div>
+   <div className="amb-top"><time className="amb-small-clock amb-num">{clock(now)}</time>{on&&<p className="amb-meta">{subject} {paused?'일시정지':'집중 중'}</p>}</div>
    <div className="amb-center">
     <p className="amb-hero amb-num"><Roll text={on?hm:clock(now)}/></p>
     <p className="amb-meta">오늘 {today}</p>
@@ -113,7 +113,7 @@ export function Ambient({cal,settings,task,elapsed,goal,subject,studied,focusing
   </>:on?<>
    <header className="amb-top">
     <div className="amb-block">
-     <p className="amb-status"><i aria-hidden/>{subject} 집중 중</p>
+     <p className="amb-status"><i aria-hidden/>{subject} {paused?'일시정지':'집중 중'}</p>
      {v.task&&<p className="amb-meta amb-clamp">{task}</p>}
     </div>
     {v.clock&&<div className="amb-block amb-right"><time className="amb-small-clock amb-num" dateTime={date.toISOString()}>{clock(now)}</time><p className="amb-meta">{dateText}</p></div>}
@@ -152,7 +152,7 @@ export function Ambient({cal,settings,task,elapsed,goal,subject,studied,focusing
   </>}
   </div>
   <div className="amb-tools" data-open={controls} aria-hidden={!controls} onClick={e=>{e.stopPropagation();touch(i=>i+1)}}>
-   {(onStart||onStop)&&<div className="amb-focus">{focusing?<button className="amb-stop" onClick={()=>{onStop?.();show(false)}}><i aria-hidden/>{subject} 집중 종료</button>:<><p className="amb-label">집중 시작</p><div className="amb-chips">{subjects.map(x=><button key={x.id} onClick={()=>{onStart?.(x.id);show(false)}}><i style={{background:x.color}} aria-hidden/>{x.name}</button>)}</div></>}</div>}
+   {(onStart||onStop)&&<div className="amb-focus">{focusing?<div className="amb-chips">{onPause&&<button onClick={onPause}>{paused?'재개':'일시정지'}</button>}<button className="amb-stop" onClick={()=>{onStop?.();show(false)}}><i aria-hidden/>{subject} 집중 종료</button></div>:<><p className="amb-label">집중 시작</p><div className="amb-chips">{subjects.map(x=><button key={x.id} onClick={()=>{onStart?.(x.id);show(false)}}><i style={{background:x.color}} aria-hidden/>{x.name}</button>)}</div></>}</div>}
    <label><input type="checkbox" checked={drift} onChange={e=>{setDrift(e.target.checked);localStorage.setItem('studygrid-ambient-drift',String(e.target.checked))}} disabled={lowPower}/> 위치 이동{lowPower?' (저전력 모드에서는 꺼짐)':''}</label>
    {document.fullscreenEnabled&&<button onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void root.current?.requestFullscreen().catch(()=>{})}}>전체 화면</button>}
    <button onClick={exit}>종료</button>

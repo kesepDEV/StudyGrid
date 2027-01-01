@@ -5,12 +5,15 @@ struct Presence: Equatable { var state: String, key: String, subject: String?, s
 
 @MainActor final class AppModel: ObservableObject {
     @Published var data: StudyData { didSet { if data != oldValue { save(); refreshGlance() } } }
-    @Published var running: Running? { didSet { if running != oldValue { saveRunning(); wake = true; refreshGlance() } } }
+    @Published var running: Running? { didSet { if running != oldValue { saveRunning(); wake = true; refreshGlance(); if !demo { LongRun.schedule(running) } } } }
     @Published private(set) var account: AuthSession?
     @Published var status = "기기에 저장"
     @Published var remote: Presence?
     @Published var message: String?
     @Published var selected: String?
+    @Published var ending: Ending?
+    /// Newest change id, and when everything was last read, after a complete sync of this account.
+    private var seen: (owner: String, head: String, at: Date)?
     let demo: Bool
     let auth: Auth
     private var glanceTask: Task<Void, Never>?
@@ -64,7 +67,16 @@ struct Presence: Equatable { var state: String, key: String, subject: String?, s
     func resume() { guard var r = running, r.since == nil else { return }; r.since = Clock.now; running = r }
     func finish(at end: Int64 = Clock.now) {
         guard let r = running else { return }
-        data.addSession(r, end: end); running = nil
+        data.addSession(r, end: end); running = nil; ending = nil
+    }
+    var forgotten: Bool { running?.since.map { Clock.now - $0 >= LongRun.limit } ?? false }
+    func askEnd(ambient: Bool = false) { if let r = running { ending = Ending(run: r, at: Clock.now, ambient: ambient) } }
+    /// Ending by hand: a timer left running for hours asks when the studying really stopped.
+    func stop(ambient: Bool = false) { if forgotten { askEnd(ambient: ambient) } else { finish() } }
+    /// "아직 공부 중": closes the long stretch and opens a new one, so the question comes back only after another long run.
+    func stillHere() {
+        guard var r = running, let s = r.since else { return }
+        let now = Clock.now; r.parts.append([s, now - s]); r.since = now; running = r
     }
 
     /// From the Lock Screen: apply at once, save, and update the Live Activity before the system
@@ -204,6 +216,10 @@ struct Presence: Equatable { var state: String, key: String, subject: String?, s
             for i in stride(from: 0, to: pending.count, by: 100) {
                 _ = try await request("on_conflict=user_id,change_id", token: token, body: .array(Array(pending[i..<min(i + 100, pending.count)])))
             }
+            // Most cycles find nothing new: ask for the newest change only, and read the whole history when it moved
+            // (or every ten minutes, in case two devices' writes landed out of order).
+            let head = try await request("select=change_id&order=received_at.desc&limit=1&user_id=eq." + owner, token: token).array.first?["change_id"].string ?? ""
+            if pending.isEmpty, let s = seen, s.owner == owner, s.head == head, Date().timeIntervalSince(s.at) < 600 { status = "동기화됨"; return }
             var events: [JSON] = []
             while true {
                 let after = events.last?["change_id"].string.map { "&change_id=gt." + $0 } ?? ""
@@ -215,6 +231,7 @@ struct Presence: Equatable { var state: String, key: String, subject: String?, s
             let merged = Core.shared.reconcile(data: snapshot, events: .array(events))
             if !Core.shared.same(collected["base"], merged.journal["base"]) { data = StudyData(json: merged.data) }
             setJournal(owner, merged.journal)
+            seen = (owner, head, Date())
             if selected == nil || data.subject(selected)?.archived != false { selected = data.courses.first?.id }
             status = "동기화됨"
         } catch let e as URLError where e.code == .notConnectedToInternet || e.code == .networkConnectionLost || e.code == .timedOut {

@@ -57,6 +57,23 @@ class GridViewModel(app:Application):AndroidViewModel(app) {
  }
  fun retry(){pending?.let{persist(it.first,it.second)}}
  fun pauseResume(){running?.let{persist(it.flip(System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),boot),false)}}
+ /** When the person asked to stop a timer that had run for hours; null while nothing is being decided. */
+ var endingAt by mutableStateOf<Long?>(null);private set
+ fun askEnd(){if(running!=null)endingAt=System.currentTimeMillis()}
+ fun cancelEnding(){endingAt=null}
+ fun forgotten(now:Long=System.currentTimeMillis()):Boolean{val r=running?:return false;return !r.paused&&now-r.start>=LONG_RUN}
+ /** Ending by hand: a timer left running for hours asks when the studying really stopped. */
+ fun stop(){if(forgotten())askEnd() else toggle(null)}
+ /** Ends the running session at [end], dropping whatever was counted after it. */
+ fun finishAt(end:Long){val r=running?:return;endingAt=null
+  persist(r.copy(parts=r.finish(System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),boot).spans.trimTo(end),paused=true),true)}
+ /** "아직 공부 중": closes the long stretch and opens a new one, so the question comes back only after another long run. */
+ fun stillHere(){val r=running?:return;if(r.paused)return
+  val wall=System.currentTimeMillis();val tick=android.os.SystemClock.elapsedRealtime();persist(r.flip(wall,tick,boot).flip(wall,tick,boot),false)}
+ /** Moves the end of a saved session earlier. */
+ fun trimSession(id:String,end:Long){val s=history.find{it.id==id}?:return
+  val spans=s.spans.trimTo(end);if(busy||spans.isEmpty())return
+  db.replaceSpans(owner,id,spans);history=sessions();TodayGlance.soon(getApplication(),this)}
  private fun begin(subject:String,plan:String?){persist(Running(System.currentTimeMillis(),subject,plan,anchor=android.os.SystemClock.elapsedRealtime(),epoch=boot),false)}
  var serviceIssue by mutableStateOf("");private set
  fun refreshNotification(){
@@ -124,6 +141,7 @@ class GridViewModel(app:Application):AndroidViewModel(app) {
   plans = if(plans.any { it.id == plan.id }) plans.map { if(it.id == plan.id) plan else it } else plans+plan
   savePlanner()
  }
+ fun removePlan(id:String){plans=plans.filterNot{it.id==id};savePlanner()}
  fun goal(id:String, minutes:Int) { goals = goals+(id to minutes); savePlanner() }
  fun ambientBrightness(value:Int) { brightness=value; ambientLocal().edit().putInt("brightness",value).apply(); savePlanner() }
  private fun ambientLocal()=getApplication<android.app.Application>().getSharedPreferences("ambient-local",0)
@@ -173,7 +191,7 @@ class GridViewModel(app:Application):AndroidViewModel(app) {
  fun swap(first:Subject,second:Subject){
   update(grid.copy(subjects=grid.subjects.map{when(it.id){first.id->second;second.id->first;else->it}}))
  }
- fun toggle(subject:String?){val r=running
+ fun toggle(subject:String?){endingAt=null;val r=running
   if(r!=null){val session=r.finish(System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),boot);persist(r.copy(parts=session.spans,paused=true),true)}
   else if(subject!=null)begin(subject,null) else message="과목을 선택해 주세요."
  }

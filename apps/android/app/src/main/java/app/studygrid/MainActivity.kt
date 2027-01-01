@@ -116,6 +116,7 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
  var detail by remember{mutableStateOf(emptyList<Agenda>())}
  if(detail.isNotEmpty())AgendaDetail(detail){detail=emptyList()}
  if(vm.failure.isNotBlank())AlertDialog(onDismissRequest={},title={Text("저장 확인")},text={Text(vm.failure)},confirmButton={TextButton(onClick=vm::retry){Text("재시도")}})
+ TimerGuardSheet(vm)
  if(vm.handoff.isNotEmpty())AlertDialog(onDismissRequest=vm::clearHandoff,title={Text("집중 전환")},text={Text(vm.handoff)},confirmButton={TextButton(onClick=vm::clearHandoff){Text("확인")}})
  // LIVE requests and the LIVE screen sit above everything, Ambient Mode included.
  val liveOverlay=@Composable{
@@ -150,15 +151,15 @@ internal fun color(hex:String)=runCatching {Color(android.graphics.Color.parseCo
    if(vm.serviceIssue.isNotEmpty())TextButton(onClick=vm::refreshNotification){Text(vm.serviceIssue)}
    if(vm.phase==FocusPhase.RecoveryRequired && vm.failure.isEmpty())Text("집중 세션을 일시정지 상태로 복구했어요. 기록에서 시간을 확인한 뒤 재개하거나 종료해 주세요.")
    if((tab==4 && vm.message!="기기에 저장") || vm.busy) Text(vm.message,fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+   if(tab==0&&!parentMode)LongRunCard(vm,now)
    if(tab in 1..3)CalendarChoice(day,grid){day=it}
    when(tab){
     0,1->if(tab==0&&parentMode)ParentHome(guardians,now){link,status->liveScreen=liveUrl("role" to "guardian","child" to link.child,"name" to link.childName.ifBlank{"자녀"},"status" to status)} else {
      if(tab==0){TodayFocus(vm,now,{id->selected=id;vm.toggle(id);focusOpen=true}){focusOpen=true}}
      if(tab==0 && music.player?.isPaused==false)MusicRow(music,false,now)
      if(tab==0)TodayStudy(vm,now)
-     if(tab==0)TodayTimeline(vm,(events+tomorrow).distinct(),cal.label,now,{tab=1;day=LocalDate.now()}){plan->selected=plan.subject;vm.startPlan(plan);focusOpen=true}
-     else Plans(vm,day,false,{day=it}){plan->selected=plan.subject;vm.startPlan(plan);focusOpen=true}
-     if(tab==0 && events.any{studySubject(it.title,grid.subjects)!=null})Glass{SectionTitle("캘린더 공부 계획");events.filter{studySubject(it.title,grid.subjects)!=null}.forEach{Text(agendaTime(it)+" · "+it.title.drop(3))}}
+     if(tab==0)TodayTimeline(vm,(events+tomorrow).distinct(),cal.label,now,{tab=1;day=LocalDate.now()},{id->selected=id;vm.switchTo(id);focusOpen=true}){plan->selected=plan.subject;vm.startPlan(plan);focusOpen=true}
+     else Plans(vm,day,false,{day=it},cal){plan->selected=plan.subject;vm.startPlan(plan);focusOpen=true}
      if(tab==1)CalendarPlanner(vm,cal,day,connect)
     }
     2->{

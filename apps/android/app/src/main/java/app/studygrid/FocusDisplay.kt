@@ -303,7 +303,7 @@ internal fun stopwatchMinutes(m:Long)="${m/60}:"+"%02d".format(m%60)
      CompositionLocalProvider(LocalContentColor provides tool){
       if(run!=null){
        val name=vm.grid.subjects.find{it.id==run.subject}?.name?:"공부"
-       Row(Modifier.clip(CircleShape).background(Color.White.copy(.08f)).clickable{vm.toggle(null);controls=false}.padding(horizontal=18.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically){
+       Row(Modifier.clip(CircleShape).background(Color.White.copy(.08f)).clickable{vm.stop();controls=false}.padding(horizontal=18.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically){
         Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFF87171)));Spacer(Modifier.width(8.dp));Text("$name 집중 종료",color=tool)}
       }else{
        Text("집중 시작",color=tool.copy(alpha=.6f),fontSize=13.sp)
@@ -447,6 +447,7 @@ internal fun ambientWhen(e:Agenda,now:Long):String{
  val end=day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
  val rows=remember(vm.recordedSessions,day){vm.recordedSessions.flatMap{session->session.spans.filter{it.start<end && it.start+it.ms>start}.map{session to it}}.sortedBy{it.second.start}}
  var confirm by remember{mutableStateOf<Session?>(null)}
+ var editing by remember{mutableStateOf<Session?>(null)}
  var expanded by remember(day){mutableStateOf(false)}
  fun stamp(ms:Long)=java.time.Instant.ofEpochMilli(ms).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm"))
  Glass{
@@ -454,9 +455,10 @@ internal fun ambientWhen(e:Agenda,now:Long):String{
   if(rows.isEmpty())Text("이날의 집중 기록이 없어요.",color=muted)
   (if(expanded)rows else rows.take(3)).forEach{(session,span)->val id=session.subject
    val from=maxOf(start,span.start);val to=minOf(end,span.start+span.ms)
-   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Column{Text(vm.grid.subjects.find{it.id==id}?.name?:"과목");Text(stamp(from)+" – "+stamp(to),color=muted,style=MaterialTheme.typography.bodySmall)};Row(verticalAlignment=Alignment.CenterVertically){Text(elapsedText(to-from),color=accent);TextButton(onClick={confirm=session}){Text("삭제",color=danger)}}}
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Column{Text(vm.grid.subjects.find{it.id==id}?.name?:"과목");Text(stamp(from)+" – "+stamp(to),color=muted,style=MaterialTheme.typography.bodySmall)};Row(verticalAlignment=Alignment.CenterVertically){Text(elapsedText(to-from),color=accent);TextButton(onClick={editing=session}){Text("수정",color=muted)};TextButton(onClick={confirm=session}){Text("삭제",color=danger)}}}
   }
   if(rows.size>3)TextButton(onClick={expanded=!expanded}){Text(if(expanded)"접기" else "전체 기록 보기")}
  }
+ editing?.let{s->EndTimeSheet("기록 수정",vm.grid.subjects.find{it.id==s.subject}?.name?:"공부",s.spans.minOf{it.start},s.spans.maxOf{it.start+it.ms},{vm.trimSession(s.id,it);editing=null},null){editing=null}}
  confirm?.let{s->AlertDialog(onDismissRequest={confirm=null},title={Text("집중 기록 삭제")},text={Text((vm.grid.subjects.find{it.id==s.subject}?.name?:"이")+" 기록("+s.spans.sumOf{it.ms}/60000+"분)을 삭제할까요? 이 기록 때문에 지웠던 칸도 함께 되돌려 다른 기록이 다시 보이게 됩니다.")},confirmButton={TextButton(onClick={vm.deleteSession(s.id);confirm=null}){Text("삭제",color=danger)}},dismissButton={TextButton(onClick={confirm=null}){Text("취소")}})}
 }
