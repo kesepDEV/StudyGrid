@@ -35,7 +35,7 @@ enum Demo {
                 CalEvent(id: "e3", title: "/sg수학 쎈 B단계 3단원", start: at(14, 0), end: at(15, 40), allDay: false, color: "#6366f1")]
     }
     static var running: Running? {
-        let start = Clock.now - 72 * 60000 - 37000
+        let start = Clock.now - (ProcessInfo.processInfo.arguments.contains("-long") ? 5 * 60 : 72) * 60000 - 37000
         return Running(id: "demo-run", subject: "math", planId: "p1", origin: start, since: start, parts: [])
     }
 }

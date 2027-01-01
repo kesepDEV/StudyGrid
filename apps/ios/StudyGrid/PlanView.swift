@@ -5,7 +5,7 @@ struct PlanView: View {
     @EnvironmentObject var calendar: CalendarFeed
     @Binding var day: String
     /// 0 일간 · 1 주간 · 2 월간 (the month grid picks the day whose plans are listed under it)
-    @State var mode = 1
+    @State var mode = ProcessInfo.processInfo.arguments.contains("-month") ? 2 : 1
     @State var editing: Plan?
     var week: Bool { mode == 1 }
 
